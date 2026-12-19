@@ -384,7 +384,7 @@ def corrige_extremes(jours, R0=None, NH=0, c=None):
         else: J.append((a, b, (0., 0., 0.), np.full(n, np.nan), np.full(n, np.nan), np.full(n, np.nan)))   # décalage nul à tous ses pas
     if not faits: return None, []
     T2, _ = glisse(h, T, np.zeros_like(T), J)
-    jours['t'] = [[round(float(x), 1) for x in r] for r in T2.T]
+    jours['t'] = [[partage(round(float(x), 1)) for x in r] for r in T2.T]   # valeurs partagées (mémoire, mêmes nombres)
     return np.array(jours['t'], 'f8').T - T, faits
 def suit_jours(jours, D):
     """Iso 0 des jours (z0, et z0mv, iso 0 virtuel du mélange) et limite pluie-neige l7 déplacés de D / GR (D : décalage de température, pas x points ;
@@ -395,7 +395,7 @@ def suit_jours(jours, D):
         v = jours.get(k)
         if not v or len(v) != D.shape[1] or len(v[0]) != D.shape[0]: return None
         return np.array([[np.nan if x is None else x for x in r] for r in v], 'f8').T
-    def ecrit(k, Z): jours[k] = [[None if not np.isfinite(x) else int(round(float(x))) for x in r] for r in Z.T]
+    def ecrit(k, Z): jours[k] = [[None if not np.isfinite(x) else partage(int(round(float(x)))) for x in r] for r in Z.T]   # valeurs partagées (mémoire)
     Zv, Z0, L7 = lit('z0mv'), lit('z0'), lit('l7')
     if Zv is not None:
         Zv = np.where(bouge & np.isfinite(Zv), suit_glisse(Zv, D), Zv); ecrit('z0mv', Zv)
@@ -1950,7 +1950,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                     if b0 is not None:
                         LB = np.full((nP, len(la)), -np.inf); LH = np.full((nP, len(la)), np.inf); LB[:-1], LH[:-1] = b0[1:], b1[1:]   # début du pas
                         if DG is not None and DG.shape == LB.shape: LB, LH = suit_glisse(LB, DG), suit_glisse(LH, DG)
-                        ec = lambda X: [[None if not np.isfinite(x) else int(round(float(x))) for x in r] for r in X.T]
+                        ec = lambda X: [[None if not np.isfinite(x) else partage(int(round(float(x)))) for x in r] for r in X.T]
                         jours['lb'], jours['lh'] = ec(LB), ec(LH)
                         m_ = np.isfinite(LB) | np.isfinite(LH)
                         print('limite pluie-neige des jours : bornes tirées des parts de neige des modèles sur', int(m_.sum()), 'pas x points (haut seul', int((np.isfinite(LH) & ~np.isfinite(LB)).sum()),
@@ -1971,15 +1971,15 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                 # par l'écart mélangé moins IFS ci-dessous (voir suit_glisse)
                 if DG is not None and DG.shape == Zm.shape:
                     Zm = suit_glisse(Zm, DG).astype('f4'); print('iso 0 et limite pluie-neige des jours : déplacées avec le glissement (écart moyen', round(float(np.nanmean(np.abs(DG))) / GR), 'm, max', round(float(np.nanmax(np.abs(DG))) / GR), 'm)', flush=True)
-                jours['z0i'] = jours['z0']; jours['z0mv'] = [[int(round(float(x))) for x in r] for r in Zm.T]
-                jours['z0'] = [[int(round(max(0., float(x)))) for x in r] for r in Zm.T]
+                jours['z0i'] = jours['z0']; jours['z0mv'] = [[partage(int(round(float(x)))) for x in r] for r in Zm.T]
+                jours['z0'] = [[partage(int(round(max(0., float(x))))) for x in r] for r in Zm.T]
                 # limite pluie-neige d'IFS (l7, collecte.limite_neige) : décalée comme l'iso 0 (mélangé moins IFS), pour rester sous l'iso 0 affiché
                 if jours.get('l7') and len(jours['l7']) == Zm.shape[1] and len(jours['l7'][0]) == Zm.shape[0]:
-                    jours['l7'] = [[None if not np.isfinite(x) else int(round(max(0., float(x)))) for x in r] for r in (np.array(jours['l7'], 'f4').T + (Zm - ZvI)).T]
+                    jours['l7'] = [[None if not np.isfinite(x) else partage(int(round(max(0., float(x))))) for x in r] for r in (np.array(jours['l7'], 'f4').T + (Zm - ZvI)).T]
                 if PLF is not None:   # jours « au lieu » : limite des 70 % mélangée (déjà glissée), bornes lb = lh = l7, part de neige 'pn' (%), correction de température 'dtv'
                     L7a = np.array([[np.nan if x is None else x for x in r] for r in jours['l7']], 'f8').T if (jours.get('l7') and len(jours['l7']) == len(la)) else np.full(Zm.shape, np.nan)
                     L7a[:, iL] = np.where(np.isfinite(PLF['l7']), np.maximum(0., PLF['l7']), L7a[:, iL])
-                    ec = lambda X, f=lambda x: int(round(float(x))): [[None if not np.isfinite(x) else f(x) for x in r] for r in X.T]
+                    ec = lambda X, f=lambda x: int(round(float(x))): [[None if not np.isfinite(x) else partage(f(x)) for x in r] for r in X.T]
                     jours['l7'] = ec(L7a); BL = np.full(Zm.shape, np.nan); BL[:, iL] = L7a[:, iL]; jours['lb'] = jours['lh'] = ec(BL)
                     PN = np.full(Zm.shape, np.nan); PN[:, iL] = 100 * PLF['pn']; jours['pn'] = ec(PN)
                     DV = np.full(Zm.shape, np.nan); DV[:, iL] = RL['dtv']; jours['dtv'] = ec(DV, lambda x: round(float(x), 2))
@@ -2025,6 +2025,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         except Exception as e: print('biais des jours non corrigés :', repr(e)[:150], flush=True)
         # maxi + 0,5 °C et mini - 0,2 °C des jours lus dans les pas des jours jusqu'à J+5 (réglage du 17/12, voir CORR_EXT), après la correction des biais ;
         # l'iso 0 et la limite pluie-neige suivent. Version finale archivée (j_mixf_t, j_st_mixf_t : ce que le site affiche, à l'altitude AROME)
+        memoire('jours : biais corrigés')
         if os.environ.get('CORR_EXTREMES', '1') != '0':
             try:
                 t_av = jours['t']; D, faits = corrige_extremes(jours, R0, NH)
@@ -2033,10 +2034,13 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                     except Exception as e: zmax = None; print('maxi / mini des jours : iso 0 et limite non déplacés :', repr(e)[:150], flush=True)
                     print('maxi / mini des jours corrigés (+', CORR_EXT[0], '/', CORR_EXT[1], '°C) :', ', '.join(x[5:] for x in faits), '; décalage moyen', round(float(np.mean(np.abs(D))), 2),
                           '°C ; iso 0 et limite pluie-neige déplacées de', 'rien (erreur)' if zmax is None else f'{round(zmax)} m au plus', flush=True)
+                    D = None   # mémoire (après le journal, qui le lit)
                 else: print('maxi / mini des jours : aucun jour à corriger', flush=True)
             except Exception as e: jours['t'] = t_av; print('maxi / mini des jours non corrigés :', repr(e)[:150], flush=True)
         # jours « au lieu » : part de neige refaite avec la colonne déplacée comme l'iso 0 écrit (glissement GEFS ET correction du maxi / mini : l'écart
         # entre l'iso 0 final des lieux et celui du mélange), aux pas d'origine ; les pas de 3 h ajoutés au-delà de 144 h gardent la moyenne de leurs voisins
+        t_av = None   # mémoire : ancienne température des jours, gardée seulement pour revenir en arrière en cas d'erreur
+        memoire('jours : maxi et mini corrigés')
         if PLF is not None:
             try:
                 ip = {int(s_): j_ for j_, s_ in enumerate(jours['pas'])}; kk = [ip[int(s_)] for s_ in pas]
@@ -2068,10 +2072,10 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                 Z0f = np.array([[np.nan if x is None else x for x in jours['z0'][i]] for i in iL], 'f8')[:, kk].T
                 zmin = np.where(np.isfinite(Z0f), np.minimum(zmin, Z0f - LNI_P), zmin)
                 l7n = np.where(np.isfinite(l7o) & np.isfinite(zmin) & (zmin > l7o), np.ceil(zmin), l7o); L7a[np.ix_(iL, kk)] = l7n.T
-                ecl = lambda X: [[None if not np.isfinite(x) else int(round(float(x))) for x in r] for r in X]
+                ecl = lambda X: [[None if not np.isfinite(x) else partage(int(round(float(x)))) for x in r] for r in X]   # valeurs partagées (mémoire)
                 jours['l7'] = ecl(L7a); BLa = np.array([[np.nan if x is None else x for x in r] for r in jours['lb']], 'f8'); BLa[np.ix_(iL, kk)] = l7n.T; jours['lb'] = ecl(BLa); jours['lh'] = ecl(BLa)
                 PLF = dict(PLF, pn_brut=PLF['pn'], pn=PNc.astype('f4'))
-                jours['pn'] = [[None if not np.isfinite(x) else int(x) for x in r] for r in PNa]
+                jours['pn'] = [[None if not np.isfinite(x) else partage(int(x)) for x in r] for r in PNa]
                 if os.environ.get('LIEU_GARDE') and LIEU is not None: LIEU['PLF'] = PLF
                 FJ['pk'] = {}
                 for k_, v_ in PLF['pk'].items():   # part de neige de chaque modèle au lieu (fenêtre Scénarios, par_modele), pas d'origine x points
@@ -2089,6 +2093,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                 AR['j_mixf_t'] = TF[:, :nA]
                 if len(SA): AR['j_st_mixf_t'] = TF[:, SA].astype('f2')
             except Exception as e: print('historique : version finale des jours non archivée :', repr(e)[:150], flush=True)
+        memoire('jours : part de neige finale'); compacte(jours)
         print('mélange des jours :', 'IFS', '+ ARPEGE' if A else '', '+ ICON-EU' if I else '', '+ GFS' if G else '', flush=True)
         if CH2r is None: print('ICON-CH2 : absent (partie ch2), mélange des jours d\'avant', flush=True)
         elif CH2 is None: print('ICON-CH2 :', 'coupé (ICH2=0)' if ich2_part() <= 0 else 'aucun point à plus de 30 km du bord de son domaine', '; archivé seulement', flush=True)
@@ -2098,6 +2103,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                 print('ICON-CH2 (run', iso(CH2r['run']), ') dans le mélange des jours, part', ich2_part(), ':', int((WC > 0).sum()), 'points sur', len(la), '(part pleine :', int((WC >= ich2_part() - 1e-9).sum()), ') ;',
                       int(m_.any(1).sum()), 'pas de température ; écart moyen au mélange sans lui', round(float(np.abs(dT).mean()), 2) if dT.size else 0, '°C (max', round(float(np.abs(dT).max()), 1) if dT.size else 0, ')', flush=True)
             except Exception as e: print('ICON-CH2 : résumé impossible :', repr(e)[:120], flush=True)
+    ZvI = Z0I = SFI = tI = tpI = wI = gI = cI = tI0 = LJ = PLF = PNa = TJ = HJ = L7a = BLa = ZF = PNc = zmin = l7o = l7n = Z0f = L7f = eau = a_ = b_ = T20 = T20b = P20 = PS = C2T = C2P = C2W = C2WP = TS0 = DG = GJL = PQ = W2 = G2 = C2 = U2 = CD = MP = X_ = Z2 = ZG = ZRL = SPL = dispo = vu = None   # mémoire (19/12) : tableaux de travail des jours, libérés avant les tendances, le détail par modèle et les fourchettes
     # 3) tendances au-delà : GFS (toutes les 12 h après 240 h) et run de contrôle GEFS (toutes les 6 h), températures à l'altitude AROME
     tend = None
     if E is not None and G is not None and G.get('oro') is not None:
@@ -2106,9 +2112,9 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             T = E['run'] + dt.timedelta(hours=s); TT.append(E['t'][s] + c); PC.append(np.clip(np.nan_to_num(E['p'][s]), 0, None)); SS.append(np.nan_to_num(E['ts'][s]))
             to = vers(G, 't', T); TO.append(to if to is not None else np.full(len(la), -40.))   # -40 : pas de valeur GFS à cette heure
             c1, c0 = cumul(G, T), cumul(G, T - dt.timedelta(hours=12)); PO.append(np.clip(c1 - c0, 0, None) / 2 if (to is not None and c1 is not None and c0 is not None) else np.zeros(len(la)))
-        R1 = lambda X: [[round(float(x), 1) for x in r] for r in np.array(X).T]
+        R1 = lambda X: [[partage(round(float(x), 1)) for x in r] for r in np.array(X).T]   # valeurs partagées (mémoire, mêmes nombres)
         tend = dict(run=iso(E['run']), pas=E['h'], t=R1(TT), o=R1(TO), p=R1(PC), q=R1(PO), s=R1(SS), source='NOAA : GFS et run de contrôle de l’ensemble GEFS')
-    global FOUR, PARMOD
+    memoire('tendances'); global FOUR, PARMOD
     try:   # détail par modèle du site (fenêtre Scénarios, « Voir le détail des modèles ») : rafales et nébulosité totale (%) de chaque modèle, heure par heure
         FH['g'] = {k: L for k, L in (('aro', G0), *((n_, [vers(s_, 'g', T) for T in TS]) for s_, n_ in ((A, 'arp'), (I, 'icon')) if s_ is not None and s_.get('g'))) if L is not None}
         nebt = lambda s, T: tot(*(neb(s, k, T) for k in ('cl', 'cm', 'ch'))) * 100 if all(neb(s, k, T) is not None for k in ('cl', 'cm', 'ch')) else None
@@ -2116,11 +2122,14 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
     except Exception as e: print('par modèle : rafales / nuages de chaque modèle indisponibles :', repr(e)[:150], flush=True)
     try: etat_affiche(FH, FJ if jours else None, S, jours, {'icon': [z0m(I, T) for T in TS]} if I is not None and I.get('z0') else {})
     except Exception as e: print('par modèle : iso 0 / limite affichées indisponibles (neige des modèles au thermomètre mouillé) :', repr(e)[:200], flush=True)
+    memoire('avant le détail par modèle')
     try: PARMOD = par_modele(FH, FJ if jours else None, len(la), GLIS if jours else None); print('par modèle :', len(PARMOD['jours']), 'jours', ', '.join(f"{D[5:]} {m}" for D, m in zip(PARMOD['jours'], PARMOD['mode'])), flush=True)
     except Exception as e: print('par modèle indisponible :', repr(e)[:200], flush=True); PARMOD = None
+    memoire('détail par modèle fait')
     try: FOUR = fourchettes(FH, FJ if jours else None, len(la), info.get('gsp')); print('fourchettes :', len(FOUR['jours']), 'jours', flush=True)
     except Exception as e: print('fourchettes indisponibles :', repr(e)[:200], flush=True); FOUR = None
     if nA and archive:
         os.makedirs(os.path.dirname(archive), exist_ok=True); np.savez_compressed(archive, run=np.array(run), **AR); print('historique :', archive, round(os.path.getsize(archive) / 1e3), 'ko', flush=True)
+    memoire('fourchettes et archive faites')
     print('mélange en', round(time.time() - t0), 's', flush=True)
     return tend
