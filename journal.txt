@@ -1,0 +1,14 @@
+[   0.1 s]   run 2026-12-19 18Z : pas encore complet (404)
+[   0.1 s] GFS-Wave : run 2026-12-19 12Z
+[  18.8 s]   41 échéances sur 41
+[  19.0 s] maintenant ≈ échéance 3 (19/12 21Z)
+[  21.4 s] côtes : belgique 1.8→1.8 m, manche 6.1→6.1 m, bretagne 8.3→8.6 m, gascogne 8.2→8.8 m, basque 7.6→9.6 m, lion 2.8→3.6 m, azur 2.7→3.2 m, corse 3.3→4.2 m, maghreb 4.3→6.4 m, maroc 3.1→6.5 m, senegal 2.1→2.4 m, guinee 0.8→1.2 m, gabon 1.0→1.3 m, quebec 1.7→5.2 m, guadeloupe 1.8→2.1 m, martinique 1.6→1.9 m, haiti 1.6→2.0 m, guyane 2.4→2.4 m, reunion 1.8→1.8 m, maurice 1.7→1.7 m, mayotte 0.8→1.2 m, caledonie 1.6→2.1 m, tahiti 2.0→6.9 m
+[  21.6 s] tempêtes : 18.1 m au milieu de l’Atlantique (mardi matin); 12.7 m au large de la Bretagne (ce soir); 12.5 m au large de Terre-Neuve (lundi après-midi); 12.4 m au large de l’Islande (mercredi matin); 10.2 m au large des Bermudes (demain après-midi); 9.6 m au large de l’Irlande (lundi après-midi)
+[  21.8 s] spots : 117 sur 117
+[ 109.9 s] carte atlmed 1600×1174, animation 38 images
+[ 123.8 s] carte indien 1200×1219, animation 19 images
+[ 136.4 s] carte pacifique 1500×892, animation 19 images
+[ 136.4 s] cartes : 4707 Ko au total
+[ 136.4 s] jour.json : 97 Ko · spots.json : 129 Ko · erreurs : aucune
+[ 136.4 s] une : Mer forte sur les Landes et le Pays basque : jusqu’à 9,6 m cette nuit
+[ 136.4 s] fini
