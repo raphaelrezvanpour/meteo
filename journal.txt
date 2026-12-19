@@ -1,0 +1,35 @@
+RUN 2026-12-19T12:00:00Z
+  reçu arome__0025__SP1__00H06H__2026-12-19T12:00:00Z.grib2 60.2 Mo en 1.6 s
+  reçu arome__0025__SP2__00H06H__2026-12-19T12:00:00Z.grib2 51.1 Mo en 2.2 s
+  reçu arome__0025__IP1__00H06H__2026-12-19T12:00:00Z.grib2 532.0 Mo en 11.0 s
+groupe 00H06H 23 s [0, 1, 2, 3, 4, 5, 6]
+  reçu arome__0025__SP1__07H12H__2026-12-19T12:00:00Z.grib2 57.1 Mo en 1.5 s
+  reçu arome__0025__SP2__07H12H__2026-12-19T12:00:00Z.grib2 47.0 Mo en 1.7 s
+  reçu arome__0025__IP1__07H12H__2026-12-19T12:00:00Z.grib2 464.9 Mo en 11.0 s
+groupe 07H12H 44 s [7, 8, 9, 10, 11, 12]
+  reçu arome__0025__SP1__13H18H__2026-12-19T12:00:00Z.grib2 57.5 Mo en 1.4 s
+  reçu arome__0025__SP2__13H18H__2026-12-19T12:00:00Z.grib2 46.8 Mo en 2.1 s
+  reçu arome__0025__IP1__13H18H__2026-12-19T12:00:00Z.grib2 468.9 Mo en 8.8 s
+groupe 13H18H 63 s [13, 14, 15, 16, 17, 18]
+  reçu arome__0025__SP1__19H24H__2026-12-19T12:00:00Z.grib2 57.7 Mo en 1.6 s
+  reçu arome__0025__SP2__19H24H__2026-12-19T12:00:00Z.grib2 46.5 Mo en 1.5 s
+  reçu arome__0025__IP1__19H24H__2026-12-19T12:00:00Z.grib2 469.3 Mo en 7.2 s
+groupe 19H24H 80 s [19, 20, 21, 22, 23, 24]
+  reçu arome__0025__SP1__25H30H__2026-12-19T12:00:00Z.grib2 57.4 Mo en 1.6 s
+  reçu arome__0025__SP2__25H30H__2026-12-19T12:00:00Z.grib2 46.2 Mo en 2.5 s
+  reçu arome__0025__IP1__25H30H__2026-12-19T12:00:00Z.grib2 468.1 Mo en 7.2 s
+groupe 25H30H 98 s [25, 26, 27, 28, 29, 30]
+  reçu arome__0025__SP1__31H36H__2026-12-19T12:00:00Z.grib2 58.0 Mo en 1.6 s
+  reçu arome__0025__SP2__31H36H__2026-12-19T12:00:00Z.grib2 45.4 Mo en 1.6 s
+  reçu arome__0025__IP1__31H36H__2026-12-19T12:00:00Z.grib2 459.1 Mo en 8.5 s
+groupe 31H36H 116 s [31, 32, 33, 34, 35, 36]
+  reçu arome__0025__SP1__37H42H__2026-12-19T12:00:00Z.grib2 57.2 Mo en 1.6 s
+  reçu arome__0025__SP2__37H42H__2026-12-19T12:00:00Z.grib2 44.4 Mo en 1.5 s
+  reçu arome__0025__IP1__37H42H__2026-12-19T12:00:00Z.grib2 448.6 Mo en 7.0 s
+groupe 37H42H 133 s [37, 38, 39, 40, 41, 42]
+  reçu arome__0025__SP1__43H48H__2026-12-19T12:00:00Z.grib2 56.8 Mo en 2.0 s
+  reçu arome__0025__SP2__43H48H__2026-12-19T12:00:00Z.grib2 43.9 Mo en 1.4 s
+  reçu arome__0025__IP1__43H48H__2026-12-19T12:00:00Z.grib2 446.5 Mo en 8.1 s
+groupe 43H48H 151 s [43, 44, 45, 46, 47, 48]
+extraction 151 s
+FINI 152 s
