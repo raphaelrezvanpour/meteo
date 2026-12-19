@@ -316,8 +316,12 @@ def releves(o, fobs, fst):
     obsc = {'st': [St[k] + [p] + ([k.split(':')[0]] if ':' in k else []) for k, p in zip(K, prio)], 'id': K, 'th': HS[-1][:16] + 'Z' if HS else None, 'tv': tv[:16] + 'Z' if tv else None, 'jour': jr,
             'c': {'t': t_now, 'tn': tn, 'tx': tx, 'ff': ff, 'dd': dd, 'fx': fx if nfx else None, 'dx': dx if nfx else None, 'rj': rj},
             'rafales': nfx}
+    # heure du relevé de chaque station quand ce n'est pas celle du paquet (t) : stations étrangères, et aussi les stations françaises dont la dernière
+    # valeur est plus ancienne (relevé horaire seulement). 19/12, Raph : Col de Porte affiché « 3,5 °C, mesuré à 21 h 12 » alors que c'était le relevé
+    # de 20 h (il faisait 0 °C à 21 h) ; la page affichait l'heure du paquet pour toutes les stations françaises.
+    qs = [six[k][5] if k in six and isinstance(six[k][5], str) and six[k][5][:16] != str(o['t'])[:16] else None for k in K]
+    if any(qs): obsc['c']['q'] = qs
     if VS:
-        obsc['c']['q'] = [six[k][5] if ':' in k and k in six else None for k in K]
         n_ = {}
         for i in VS: p_ = K[i].split(':')[0]; n_[p_] = n_.get(p_, 0) + 1
         obsc['voisins'] = {p_: {'n': n_[p_], 'nom': SOURCES.get(p_, p_)} for p_ in sorted(n_)}
@@ -344,12 +348,65 @@ def hypso(dest):
     """Fond de relief de la carte « Observé » (site/img/hypso.webp) : altitude du terrain (relief_carte.npz) en niveaux de gris, 18,4 m par niveau (0 à 4 700 m), 1500 x 938."""
     a = relief(1500, 938); ecrit_webp(dest, np.repeat(np.clip(np.round(a / 4700 * 255), 0, 255)[..., None], 3, 2))
 
+def neige_obs(o):
+    """Neige vue par les stations (19/12, demande de Raph : ce soir-là, neige à Saint-Pierre-de-Chartreuse (891 m) et au Col de Porte, alors qu'AROME-PI,
+    et donc la carte radar, ne donnait que de la pluie). Même règle prudente que la page prévision (site/app.js, s.neObs) :
+    - station « humide » seulement (humidité >= 90 %, ou pluie de la période sans humidité mesurée) et relevé de moins de 75 min ;
+    - neige à la station si son thermomètre mouillé <= 0,3 °C, ou <= 0,7 °C avec une station 150 à 700 m plus haut (15 km) au thermomètre mouillé <= 0,3 °C ;
+    - pluie à la station si son thermomètre mouillé >= 1,4 °C.
+    Carte (1500 x 938, grille de obsc_t.webp) : autour des stations en neige (poids gaussien de 6 km, jusqu'à 15 km), limite = altitude de la plus basse − 100 m (choix de Raph, 19/12 : 150 m mordait sur la zone mêlée) ;
+    neige là où le relief est au-dessus de cette limite et où les stations en neige pèsent plus que celles en pluie situées au niveau de la limite ou
+    au-dessus (une station de vallée sous la pluie ne contredit pas la neige des pentes). Canal vert = part de neige 0-255, le reste à 0 : la page
+    la superpose (max) à la part de neige d'AROME-PI du mode Observé, pour les images radar à moins de 75 min du relevé. Ne retire jamais de neige.
+    Renvoie (image, nombre de stations en neige) ou (None, 0)."""
+    t0 = dt.datetime.fromisoformat(o['t'].replace('Z', '+00:00'))
+    def tw(T, H):
+        H = min(100., max(5., H)); return T * math.atan(.151977 * math.sqrt(H + 8.313659)) + math.atan(T + H) - math.atan(H - 1.676331) + .00391838 * H ** 1.5 * math.atan(.023101 * H) - 4.686035
+    S = []
+    for x in o['s']:
+        if not x or x[3] is None or x[4] is None or not x[5] or not EMPRISE(x[1], x[2]): continue
+        try: age = (t0 - dt.datetime.fromisoformat(str(x[5]).replace('Z', '+00:00'))).total_seconds()
+        except ValueError: continue
+        if not -600 < age < 4500: continue
+        h = x[7] if len(x) > 7 else None; rr = x[11] if len(x) > 11 else None
+        if not ((h is not None and h >= 90) or (h is None and rr is not None and rr > 0)): continue
+        S.append([x[1], x[2], float(x[3]), tw(x[4], 100. if h is None else h)])
+    if not S: return None, 0
+    A = np.array(S); K = km(A[:, 0], A[:, 1])
+    froid = A[:, 3] <= .3; neige = froid.copy()
+    for i in np.nonzero(~froid & (A[:, 3] <= .7))[0]:
+        dz = A[:, 2] - A[i, 2]; d = np.hypot(*(K - K[i]).T); neige[i] = bool(np.any(froid & (dz >= 150) & (dz <= 700) & (d < 15)))
+    pluie = A[:, 3] >= 1.4
+    if not neige.any(): return None, 0
+    w, h = 1500, 938; lo, la = grille(w, h); z = relief(w, h); Px, Py = (lo * 111.2 * math.cos(math.radians(46.5))), la * 111.2
+    Ws, Ls, Wr = np.zeros((h, w)), np.zeros((h, w)), np.zeros((h, w))
+    def fen(i):   # fenêtre de la grille à moins de 15 km de la station i (lignes, colonnes) et distances (km)
+        c = (A[i, 1] - LON0) / DLON * w; r = (Y1 - my(A[i, 0])) / DY * h; n = 15 / (111.2 * math.cos(math.radians(A[i, 0])) * DLON / w) + 2
+        r0, r1, c0, c1 = max(0, int(r - n)), min(h, int(r + n) + 1), max(0, int(c - n)), min(w, int(c + n) + 1)
+        return (slice(r0, r1), slice(c0, c1)), np.hypot(Px[r0:r1, c0:c1] - K[i, 0], Py[r0:r1, c0:c1] - K[i, 1])
+    Ls[:] = 9e9
+    for i in np.nonzero(neige)[0]:   # limite : la plus basse des stations en neige à moins de 15 km (une moyenne la remontait : 19/12 à 23 h 35, Saint-Pierre-de-
+        # Chartreuse, 891 m, restait en pluie parce que le Col de Porte (1 325 m) et Saint-Hilaire Nivose (1 756 m) tiraient la limite au-dessus du village)
+        q, d = fen(i); g = np.where(d < 15, np.exp(-(d / 6) ** 2), 0); Ws[q] += g; Ls[q] = np.where(d < 15, np.minimum(Ls[q], A[i, 2] - 100), Ls[q])
+    L = Ls
+    for i in np.nonzero(pluie)[0]:
+        q, d = fen(i); Wr[q] += np.where((d < 15) & (A[i, 2] >= L[q] - 50), np.exp(-(d / 6) ** 2), 0)
+    fr = Ws / np.maximum(Ws + Wr, 1e-9); part = np.clip((fr - .4) / .2, 0, 1) * np.clip(Ws / .2, 0, 1) * np.clip((z - L) / 100 + .5, 0, 1)
+    img = np.zeros((h, w, 3), 'u1'); img[..., 1] = np.round(part * 255)
+    return img, int(neige.sum())
+
 def main():
     t0 = time.time(); fo = os.environ.get('OBS_FRAIS', f'{D}/obs.json')
     o = json.load(open(fo, encoding='utf-8'))
     img, ps, vt = temperature(o); ecrit_webp(f'{D}/obsc_t.webp', img); nt = len(ps)
     res = {'t': o['t'], 'nt': nt, 'verif_t': [round(vt[0], 2), round(vt[1], 2)],
            'methode': 'moyenne des stations voisines pondérée par la distance (18 km) et l’écart d’altitude (120 m), −6,5 °C/km pour ramener chaque relevé à l’altitude du terrain'}
+    try:   # neige vue par les stations (neige_obs) : obsc_ne.webp, seulement s'il y en a quelque part
+        ne, nn = neige_obs(o)
+        ok = ne is not None and bool(ne[..., 1].any())
+        if ok: ecrit_webp(f'{D}/obsc_ne.webp', ne); res['ne'] = {'t': o['t'], 'n': nn}
+        json.dump({'t': o['t'], 'ne': nn if ok else 0}, open(f'{D}/obsc_ne.json', 'w'), separators=(',', ':'))   # lu par site/carte.js (chargeNeo) ; ne = 0 : rien
+    except Exception as e: print('neige des stations non calculée :', repr(e)[:200])
     fh, fst = os.environ.get('OBS_HORAIRE', 'obs/dernieres.json.gz'), os.environ.get('OBS_STATIONS', 'obs/stations.csv')
     if not os.path.exists(fst) and os.path.exists(f'{D}/stations.csv'): fst = f'{D}/stations.csv'   # copie gardée par obs_frais.py
     V = vents_frais(o); tv = o['t']

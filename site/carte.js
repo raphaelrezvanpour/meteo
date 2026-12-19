@@ -375,6 +375,19 @@ const fluxObs = (b, n) => !b ? Promise.resolve(null) : createImageBitmap(b, { co
 // comme le radar, puis téléversées en textures dédiées (Carte.pi) ; poids AROME-PI : 1 jusqu'à +3 h, puis décroissant jusqu'à 0 à min(+6 h, dernière échéance)
 let PI = null, PIG = 0, PENC = 0, PGET = 0, PATT = 0; const PDEC = {}, PBLOB = {}, PCARTES = new Set(), PAV = 8, PKO = {};
 const TYC = {};
+// neige vue par les stations (outils/obs_carte.py, neige_obs ; 19/12, Raph : neige à Saint-Pierre-de-Chartreuse et au Col de Porte, carte radar en pluie
+// parce qu'AROME-PI ne la voyait pas) : d/obsc_ne.json (heure du relevé) puis d/obsc_ne.webp (vert = part de neige, grille des cartes), relus toutes les
+// 5 min au plus ; superposés (maximum) à la part de neige d'AROME-PI des images radar à moins de 75 min du relevé (tyTex). N'enlève jamais de neige.
+let NEO = null, NEOP = null, NEOL = 0;
+function chargeNeo() { if (NEOP || Date.now() - NEOL < 3e5) return; NEOL = Date.now();
+  NEOP = prendre('d/obsc_ne.json', { cache: 'no-cache', est: 300, lire: jsonDe }).then(j => { const t = j && j.t && j.ne ? Date.parse(j.t) : NaN;
+    if (!(t > 0)) { if (NEO) { NEO = null; dit(); } return; } if (NEO && NEO.t === t) return;
+    return prendre('d/obsc_ne.webp?' + encodeURIComponent(j.t), { est: 3e4, lire: bmp }).then(b => { NEO = { t, b, g: (NEO ? NEO.g : 0) + 1 };
+      for (const k in TYC) if (k.includes('|') && !k.endsWith('|' + NEO.g)) { const o = TYC[k]; if (o.t && o.g && o.g.deleteTexture) o.g.deleteTexture(o.t); delete TYC[k]; } dit(); }); })
+    .catch(() => {}).finally(() => { NEOP = null; }); }
+// type de précipitation AROME-PI (b) avec la neige des stations par-dessus (n) : maximum canal par canal (seul le vert de n est rempli)
+const tyNeo = (b, n) => { const c = document.createElement('canvas'); c.width = b.width; c.height = b.height; const x = c.getContext('2d'); x.drawImage(b, 0, 0);
+  x.globalCompositeOperation = 'lighten'; x.drawImage(n, 0, 0, b.width, b.height); return c; };
 const piActif = () => PI && Date.now() - PI.run <= 108e5 && PI.run - Date.now() < 36e5 ? PI : null;   // run de moins de 3 h (et pas dans le futur : horloge de l'appareil fausse)
 const piPoids = q => { const P = piActif(); if (!P) return 0; const T = P.t, n = T.length; if (q < T[0] || q > T[n - 1]) return 0;
   // AROME-PI ne fait mieux que la prévision classique que sur ses 2 premières heures (vérifié contre les pluviomètres, déc. 2026) :
@@ -498,8 +511,9 @@ class Carte {
     if (e.px && now) this.finit(e); return e.px ? null : t; }
   // mode Observé : part de neige partout (canal vert), d'après AROME-PI (theta'w au niveau du terrain) ; carte du run le plus proche de l'image radar
   tyTex(q) { const L = PI && PI.ty; if (!L || !L.length) return null; let e = L[0]; for (const x of L) if (Math.abs(x.t - q) < Math.abs(e.t - q)) e = x; if (Math.abs(e.t - q) > 3 * 36e5) return null;
-    const c = TYC[e.i]; if (c && c.g === this.g && c.t) return c.t; if (c && c.g === this.g) return null;
-    const o = TYC[e.i] = { g: this.g, t: null }; prendre(e.i, { lire: bmp }).then(b => { if (TYC[e.i] !== o || o.g !== this.g || this.mort) { b.close(); return; } o.t = this.tex(b, 'rgba'); b.close(); dit(); }, () => { setTimeout(() => { if (TYC[e.i] === o) delete TYC[e.i]; }, REPOS); }); return null; }
+    chargeNeo(); const ne = NEO && Math.abs(q - NEO.t) <= 45e5 ? NEO : null, k = e.i + (ne ? '|' + ne.g : '');
+    const c = TYC[k]; if (c && c.g === this.g && c.t) return c.t; if (c && c.g === this.g) return ne && TYC[e.i] && TYC[e.i].g === this.g ? TYC[e.i].t : null;   // composition en cours : le type seul en attendant
+    const o = TYC[k] = { g: this.g, t: null }; prendre(e.i, { lire: bmp }).then(b => { if (TYC[k] !== o || o.g !== this.g || this.mort) { b.close(); return; } let src = b; try { if (ne && ne.b) src = tyNeo(b, ne.b); } catch { } o.t = this.tex(src, 'rgba'); b.close(); dit(); }, () => { setTimeout(() => { if (TYC[k] === o) delete TYC[k]; }, REPOS); }); return null; }
   piLibere() { if (!this.pT) return; for (const j in this.pT) this.g.deleteTexture(this.pT[j].t); this.pT = null; this.pG = null; PCARTES.delete(this); }
   // AROME-PI pour l'instant q (ms) : [A, B, fraction, tuile de mouvement (k) ou -1, poids] ou null (hors période, pas de données, ou images pas encore prêtes) ;
   // les PAV images qui suivent sont préparées d'avance ; hors période, la fenêtre reste calée sur le début de la lecture (maintenant)
