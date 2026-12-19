@@ -1,0 +1,16 @@
+[   0.0 s] 34746 communes, 85 villes voisines, 43 stations ; carte 1620 x 1516
+[   0.1 s] maintenant : 2026-12-19T15:11:19.385881+00:00 — décalage 0
+[   4.1 s] GEFS 2026-12-19 06 UTC pour Noël : 31 membres, échéances 138-162 h
+[  53.3 s] ECMWF ENS 2026-12-19 00 UTC pour Noël : 50 membres, échéances 138-168 h
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/numpy/lib/_nanfunctions_impl.py:1593: RuntimeWarning: All-NaN slice encountered
+  return fnb._ureduce(a,
+/home/runner/work/meteo/meteo/outils/noel.py:559: RuntimeWarning: All-NaN slice encountered
+  r['cm_bas'], r['cm_med'], r['cm_haut'] = np.nanpercentile(q, 20, 0), np.nanmedian(q, 0), np.nanpercentile(q, 80, 0)
+/home/runner/work/meteo/meteo/outils/noel.py:562: RuntimeWarning: All-NaN slice encountered
+  r['mm_bas'], r['mm_med'], r['mm_haut'] = np.nanpercentile(q, 20, 0), np.nanmedian(q, 0), np.nanpercentile(q, 80, 0)
+[ 176.9 s] GEFS 2026-12-19 06 UTC pour Nouvel An : 31 membres, échéances 306-330 h
+[ 214.6 s] ECMWF ENS 2026-12-19 00 UTC pour Nouvel An : 50 membres, échéances 306-336 h
+[ 386.6 s] une : Neige à Noël : 16 % de chances à Bulle, la ville la mieux placée
+[ 386.6 s] noel ensemble top villes [('Bulle', 16), ('Annecy', 2), ('Chambéry', 2), ('Aix-les-Bains', 2), ('Oyonnax', 2)] grandes [('Paris', 0, 3), ('Marseille', 0, 0), ('Lyon', 0, 7), ('Toulouse', 0, 0), ('Nice', 0, 0), ('Nantes', 0, 3), ('Montpellier', 0, 0), ('Strasbourg', 0, 10)]
+[ 386.6 s] nouvelan ensemble top villes [('Bulle', 54), ('Botrange', 52), ('Saint-Gall', 42), ('Bastogne', 37), ('Coire', 36)] grandes [('Paris', 4, 7), ('Marseille', 0, 0), ('Lyon', 6, 7), ('Toulouse', 0, 0), ('Nice', 2, 3), ('Nantes', 2, 3), ('Montpellier', 2, 3), ('Strasbourg', 9, 10)]
+[ 386.6 s] fini
