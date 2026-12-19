@@ -79,7 +79,7 @@ def sonde_run(nom):
         fin = 216 if nom == 'ifs' else 144
         for i in range(8):
             d = now - dt.timedelta(hours=6 * i); z = d.hour // 12 * 12
-            if requests.get(f'https://data.ecmwf.int/forecasts/{d:%Y%m%d}/{z:02d}z/ifs/0p25/oper/{d:%Y%m%d}{z:02d}0000-{fin}h-oper-fc.index', timeout=30).status_code == 200:
+            if requests.get(f'{C.MIROIRS_IFS[0]}/{d:%Y%m%d}/{z:02d}z/ifs/0p25/oper/{d:%Y%m%d}{z:02d}0000-{fin}h-oper-fc.index', timeout=30).status_code == 200:
                 return f'{d:%Y-%m-%d}T{z:02d}:00:00Z' if nom == 'ifs' else f'{d:%Y%m%d}{z:02d}+{now:%Y%m%d}'   # montagne : neige au sol vue la veille, change chaque jour
         return None
     if nom in ('arpege', 'icon'):   # 18/12 : même recherche que modeles.arpege / icon_eu (sondes.py : dernier run COMPLET, depuis le cycle en cours)

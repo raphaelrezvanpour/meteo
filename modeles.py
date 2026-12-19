@@ -264,7 +264,8 @@ def icon_eu(la, lo):
     return dict(run=R0, oro=oro, h=pas, t={h: R[h]['t'] - 273.15 for h in pas}, tp={h: R[h]['tp'] for h in pas}, g={h: R[h]['g'] * 3.6 for h in pas}, w={h: np.hypot(R[h]['u'], R[h]['v']) * 3.6 for h in pas}, z0=z0, **neb, **({'sn': sn} if sn else {}))
 
 def relief_ifs(run_ifs, la, lo):
-    d = heure(run_ifs); B = 'https://data.ecmwf.int/forecasts'; u = f'{B}/{d:%Y%m%d}/{d:%H}z/ifs/0p25/oper/{d:%Y%m%d%H}0000-0h-oper-fc'
+    d = heure(run_ifs); B = 'https://storage.googleapis.com/ecmwf-open-data';   # copie Google (19/12 : data.ecmwf.int coupe les machines GitHub)
+    u = f'{B}/{d:%Y%m%d}/{d:%H}z/ifs/0p25/oper/{d:%Y%m%d%H}0000-0h-oper-fc'
     for l in requests.get(u + '.index', timeout=60).text.splitlines():
         e = json.loads(l)
         if e['param'] == 'z' and e['levtype'] == 'sfc':

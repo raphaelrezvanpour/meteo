@@ -15,7 +15,7 @@ UTC = dt.timezone.utc
 MF = ['https://files.data.gouv.fr/meteofrance-pnt/pnt', 'https://meteofrance-pnt.s3.rbx.io.cloud.ovh.net/pnt']   # mêmes miroirs que collecte.BASE
 DW = 'https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p'   # = modeles.DW
 GFS = 'https://noaa-gfs-bdp-pds.s3.amazonaws.com'
-ECMWF = 'https://data.ecmwf.int/forecasts'                  # = collecte.MIROIRS_IFS[0]
+ECMWF = 'https://storage.googleapis.com/ecmwf-open-data'   # = collecte.MIROIRS_IFS[0] (copie Google depuis le 19/12)
 GA_FIN = '085H096H'                                         # ARPEGE : dernier paquet lu par modeles.arpege (GA[-1]) ; la partie veut 96 h
 CYCLE = dict(arome=3, arpege=6, icon=6, gfs=6, ifs=12, ch2=6)
 # délai typique (h après l'heure du run) où le run est COMPLET pour la collecte, par heure du run ; mesuré du 16 au 18/12 (Last-Modified) :

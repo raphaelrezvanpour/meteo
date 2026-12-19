@@ -258,7 +258,12 @@ SFCI = ('2t', 'tp', '10u', '10v', 'tcc', '10fg', '10fg3', 'max_10fg3', 'sf', 'lc
 # le miroir AWS (ecmwf-forecasts.s3.eu-central-1.amazonaws.com) a les mêmes chemins ; il retardait de plusieurs heures le 13/12, mais le 18/12 au soir
 # data.ecmwf.int a coupé nos connexions pendant 3 h (« Remote end closed », IFS 12 UTC jamais pris) alors que le miroir avait le run : il sert de
 # secours aux nouvelles tentatives d'une échéance (essai % len), jamais pour choisir le run (run_ifs lit le serveur principal)
-MIROIRS_IFS = ['https://data.ecmwf.int/forecasts', 'https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com']
+# 19/12 (outils/sonde_ifs.py lancé depuis une machine GitHub) : data.ecmwf.int lent (27 s pour un index) et coupe 1 connexion sur 4 même à 2 fils,
+# AWS répond 503 à tout (même aux runs anciens), Azure 409 (accès fermé) ; la copie Google Cloud (storage.googleapis.com/ecmwf-open-data,
+# mêmes chemins) a tout servi, 36 échéances en 2 s. Google passe en premier (choix du run compris) ; IFS_SOURCES=ecmwf,aws pour revenir.
+_SRC_IFS = {'google': 'https://storage.googleapis.com/ecmwf-open-data', 'ecmwf': 'https://data.ecmwf.int/forecasts',
+            'aws': 'https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com'}
+MIROIRS_IFS = [_SRC_IFS[k.strip()] for k in (os.environ.get('IFS_SOURCES') or 'google,ecmwf,aws').split(',') if k.strip() in _SRC_IFS] or list(_SRC_IFS.values())
 def plages(E, trou=1 << 20):
     """Regroupe les messages voulus (entrées d'index triées par position) en quelques requêtes Range : moins de requêtes, donc moins de risque d'être freiné par le serveur."""
     E = sorted(E, key=lambda e: e['_offset']); G = []

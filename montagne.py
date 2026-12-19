@@ -40,7 +40,7 @@ def sol(jours=9):
     return o
 def ifs(la, lo, fin=144):
     """Profils verticaux IFS : 0 °C, limite pluie-neige, et surface."""
-    B = 'https://data.ecmwf.int/forecasts'; now = dt.datetime.now(dt.timezone.utc); pas = list(range(3, fin + 1, 3)); from scipy.ndimage import map_coordinates
+    B = 'https://storage.googleapis.com/ecmwf-open-data'; now = dt.datetime.now(dt.timezone.utc); pas = list(range(3, fin + 1, 3))   # copie Google (19/12); from scipy.ndimage import map_coordinates
     for i in range(8):
         d = now - dt.timedelta(hours=6 * i); z = d.hour // 12 * 12; u = lambda s, e: f'{B}/{d:%Y%m%d}/{z:02d}z/ifs/0p25/oper/{d:%Y%m%d}{z:02d}0000-{s}h-oper-fc.{e}'
         if R.get(u(pas[-1], 'index'), timeout=30).status_code == 200: break
