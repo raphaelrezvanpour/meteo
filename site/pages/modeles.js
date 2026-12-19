@@ -283,14 +283,14 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     const chargeV = h => VP[h] || (VP[h] = fetch(`${BASE}vent_h${pad(h)}.json${VQ}`).then(r => r.ok ? r.json() : []).catch(() => []).then(j => { VENT[h] = j; frais(h, 0); return j; }));
     const chargeI = (c, h) => IP[c + h] || (IP[c + h] = fetch(`${BASE}iso_${c}_h${pad(h)}.bin${VQ}`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => { const z = ISO[c + h] = new Int16Array(b); if (champs().includes(c)) frais(h, 1); return z; }).catch(e => { delete IP[c + h]; throw e; }));
     function chargeF(p) { const c = FLC(p); if (FLX[c] !== undefined || !(IX.flux && IX.flux.cartes.includes(c))) return; FLX[c] = null;   // un fichier par carte : toutes les paires d'heures
-      const im = imgX(); im.src = `${BASE}flux_${c}.webp${VQ}`; im.decode().then(() => prepF(im).catch(() => im)).then(x => { FLX[c] = x; peins(); }).catch(() => { delete FLX[c]; }); }
+      const im = imgX(); im.src = `${BASE}flux_${c}.webp${VQ}`; im.decode().then(() => prepF(im, c).catch(() => im)).then(x => { FLX[c] = x; peins(); }).catch(() => { delete FLX[c]; }); }
     // mouvement préparé une fois au chargement (prepFluxM), comme sur la carte Prévision (carte.js : sensUnique, lisseHermite), mais avec des échéances espacées
     // de 1, 3 ou 6 h, mouvements ramenés à l'heure : 1. sens inversés gommés (le mouvement de l'intervalle k qui s'oppose à celui des intervalles voisins et
     // au mouvement moyen alentour est ramené à 0, fondu sur place, bord adouci) ; 2. vitesse lissée dans le temps (poids 1-2-3-2-1 sur les pas de 1 h, 1-2-1 sur
     // les pas de 3 et 6 h : fenêtre de 3 h, ou de deux pas) ; 3. vitesse à chaque échéance (moyenne des deux intervalles qui l'entourent, ramenée à 0 si elle ferait
     // reculer l'un d'eux, au plus 3 fois leur vitesse), en vert (début de l'intervalle) et bleu (fin), dans l'unité du rouge : le shader (MVT) en tire une
     // trajectoire sans saut de vitesse d'une échéance à l'autre. px : octets RGBA de n tuiles de 2 nx × ny ; E : échéances (h). Mesuré (19/12, 00 h) : voir le rapport
-    const prepMvt = async (px, n, nx, ny, E, pause = () => null) => { const N = nx * ny, W = 2 * nx, dt = Array.from({ length: n }, (_, k) => Math.max(1, E[k + 1] - E[k]) || 1),
+    const prepMvt = async (px, n, nx, ny, E, pause = () => null, op = {}) => { const N = nx * ny, W = 2 * nx, dt = Array.from({ length: n }, (_, k) => Math.max(1, E[k + 1] - E[k]) || 1),
         sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
       const boite = (a, r, mn) => { const b = new Float32Array(N), c = new Float32Array(N);   // moyenne (ou minimum) sur un carré de côté 2r + 1, sommes glissantes
         for (let j = 0; j < ny; j++) { const o = j * nx; let s = 0; for (let i = 0; i < Math.min(r, nx); i++) s += a[o + i];
@@ -304,24 +304,32 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         for (let q = 0; q < N; q++) { const rx = ((k > 0 ? X[k - 1][q] / dt[k - 1] : 0) + (k < n - 1 ? X[k + 1][q] / dt[k + 1] : 0)) * d + mx[q], ry = ((k > 0 ? Y[k - 1][q] / dt[k - 1] : 0) + (k < n - 1 ? Y[k + 1][q] / dt[k + 1] : 0)) * d + my[q];
           const a = Math.sqrt(x[q] * x[q] + y[q] * y[q]), b = Math.sqrt(rx * rx + ry * ry); w[q] = 1 - sm(2, 5, a) * sm(2, 5, b) * (1 - sm(-.5, -.1, (x[q] * rx + y[q] * ry) / Math.max(a * b, 1e-6))); if (w[q] < 1) bas = true; }
         const f = bas ? boite(boite(boite(w, 1, true), 1), 1) : null, vx = new Float32Array(N), vy = new Float32Array(N); for (let q = 0; q < N; q++) { const z = f ? Math.min(1, f[q]) : 1; vx[q] = x[q] * z / d; vy[q] = y[q] * z / d; }
+        if (op.sp && d >= 3) { const bx = boite(boite(vx, op.sp), op.sp), by = boite(boite(vy, op.sp), op.sp); vx.set(bx); vy.set(by); }   // op.sp : mouvement d'ensemble (moyenne sur 2 carrés de 2 sp + 1 mailles), pas de 3 et 6 h
         VX.push(vx); VY.push(vy); if (k % 2) await pause(); }
       // 2. lissage dans le temps (centres des intervalles ; fenêtre L = 3 h sur les pas de 1 h, deux pas sinon)
-      const c = dt.map((d, k) => E[k] + d / 2), SX = [], SY = []; for (let k = 0; k < n; k++) { const L = dt[k] <= 1 ? 3 : 2 * dt[k], sx = new Float32Array(N), sy = new Float32Array(N); let ws = 0;
+      const c = dt.map((d, k) => E[k] + d / 2), SX = [], SY = []; for (let k = 0; k < n; k++) { const L = dt[k] <= 1 ? 3 : 2 * dt[k] * (op.lis || 1), sx = new Float32Array(N), sy = new Float32Array(N); let ws = 0;
         for (let j = Math.max(0, k - 4); j <= Math.min(n - 1, k + 4); j++) { const wj = Math.max(0, 1 - Math.abs(c[j] - c[k]) / L); if (!wj) continue; ws += wj; for (let q = 0; q < N; q++) { sx[q] += wj * VX[j][q]; sy[q] += wj * VY[j][q]; } }
         for (let q = 0; q < N; q++) { sx[q] /= ws; sy[q] /= ws; } SX.push(sx); SY.push(sy); if (k % 2) await pause(); }
+      // op.sens (rayon en mailles) : sens imposé par le mouvement d'ensemble (moyenne sur 2 carrés de 2 sens + 1 mailles, pondérée par la vitesse) ; la part
+      // d'un mouvement local opposée à ce mouvement d'ensemble est retirée (il ne reste que la part dans le sens d'ensemble ou en travers) : rien ne recule
+      if (op.sens) for (let k = 0; k < n; k++) { if (!(dt[k] >= (op.pas || 1))) continue; const gx = boite(boite(SX[k], op.sens), op.sens), gy = boite(boite(SY[k], op.sens), op.sens);
+        for (let q = 0; q < N; q++) { const g = Math.sqrt(gx[q] * gx[q] + gy[q] * gy[q]); if (g < .05) { SX[k][q] = SY[k][q] = 0; continue; } const ux = gx[q] / g, uy = gy[q] / g, p = SX[k][q] * ux + SY[k][q] * uy; if (p < 0) { SX[k][q] -= p * ux; SY[k][q] -= p * uy; } } if (k % 2) await pause(); }
       // 3. vitesse à chaque échéance (px/h)
       const TX = [], TY = []; for (let k = 0; k <= n; k++) { const tx = new Float32Array(N), ty = new Float32Array(N); if (k === 0 || k === n) { tx.set(SX[k ? n - 1 : 0]); ty.set(SY[k ? n - 1 : 0]); }
         else for (let q = 0; q < N; q++) { const ax = SX[k - 1][q], ay = SY[k - 1][q], bx = SX[k][q], by = SY[k][q], mx = (ax + bx) / 2, my = (ay + by) / 2;
           const ra = (mx * ax + my * ay) / (ax * ax + ay * ay + .1), rb = (mx * bx + my * by) / (bx * bx + by * by + .1), f = sm(0, .5, Math.min(ra, rb)) * Math.min(1, 3 / Math.max(ra, rb, 1e-6)); tx[q] = mx * f; ty[q] = my * f; }
         TX.push(tx); TY.push(ty); }
-      for (let k = 0; k < n; k++) { const d = dt[k]; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const q = j * nx + i, o = ((k * ny + j) * W + i) * 4, o2 = o + 4 * nx;
+      for (let k = 0; k < n; k++) { const d = dt[k] * (dt[k] >= 3 ? (op.fixe ? 0 : op.att ?? 1) : 1); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const q = j * nx + i, o = ((k * ny + j) * W + i) * 4, o2 = o + 4 * nx;
           px[o] = Math.round(SX[k][q] * d + 128); px[o + 1] = Math.round(TX[k][q] * d + 128); px[o + 2] = Math.round(TX[k + 1][q] * d + 128);
           px[o2] = Math.round(SY[k][q] * d + 128); px[o2 + 1] = Math.round(TY[k][q] * d + 128); px[o2 + 2] = Math.round(TY[k + 1][q] * d + 128); } }
       return px; };
+    // réglages du mouvement par carte (voir prepMvt) : {} = méthode de la carte Prévision ; fixe : fondu sans mouvement sur les pas de 3 et 6 h ;
+    // att : déplacement réduit sur ces pas ; lis : fenêtre de lissage dans le temps multipliée ; sens : sens imposé par le mouvement d'ensemble (rayon en mailles)
+    const MVT_OP = { precip: {}, nuages: {}, rafales: {} };
     // flux_*.webp -> canevas préparé (he : vert et bleu = vitesses aux échéances, lus par MVT) ; en cas d'échec, l'image brute (vitesse constante, comme avant)
-    async function prepF(im) { const nx = IX.flux.nx, ny = IX.flux.ny, n = Math.floor(im.naturalHeight / ny); if (im.naturalWidth !== 2 * nx || n < 1) return im;
+    async function prepF(im, c) { const nx = IX.flux.nx, ny = IX.flux.ny, n = Math.floor(im.naturalHeight / ny); if (im.naturalWidth !== 2 * nx || n < 1) return im;
       const cv = Object.assign(document.createElement('canvas'), { width: 2 * nx, height: n * ny }), x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
-      const d = x.getImageData(0, 0, 2 * nx, n * ny); await prepMvt(d.data, n, nx, ny, IX.echeances, () => new Promise(r => setTimeout(r))); x.putImageData(d, 0, 0); cv.he = true; return cv; }
+      const d = x.getImageData(0, 0, 2 * nx, n * ny); await prepMvt(d.data, n, nx, ny, IX.echeances, () => new Promise(r => setTimeout(r)), MVT_OP[c] || {}); x.putImageData(d, 0, 0); cv.he = true; return cv; }
     // avec WebGL, l'image est décodée hors du fil principal (createImageBitmap) puis envoyée en texture à l'avance (prepare) : plus de décodage ni d'envoi
     // de 1 300 × 1 100 points au moment où l'heure change, ce qui figeait la lecture une fraction de seconde à chaque heure ; l'image décodée est libérée
     // dès qu'elle est en texture (la texture suffit ; si elle est jetée, l'image est rechargée depuis le cache)
