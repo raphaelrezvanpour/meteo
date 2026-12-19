@@ -2025,6 +2025,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         except Exception as e: print('biais des jours non corrigés :', repr(e)[:150], flush=True)
         # maxi + 0,5 °C et mini - 0,2 °C des jours lus dans les pas des jours jusqu'à J+5 (réglage du 17/12, voir CORR_EXT), après la correction des biais ;
         # l'iso 0 et la limite pluie-neige suivent. Version finale archivée (j_mixf_t, j_st_mixf_t : ce que le site affiche, à l'altitude AROME)
+        memoire('jours : biais corrigés')
         if os.environ.get('CORR_EXTREMES', '1') != '0':
             try:
                 t_av = jours['t']; D, faits = corrige_extremes(jours, R0, NH)
@@ -2037,6 +2038,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             except Exception as e: jours['t'] = t_av; print('maxi / mini des jours non corrigés :', repr(e)[:150], flush=True)
         # jours « au lieu » : part de neige refaite avec la colonne déplacée comme l'iso 0 écrit (glissement GEFS ET correction du maxi / mini : l'écart
         # entre l'iso 0 final des lieux et celui du mélange), aux pas d'origine ; les pas de 3 h ajoutés au-delà de 144 h gardent la moyenne de leurs voisins
+        memoire('jours : maxi et mini corrigés')
         if PLF is not None:
             try:
                 ip = {int(s_): j_ for j_, s_ in enumerate(jours['pas'])}; kk = [ip[int(s_)] for s_ in pas]
@@ -2089,6 +2091,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                 AR['j_mixf_t'] = TF[:, :nA]
                 if len(SA): AR['j_st_mixf_t'] = TF[:, SA].astype('f2')
             except Exception as e: print('historique : version finale des jours non archivée :', repr(e)[:150], flush=True)
+        memoire('jours : part de neige finale'); compacte(jours)
         print('mélange des jours :', 'IFS', '+ ARPEGE' if A else '', '+ ICON-EU' if I else '', '+ GFS' if G else '', flush=True)
         if CH2r is None: print('ICON-CH2 : absent (partie ch2), mélange des jours d\'avant', flush=True)
         elif CH2 is None: print('ICON-CH2 :', 'coupé (ICH2=0)' if ich2_part() <= 0 else 'aucun point à plus de 30 km du bord de son domaine', '; archivé seulement', flush=True)
@@ -2098,6 +2101,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                 print('ICON-CH2 (run', iso(CH2r['run']), ') dans le mélange des jours, part', ich2_part(), ':', int((WC > 0).sum()), 'points sur', len(la), '(part pleine :', int((WC >= ich2_part() - 1e-9).sum()), ') ;',
                       int(m_.any(1).sum()), 'pas de température ; écart moyen au mélange sans lui', round(float(np.abs(dT).mean()), 2) if dT.size else 0, '°C (max', round(float(np.abs(dT).max()), 1) if dT.size else 0, ')', flush=True)
             except Exception as e: print('ICON-CH2 : résumé impossible :', repr(e)[:120], flush=True)
+    ZvI = Z0I = SFI = tI = tpI = wI = gI = cI = tI0 = LJ = PLF = PNa = TJ = HJ = L7a = BLa = ZF = PNc = zmin = l7o = l7n = Z0f = L7f = eau = a_ = b_ = T20 = T20b = P20 = PS = C2T = C2P = C2W = C2WP = TS0 = DG = GJL = PQ = W2 = G2 = C2 = U2 = CD = MP = X_ = Z2 = ZG = ZRL = SPL = dispo = vu = None   # mémoire (19/12) : tableaux de travail des jours, libérés avant les tendances, le détail par modèle et les fourchettes
     # 3) tendances au-delà : GFS (toutes les 12 h après 240 h) et run de contrôle GEFS (toutes les 6 h), températures à l'altitude AROME
     tend = None
     if E is not None and G is not None and G.get('oro') is not None:
@@ -2106,9 +2110,9 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             T = E['run'] + dt.timedelta(hours=s); TT.append(E['t'][s] + c); PC.append(np.clip(np.nan_to_num(E['p'][s]), 0, None)); SS.append(np.nan_to_num(E['ts'][s]))
             to = vers(G, 't', T); TO.append(to if to is not None else np.full(len(la), -40.))   # -40 : pas de valeur GFS à cette heure
             c1, c0 = cumul(G, T), cumul(G, T - dt.timedelta(hours=12)); PO.append(np.clip(c1 - c0, 0, None) / 2 if (to is not None and c1 is not None and c0 is not None) else np.zeros(len(la)))
-        R1 = lambda X: [[round(float(x), 1) for x in r] for r in np.array(X).T]
+        R1 = lambda X: [[partage(round(float(x), 1)) for x in r] for r in np.array(X).T]   # valeurs partagées (mémoire, mêmes nombres)
         tend = dict(run=iso(E['run']), pas=E['h'], t=R1(TT), o=R1(TO), p=R1(PC), q=R1(PO), s=R1(SS), source='NOAA : GFS et run de contrôle de l’ensemble GEFS')
-    global FOUR, PARMOD
+    memoire('tendances'); global FOUR, PARMOD
     try:   # détail par modèle du site (fenêtre Scénarios, « Voir le détail des modèles ») : rafales et nébulosité totale (%) de chaque modèle, heure par heure
         FH['g'] = {k: L for k, L in (('aro', G0), *((n_, [vers(s_, 'g', T) for T in TS]) for s_, n_ in ((A, 'arp'), (I, 'icon')) if s_ is not None and s_.get('g'))) if L is not None}
         nebt = lambda s, T: tot(*(neb(s, k, T) for k in ('cl', 'cm', 'ch'))) * 100 if all(neb(s, k, T) is not None for k in ('cl', 'cm', 'ch')) else None
@@ -2116,11 +2120,14 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
     except Exception as e: print('par modèle : rafales / nuages de chaque modèle indisponibles :', repr(e)[:150], flush=True)
     try: etat_affiche(FH, FJ if jours else None, S, jours, {'icon': [z0m(I, T) for T in TS]} if I is not None and I.get('z0') else {})
     except Exception as e: print('par modèle : iso 0 / limite affichées indisponibles (neige des modèles au thermomètre mouillé) :', repr(e)[:200], flush=True)
+    memoire('avant le détail par modèle')
     try: PARMOD = par_modele(FH, FJ if jours else None, len(la), GLIS if jours else None); print('par modèle :', len(PARMOD['jours']), 'jours', ', '.join(f"{D[5:]} {m}" for D, m in zip(PARMOD['jours'], PARMOD['mode'])), flush=True)
     except Exception as e: print('par modèle indisponible :', repr(e)[:200], flush=True); PARMOD = None
+    memoire('détail par modèle fait')
     try: FOUR = fourchettes(FH, FJ if jours else None, len(la), info.get('gsp')); print('fourchettes :', len(FOUR['jours']), 'jours', flush=True)
     except Exception as e: print('fourchettes indisponibles :', repr(e)[:200], flush=True); FOUR = None
     if nA and archive:
         os.makedirs(os.path.dirname(archive), exist_ok=True); np.savez_compressed(archive, run=np.array(run), **AR); print('historique :', archive, round(os.path.getsize(archive) / 1e3), 'ko', flush=True)
+    memoire('fourchettes et archive faites')
     print('mélange en', round(time.time() - t0), 's', flush=True)
     return tend
