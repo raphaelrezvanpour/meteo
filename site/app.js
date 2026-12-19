@@ -2106,15 +2106,30 @@ const pluie1h = (c, S, k0) => { if (!P1H) return null; const t0 = Date.parse(P1H
   if (v.length < 4) return null; if (a < 0) return { sec: true, ne, me, hz, fin: v.length >= 11 ? '' : hmn(deb + (v.length - 1) * pas) };
   const f = w.indexOf(false, a), z = w.lastIndexOf(true), it_ = f >= 0 && z > f, ep = v.slice(a, f < 0 ? undefined : f), mx = ep.reduce((s, x) => s + x, 0) / ep.length, it = MOTP[intP(mx, 1)];   // intensité de l'averse en cours (ou de la prochaine), même barème horaire que les pictos (intP)
   const tx = titPH({ me, mot, it }), fin = z === v.length - 1 ? null : deb + (z + 1) * pas, at = deb + a * pas, dn = `dans ${Math.max(5, Math.round((at - now) / 3e5) * 5)}${NB}min`;
-  const q = a === 0 ? (it_ ? (fin == null ? 'par intermittence dans l’heure qui vient' : `par intermittence jusqu’à ${hmn(fin)}`) : fin == null ? 'sans arrêt en vue' : `jusqu’à ${hmn(fin)}`)
+  // (19/12, Raph, Saint-Pierre-de-Chartreuse à 19 h 15 : « Pluie faible jusqu’à 19 h 40 » alors que la bande de pluie arrivait de l'ouest et que le modèle
+  // ne voyait pas d'arrêt avant 1 h) : le radar ne voit qu'une heure ; quand le modèle refait pleuvoir dans les 2 h qui suivent la fin vue au radar, ce n'est
+  // qu'une accalmie : « accalmie vers 19 h 40 », et la phrase dit jusqu'à quand le modèle fait pleuvoir (rep : heure du modèle où ça s'arrête, ou -1 : pas d'arrêt)
+  const rep = fin == null ? null : reprise(S, fin);
+  const q = a === 0 ? (rep ? `accalmie vers ${hmn(fin)}` : it_ ? (fin == null ? 'par intermittence dans l’heure qui vient' : `par intermittence jusqu’à ${hmn(fin)}`) : fin == null ? 'sans arrêt en vue' : `jusqu’à ${hmn(fin)}`)
     : dn + (it_ ? (fin == null ? ', par intermittence' : `, par intermittence jusqu’à ${hmn(fin)}`) : fin == null ? '' : `, pendant ${(z + 1 - a) * pas / 6e4}${NB}min`);
-  return { v, ne, me, deb, pas, a, f, z, it_, it, mot, tx, q, fin, at, hz, txt: html`<strong>${tx}</strong> ${q}` }; };
+  return { v, ne, me, deb, pas, a, f, z, it_, it, mot, tx, q, fin, at, hz, rep, txt: html`<strong>${tx}</strong> ${q}` }; };
+// le modèle refait-il pleuvoir (>= 0,2 mm sur une heure) dans les 2 h qui suivent t ? alors { k : heure où ça s'arrête (2 heures sèches de suite), -1 : pas
+// d'arrêt dans les 18 h } ; sinon null
+const reprise = (S, t) => { if (!S || !S.r || typeof T0 !== 'number') return null; const k0 = Math.max(0, Math.ceil((t - T0) / 36e5)), n = S.r.length;   // heures entières après t
+  let kr = -1; for (let k = k0; k <= Math.min(n - 1, k0 + 1); k++) if ((S.r[k] || 0) >= P1S) { kr = k; break; }
+  if (kr < 0) return null;
+  for (let k = kr + 1; k < Math.min(n - 1, kr + 18); k++) if ((S.r[k] || 0) < P1S && (S.r[k + 1] || 0) < P1S) return { k };
+  return { k: -1 }; };
 // la phrase du jour vient du modèle : si le radar voit de la pluie ou de la neige maintenant ou dans l'heure, elle passe en premier
 const sayR = (S, c, k0) => { const p = pluie1h(c, S, k0), s = S.say; if (!p || p.sec || /^(Pluie|Neige|Quelques|Averse|Orage)/.test(s)) return s;
   // la suite de la phrase du jour, sans « puis » en double ni « neige… puis neige »
   const reste = (s.includes(', ') ? s.slice(s.indexOf(', ') + 2) : s.charAt(0).toLowerCase() + s.slice(1)).replace(/^puis\s+/i, ''), dbt = p.tx;
   const seul = /^(de la |la )?(neige|pluie|averses?|flocons?|bruine|orages?)$/i.test(reste.trim()), meme = /^(de la |la |quelques )?(neige|pluie|averse|flocon|bruine|orage)/i.test(reste);
   const suite = seul ? '' : meme ? `, ${reste}` : `, puis ${reste}`;
+  // accalmie seulement (le modèle refait pleuvoir juste après) : « puis pluie jusqu’à 1 h cette nuit » (ou « sans arrêt cette nuit »), puis ce que le modèle
+  // dit de demain si la suite en parle
+  if (p.rep) { const fr_ = p.rep.k < 0 ? 'toute la nuit' : `jusqu’à ${quand(p.rep.k)}`, dem = /^demain\b/i.test(reste.trim()) && !seul ? `, ${reste}` : '';
+    return `${dbt}, ${p.q}, puis de nouveau de la ${p.mot.toLowerCase()} ${fr_}${dem}`; }
   // les mots de l'encart (p.q : « jusqu’à 8 h 15 », « par intermittence jusqu’à 8 h 45 », « dans 20 min, pendant 15 min »…), puis la suite du modèle
   return `${dbt} ${p.q}` + (seul || p.fin == null ? '' : suite); };
 // « Actualisé à 13 h 10 · modèle de 6 h UTC » : l'heure de notre collecte, et celle du calcul AROME (en heure universelle, comme Météociel)
