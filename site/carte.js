@@ -68,8 +68,13 @@ float flocons(){ return 0.; float s = 0.; for (int i=0;i<2;i++){ float k = 18.+f
 
 float g(sampler2D s, vec2 q, float k, float m){ q = clamp(q, vec2(.0006), vec2(.9994)); return texture(s, vec2(q.x, (k+q.y)/m)).r; }
 float g(sampler2D s, vec2 q, float k){ return g(s,q,k,n); }
-vec2 f(float s){ vec2 q = vec2(p.x*.5, (s+p.y)*.5), m = vec2(.5/224.,.5/140.); q = vec2(clamp(q.x,m.x,.5-m.x), clamp(q.y, s*.5+m.y, s*.5+.5-m.y)); return (vec2(texture(F,q).r, texture(F,q+vec2(.5,0.)).r)*255.-128.)/vec2(2250.,1406.)*fl.y; }
-float v(vec2 d, vec2 q, float k){ return mix(g(A,q-d*uv,k), g(B,q+d*(1.-uv),k), uv); }
+// mouvement à l'instant affiché (s = 0 : pluie, au temps u ; s = 1 : nuages, au temps uv) : xy = déplacement appliqué à l'image A, zw = à l'image B (d - xy, d = déplacement de l'heure, rouge)
+// fl.x = 1 (prévision préparée par prepFlux) : vitesse continue d'une heure à l'autre, trajectoire d'Hermite entre la vitesse à l'heure pile (vert) et à l'heure suivante (bleu) ;
+// à t = 0 on retombe exactement sur A et à t = 1 sur B ; fl.x = 0 (mouvement observé, ou flux.webp brut) : vitesse constante dans l'heure, comme avant
+vec4 f(float s){ vec2 q = vec2(p.x*.5, (s+p.y)*.5), m = vec2(.5/224.,.5/140.); q = vec2(clamp(q.x,m.x,.5-m.x), clamp(q.y, s*.5+m.y, s*.5+.5-m.y)); vec2 sc = fl.y/vec2(2250.,1406.); vec4 a = texture(F,q), b = texture(F,q+vec2(.5,0.));
+  vec2 d = (vec2(a.r, b.r)*255.-128.)*sc; float t = s < .5 ? u : uv; if (fl.x < .5) return vec4(d*t, d*(1.-t));
+  vec2 v0 = (vec2(a.g, b.g)*255.-128.)*sc, v1 = (vec2(a.b, b.b)*255.-128.)*sc; float t2 = t*t, t3 = t2*t; vec2 D = (t3-2.*t2+t)*v0 + (3.*t2-2.*t3)*d + (t3-t2)*v1; return vec4(D, d-D); }
+float v(vec4 d, vec2 q, float k){ return mix(g(A,q-d.xy,k), g(B,q+d.zw,k), uv); }
 // pluie AROME-PI au quart d'heure (PA, PB : panneau pluie seul ; FP : tuile de mouvement de PA vers PB), mêlée à la prévision avec le poids wp
 vec2 EP; vec2 fpi(){ vec2 m = vec2(.5/224.,.5/70.), q = clamp(vec2(p.x*.5, p.y), m, vec2(.5-m.x, 1.-m.y)); return (vec2(texture(FP,q).r, texture(FP,q+vec2(.5,0.)).r)*255.-128.)/vec2(2250.,1406.)*fpo; }
 float gp(sampler2D s, vec2 q){ return texture(s, clamp(q, vec2(.0006), vec2(.9994))).r; }
@@ -80,8 +85,8 @@ float sfx(float terre){ if (ty > .5) return texture(TY, clamp(p, vec2(.0006), ve
 float vgx(){ vec2 m = vec2(.0006), M = vec2(.9994); if (ty > .5) return texture(TY, clamp(p, m, M)).b; if (pn < .5 || wp <= 0.) return 0.; return mix(texture(PA, clamp(p-EP*up, m, M)).b, texture(PB, clamp(p+EP*(1.-up), m, M)).b, up)*wp; }
 // rendu discret : voile rose et fines hachures obliques, seulement là où la pluie est dessinée (a : opacité de la pluie)
 vec3 hach(vec3 c, float a){ float v = smoothstep(.35,.65,vgx())*a; if (v <= 0.) return c; float s = 1.-smoothstep(.7,1.6,abs(mod(gl_FragCoord.x+gl_FragCoord.y, 7.)-3.5)); return mix(c, vec3(.93,.30,.58), v*(.16+.5*s)); }
-float rr(vec2 e, vec2 q){ if (wp >= 1.) return pis(q); float c = mix(g(C,q-e*u,0.,n2), g(D,q+e*(1.-u),0.,n2), u); return wp > 0. ? mix(c, pis(q), wp) : c; }
-float vr(vec2 d, vec2 q){ if (wp >= 1.) return pis(q); float c = v(d,q,0.); return wp > 0. ? mix(c, pis(q), wp) : c; }
+float rr(vec4 e, vec2 q){ if (wp >= 1.) return pis(q); float c = mix(g(C,q-e.xy,0.,n2), g(D,q+e.zw,0.,n2), u); return wp > 0. ? mix(c, pis(q), wp) : c; }
+float vr(vec4 d, vec2 q){ if (wp >= 1.) return pis(q); float c = v(d,q,0.); return wp > 0. ? mix(c, pis(q), wp) : c; }
 // lisse les paliers de compression sans toucher aux vrais contrastes
 float doux(sampler2D s, float seuil){ float c = g(s,p,0.), m = c*2.; vec2 e = vec2(1./1500.,1./938.)*3.2; for(int i=0;i<8;i++){ float a = float(i)*.7854, q = i%2==0?1.:2.; m += g(s,p+vec2(cos(a),sin(a))*e*q,0.); } m/=10.; return mix(m,c,smoothstep(seuil*.6,seuil*1.6,abs(c-m))); }
 // température à paliers : là où le champ varie doucement (mer, plaines), lissage plus large (anneaux de 2,6 et 5,2 points) pour que la limite d'un palier
@@ -108,12 +113,12 @@ float jour(){ float lon = radians(-12.6+p.x*22.5), lat = 2.*atan(exp(radians(60.
 float hc(vec2 q){ vec3 r = fract(q.xyx*.1031); r += dot(r, r.yzx+33.33); return fract((r.x+r.y)*r.z); }
 float vn(vec2 q){ vec2 i = floor(q), w = fract(q); w = w*w*(3.-2.*w); return mix(mix(hc(i),hc(i+vec2(1.,0.)),w.x), mix(hc(i+vec2(0.,1.)),hc(i+vec2(1.,1.)),w.x), w.y); }
 float fb(vec2 q){ return vn(q)*.62 + vn(q*2.17+vec2(7.3,1.9))*.38 - .5; }
-vec3 cl3(vec2 d, vec2 q){ vec3 c = vec3(v(d,q,0.), v(d,q,1.), v(d,q,2.)); if (ob > .5) c.x = max(c.x, c.y*.85); if (rc > 0. && L==4) { float z = rr(f(0.), q); c.x = max(c.x, smoothstep(.02,.3,z)*.8); c.y = max(c.y, smoothstep(.2,.55,z)*.75); } return c; }   // pas de pluie sous un ciel clair : la pluie affichée (AROME-PI ou prévision) épaissit les nuages au-dessus d'elle
+vec3 cl3(vec4 d, vec2 q){ vec3 c = vec3(v(d,q,0.), v(d,q,1.), v(d,q,2.)); if (ob > .5) c.x = max(c.x, c.y*.85); if (rc > 0. && L==4) { float z = rr(f(0.), q); c.x = max(c.x, smoothstep(.02,.3,z)*.8); c.y = max(c.y, smoothstep(.2,.55,z)*.75); } return c; }   // pas de pluie sous un ciel clair : la pluie affichée (AROME-PI ou prévision) épaissit les nuages au-dessus d'elle
 float cv(vec3 c){ return 1.-(1.-.95*smoothstep(.16,.5,c.x))*(1.-.86*smoothstep(.16,.58,c.y)); }
 // épaisseur : bas + moyens + sommets froids (infrarouge) là où il y a des nuages
 float ep(vec3 c){ float cov = 1.-(1.-c.x)*(1.-c.y); return clamp(.45*c.x + .3*c.y + .5*smoothstep(.22,.6,c.z)*cov, 0., 1.); }
-vec4 nuage(vec2 d, float jo){ vec2 e = vec2(1./1500.,1./938.)*3.4; vec3 c0 = cl3(d,p), x1 = cl3(d,p+vec2(e.x,0.)), x2 = cl3(d,p-vec2(e.x,0.)), y1 = cl3(d,p+vec2(0.,e.y)), y2 = cl3(d,p-vec2(0.,e.y)), m3 = (c0*2.+x1+x2+y1+y2)/6.;
-  float bord = smoothstep(0.,.8,mix(g(A,p,3.),g(B,p,3.),uv)); vec2 qn = (p-d*uv)*vec2(1500.,938.); float nz = fb(qn*.45), ne = fb(qn*.2)-fb(qn*.2+vec2(.25,.25));
+vec4 nuage(vec4 d, float jo){ vec2 e = vec2(1./1500.,1./938.)*3.4; vec3 c0 = cl3(d,p), x1 = cl3(d,p+vec2(e.x,0.)), x2 = cl3(d,p-vec2(e.x,0.)), y1 = cl3(d,p+vec2(0.,e.y)), y2 = cl3(d,p-vec2(0.,e.y)), m3 = (c0*2.+x1+x2+y1+y2)/6.;
+  float bord = smoothstep(0.,.8,mix(g(A,p,3.),g(B,p,3.),uv)); vec2 qn = (p-d.xy)*vec2(1500.,938.); float nz = fb(qn*.45), ne = fb(qn*.2)-fb(qn*.2+vec2(.25,.25));
   float E = ep(m3), En = E + nz*.16*(1.-.6*E), x = clamp((En-.03)/.97, 0., 1.);
   // opacité progressive : fins ~0,15-0,3, moyens ~0,6-0,65, épais ~0,9
   float cov = 1.-(1.-m3.x)*(1.-m3.y), sh = smoothstep(.12,.42, cov+nz*.3), Ex = E+nz*.12, ab = sh*(.15+.42*smoothstep(.05,.4,Ex)+.4*smoothstep(.38,.78,Ex)), body = smoothstep(.12,.6,E), th = smoothstep(.35,.85,E);
@@ -122,7 +127,7 @@ vec4 nuage(vec2 d, float jo){ vec2 e = vec2(1./1500.,1./938.)*3.4; vec3 c0 = cl3
   vec3 c = mix(vec3(.965,.975,.99), vec3(1.), smoothstep(.1,.45,E)) + (sd > 0. ? vec3(.1)*sd : vec3(.12,.11,.085)*sd*mix(.5,1.,th)) + ne*.15*body*mix(.3,1.,jo);
   c = mix(c, vec3(.85,.88,.93), smoothstep(.75,1.,E)*.3);   // ombre légère au cœur des nuages les plus épais
   // hauts : voiles en filaments étirés dans le sens du vent, nacrés
-  float cold = smoothstep(.3,.58,m3.z); vec2 dr = normalize(d+vec2(2e-4,6e-5)), qh = qn; float al = dot(qh,dr), ac = dot(qh,vec2(-dr.y,dr.x));
+  float cold = smoothstep(.3,.58,m3.z); vec2 dr = normalize(d.xy+d.zw+vec2(2e-4,6e-5)), qh = qn; float al = dot(qh,dr), ac = dot(qh,vec2(-dr.y,dr.x));
   float fz = vn(vec2(al*.05, ac*.55)+vec2(fb(qh*.12)*1.6, 0.)), ri = pow(1.-abs(fz*2.-1.), 3.), fz2 = vn(vec2(al*.09, ac*1.1)+vec2(3.7,9.1)), ri2 = pow(1.-abs(fz2*2.-1.), 4.), fi = clamp(ri*.85+ri2*.55,0.,1.);
   float vt = smoothstep(.08,.45, m3.y)*cold*(1.-smoothstep(.3,.7,m3.x)), ah = .45*vt*(.2+.8*fi)*(1.-.6*body);
   float a = (1.-(1.-ab)*(1.-ah))*bord; vec3 ch = mix(vec3(.86,.9,.99), vec3(.97,.975,1.), fi); c = mix(ch, c, ab/max(1.-(1.-ab)*(1.-ah),.001));
@@ -133,9 +138,9 @@ vec3 sol_(){ float jo = jour(); vec3 b = texture(J,p).rgb; float lum = pow(textu
 vec3 croix(vec3 c, sampler2D a, sampler2D b, float m){ if (m < 1.5 || ox < .5) return c; vec2 fc = gl_FragCoord.xy; float ro = floor(fc.y/cs), of = mod(ro,2.)*.5; vec2 mi = vec2((floor(fc.x/cs-of)+of+.5)*cs, (ro+.5)*cs), l = fc - mi, q = p + dFdx(p)*(mi.x-fc.x) + dFdy(p)*(mi.y-fc.y);
   float x = mix(g(a,q,1.,m), g(b,q,1.,m), u); if (x < .1) return c; float k = smoothstep(.1,.35,x), s = cs*mix(.17,.26,k), d = min(abs(l.x+l.y), abs(l.x-l.y))*.7071, inb = step(max(abs(l.x),abs(l.y)), s);
   c = mix(c, vec3(.05,.06,.09), (1.-smoothstep(1.4,2.4,d))*step(max(abs(l.x),abs(l.y)), s+1.2)*.75); return mix(c, mix(vec3(1.,.87,.42), vec3(1.,.96,.2), k), (1.-smoothstep(.55,1.25,d))*inb); }
-vec4 ciel(vec2 d){ float jo = jour(); vec4 c = nuage(d, jo); vec3 k = mix(c.rgb*vec3(.83,.86,.93), c.rgb, jo); if (VAR==2) k = mix(k, k*vec3(.55,.62,.85), (1.-jo)*.35); return vec4(k, c.a); }
+vec4 ciel(vec4 d){ float jo = jour(); vec4 c = nuage(d, jo); vec3 k = mix(c.rgb*vec3(.83,.86,.93), c.rgb, jo); if (VAR==2) k = mix(k, k*vec3(.55,.62,.85), (1.-jo)*.35); return vec4(k, c.a); }
 void main(){
-  EP = wp > 0. ? fpi() : vec2(0.); vec3 t = texture(T,p).rgb; float sh = t.r*2., terre = smoothstep(.2,.35,t.b), fr = smoothstep(.6,.85,t.b); vec2 d = f(L==0?0.:1.);
+  EP = wp > 0. ? fpi() : vec2(0.); vec3 t = texture(T,p).rgb; float sh = t.r*2., terre = smoothstep(.2,.35,t.b), fr = smoothstep(.6,.85,t.b); vec4 d = f(L==0?0.:1.);
   if (L==0 && ng > .5) { /* couche Neige (choix de Raph : variante A) : où il neige (blanc / bleu glacier selon l'intensité), pluie discrète, zones assez froides pour la neige en voile glacier */
     vec3 oc = mix(vec3(.020,.050,.085), vec3(.030,.085,.130), smoothstep(0.,1.,p.y)); vec3 c = mix(oc, mix(vec3(.105,.150,.185), vec3(.150,.225,.270), fr), terre); float shd = pow(clamp(sh,0.,1.6), 1.35); c *= mix(1., .30+.86*shd, terre); c += vec3(.06,.08,.10)*smoothstep(1.,1.5,sh)*terre;
     /* là où il fait assez froid pour que la neige tombe (sol sous ~1 °C) : voile glacier, d'autant plus franc qu'il fait froid ; liseré blanc fin à la limite sur le relief */
@@ -160,7 +165,7 @@ void main(){
     o = vec4(croix(cc, A, B, n),1.); }
   else if (L==1 || L==4) { vec4 c = ciel(d); vec3 fo = sol_(); float tr = smoothstep(.2,.35,texture(T,p).b), sh2 = texture(T,p).r*2.; fo *= mix(1., .55+.55*pow(clamp(sh2,0.,1.6),1.2), tr*.9);
     { vec2 so = vec2(-1./1500.,-1./938.)*4.; float co = smoothstep(.1,.7,max(v(d,p+so,0.),v(d,p+so,1.)*.85)) - smoothstep(.1,.7,max(v(d,p,0.),v(d,p,1.)*.85))*.8; fo *= 1.-.3*max(co,0.)*jour()*vec3(1.,.95,.86); }
-    { float ca = min(c.a*1.4,1.)*jour(); fo = mix(fo, mix(fo, vec3(dot(fo,vec3(.3,.59,.11)))*vec3(.95,.98,1.04), .6)*.88, .6*ca); } fo = mix(fo, c.rgb, c.a); if (L==4) { vec2 e = f(0.), r1 = vec2(1./2250.,1./1406.); float x0 = rr(e,p), xb = x0*2., xw = 0.; for (int i=0;i<4;i++){ float an = float(i)*1.5708+.7854; vec2 q = vec2(cos(an),sin(an))*r1; xb += rr(e,p+q*1.4); xw += rr(e,p+q*3.6); } xb /= 6.; xw /= 4.;
+    { float ca = min(c.a*1.4,1.)*jour(); fo = mix(fo, mix(fo, vec3(dot(fo,vec3(.3,.59,.11)))*vec3(.95,.98,1.04), .6)*.88, .6*ca); } fo = mix(fo, c.rgb, c.a); if (L==4) { vec4 e = f(0.); vec2 r1 = vec2(1./2250.,1./1406.); float x0 = rr(e,p), xb = x0*2., xw = 0.; for (int i=0;i<4;i++){ float an = float(i)*1.5708+.7854; vec2 q = vec2(cos(an),sin(an))*r1; xb += rr(e,p+q*1.4); xw += rr(e,p+q*3.6); } xb /= 6.; xw /= 4.;
       float x = mix(xb, x0, .4), s2 = x; vec3 r = texture(Q, vec2(clamp(x,.002,.998),.5)).rgb;
       float sf = sfx(tr); r = mix(r, mix(palN(x), palN(s2), .35), smoothstep(.25,.75,sf)); float a = smoothstep(.065,.105,xb)*mix(mix(.38,.72,sf),.95,smoothstep(.15,.27,xb)), rim = smoothstep(.06,.08,xb)*(1.-smoothstep(.085,.11,xb));
       fo *= 1.-.12*smoothstep(.045,.13,max(xw,xb))*(1.-a); fo *= 1.-.1*a; fo = hach(mix(fo, r, a), a); fo = mix(fo, mix(vec3(.10,.30,.52), vec3(.31,.094,.776), smoothstep(.25,.75,sf)), rim*.24); float ls = 1.-smoothstep(0., fwidth(sf)*1.6+.002, abs(sf-.5)); fo = mix(fo, vec3(1.,.97,1.), ls*a*.75); fo += paillette()*smoothstep(.5,.9,sf)*a*.5; fo = mix(fo, vec3(1.), grain()*smoothstep(.5,.9,sf)*a*.5);
@@ -264,7 +269,53 @@ const pixel = (b, x, y, k = 0, n = 1) => { const H = b.height / n; ux.drawImage(
 let FLX, TER; const FOND = {};
 // textures de données (worker) : bandes de BANDE octets ; décodées d'avance jusqu'à a + DAV, envoyées d'avance jusqu'à a + TAV ; au plus TXMAX textures par carte
 const BANDE = 5e5, DAV = 5, TAV = 3, TXMAX = 18;
-const chargeFlux = () => DB.flx || (DB.flx = prendre('d/flux.webp' + VER, { lire: bmp }).then(b => { FLX = b; dit(); }, () => { DB.flx = null; }));   // champ de mouvement : lu à la première carte affichée (464 Ko), pas au démarrage
+// mouvement de la prévision (flux.webp : tuiles de 224 x 140, une par heure ; x = moitié gauche, y = moitié droite, valeur + 128 dans le rouge ; rangées 0 à 69 = pluie,
+// 70 à 139 = nuages), préparé une fois au chargement (prepFlux), en trois temps, pour la pluie :
+// 1. sens inversés gommés (sensUnique). Quand une averse naît à l'ouest d'une zone de pluie, le flot optique (collecte.py, flux2) croit à un glissement vers l'ouest :
+//    l'animation faisait reculer la zone pendant une heure puis repartir vers l'est (vu par Raph, 19/12). Pour chaque maille de l'heure k : référence = mouvement des
+//    heures voisines (k - 1 et k + 1) + mouvement moyen alentour (carré de 13 mailles, ~260 px de la grille) ; si le mouvement s'y oppose (cosinus sous -0,1, tout à fait
+//    sous -0,5) et qu'il est visible (plus de 2 à 5 px par heure), il est ramené à 0 (fondu sur place). Zone élargie d'une maille puis bord adouci : pas d'arête nette.
+// 2. lissage dans le temps (LIS, poids 1-2-3-2-1 sur les heures k - 2 à k + 2) : plus d'à-coups de vitesse d'une heure à l'autre (ex. 3 puis 58 puis 10 px/h).
+// 3. vitesse à chaque heure pile (vert : début de l'heure, bleu : fin) = moyenne des deux heures qui l'entourent, ramenée à 0 si elle ferait reculer la pluie dans l'une
+//    d'elles, au plus 3 fois leur vitesse moyenne : le shader (f) en tire une trajectoire sans saut de vitesse au passage de l'heure.
+// Nuages : inchangés (vert = bleu = rouge : vitesse constante dans l'heure, comme avant). Mesuré sur la prévision du 18/12 15 h, sous la pluie visible :
+// changements de sens 5,0 % -> 0,1 % ; saut de vitesse au passage de l'heure 25 -> 0 px/h.
+const INV = { mv: 3, c0: -.5, c1: -.1, r: 6 }, LIS = [1, 2, 3, 2, 1];
+// sensUnique : tuile k de src corrigée dans dst (src : n tuiles brutes, RGBA) ; pans : 0 = pluie, 1 = nuages
+const sensUnique = (src, dst, n, k, pans = [0]) => { const W = 112, H = 70, N = W * H, sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  // moyenne (ou minimum si mn) sur un carré de côté 2r + 1, bords : sur la partie dans la grille ; deux passes (lignes puis colonnes), sommes glissantes
+  const boite = (a, r, mn) => { const b = new Float32Array(N), c = new Float32Array(N);
+    for (let j = 0; j < H; j++) { const o = j * W; let s = 0; for (let i = 0; i < Math.min(r, W); i++) s += a[o + i];
+      for (let i = 0; i < W; i++) { const x0 = Math.max(0, i - r), x1 = Math.min(W - 1, i + r); if (mn) { let m = 1e9; for (let x = x0; x <= x1; x++) m = Math.min(m, a[o + x]); b[o + i] = m; } else { if (i + r < W) s += a[o + i + r]; if (i - r - 1 >= 0) s -= a[o + i - r - 1]; b[o + i] = s / (x1 - x0 + 1); } } }
+    for (let i = 0; i < W; i++) { let s = 0; for (let j = 0; j < Math.min(r, H); j++) s += b[j * W + i];
+      for (let j = 0; j < H; j++) { const y0 = Math.max(0, j - r), y1 = Math.min(H - 1, j + r); if (mn) { let m = 1e9; for (let y = y0; y <= y1; y++) m = Math.min(m, b[y * W + i]); c[j * W + i] = m; } else { if (j + r < H) s += b[(j + r) * W + i]; if (j - r - 1 >= 0) s -= b[(j - r - 1) * W + i]; c[j * W + i] = s / (y1 - y0 + 1); } } }
+    return c; };
+  const lit = (t, s) => { if (t < 0 || t >= n) return null; const x = new Float32Array(N), y = new Float32Array(N); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const o = ((t * 140 + s * 70 + j) * 224 + i) * 4; x[j * W + i] = src[o] - 128; y[j * W + i] = src[o + 448] - 128; } return [x, y]; };
+  for (const s of pans) { const [x, y] = lit(k, s), P = lit(k - 1, s), S = lit(k + 1, s), mx = boite(x, INV.r), my = boite(y, INV.r), w = new Float32Array(N); let bas = false;
+    for (let q = 0; q < N; q++) { const rx = (P ? P[0][q] : 0) + (S ? S[0][q] : 0) + mx[q], ry = (P ? P[1][q] : 0) + (S ? S[1][q] : 0) + my[q], a = Math.sqrt(x[q] * x[q] + y[q] * y[q]), b = Math.sqrt(rx * rx + ry * ry);
+      w[q] = 1 - sm(INV.mv - 1, INV.mv + 2, a) * sm(INV.mv - 1, INV.mv + 2, b) * (1 - sm(INV.c0, INV.c1, (x[q] * rx + y[q] * ry) / Math.max(a * b, 1e-6))); if (w[q] < 1) bas = true; }
+    if (!bas) continue; const f = boite(boite(boite(w, 1, true), 1), 1);   // zone élargie d'une maille, puis bord adouci
+    for (let q = 0; q < N; q++) if (f[q] < 1) { const o = ((k * 140 + s * 70 + Math.floor(q / W)) * 224 + q % W) * 4; dst[o] = Math.round(x[q] * f[q] + 128); dst[o + 448] = Math.round(y[q] * f[q] + 128); } }
+  return dst; };
+// lissage dans le temps et vitesses aux heures piles (2 et 3 ci-dessus), sur px (n tuiles RGBA) ; panneaux non traités : vert = bleu = rouge ; pause : rend la main de temps en temps
+const lisseHermite = async (px, n, pans = [0], pause = () => null) => { const N = 70 * 224, r = LIS.length >> 1, sm = x => { const t = Math.max(0, Math.min(1, x / .5)); return t * t * (3 - 2 * t); };
+  for (let s = 0; s < 2; s++) { const o0 = s * 70 * 224;
+    if (!pans.includes(s)) { for (let k = 0; k < n; k++) for (let q = 0, o = (k * 140 * 224 + o0) * 4; q < N; q++, o += 4) px[o + 1] = px[o + 2] = px[o]; continue; }
+    const B = []; for (let k = 0; k < n; k++) { const a = new Float32Array(N); for (let q = 0, o = (k * 140 * 224 + o0) * 4; q < N; q++, o += 4) a[q] = px[o] - 128; B.push(a); }
+    const S = []; for (let k = 0; k < n; k++) { const a = new Float32Array(N); let ws = 0; for (let j = -r; j <= r; j++) { if (k + j < 0 || k + j >= n) continue; const w = LIS[j + r], b = B[k + j]; ws += w; for (let q = 0; q < N; q++) a[q] += w * b[q]; }
+      for (let q = 0; q < N; q++) a[q] /= ws; S.push(a); if (k % 4 === 3) await pause(); }
+    // vitesse à l'heure pile k (entre les heures k - 1 et k), par maille : x et y (moitiés gauche et droite) ensemble
+    const T = []; for (let k = 0; k <= n; k++) { const t = new Float32Array(N); if (k === 0 || k === n) t.set(S[k === 0 ? 0 : n - 1]);
+      else for (let j = 0; j < 70; j++) for (let i = j * 224; i < j * 224 + 112; i++) { const ax = S[k - 1][i], ay = S[k - 1][i + 112], bx = S[k][i], by = S[k][i + 112], tx = (ax + bx) / 2, ty = (ay + by) / 2;
+        const ra = (tx * ax + ty * ay) / (ax * ax + ay * ay + 1), rb = (tx * bx + ty * by) / (bx * bx + by * by + 1), f = sm(Math.min(ra, rb)) * Math.min(1, 3 / Math.max(ra, rb, 1e-6)); t[i] = tx * f; t[i + 112] = ty * f; }
+      T.push(t); if (k % 4 === 3) await pause(); }
+    for (let k = 0; k < n; k++) { for (let q = 0, o = (k * 140 * 224 + o0) * 4; q < N; q++, o += 4) { px[o] = Math.round(S[k][q] + 128); px[o + 1] = Math.round(T[k][q] + 128); px[o + 2] = Math.round(T[k + 1][q] + 128); } if (k % 4 === 3) await pause(); } }
+  return px; };
+// prépare flux.webp une fois (sensUnique puis lisseHermite), en rendant la main à la page entre les paquets ; en cas d'échec : flux.webp brut, vitesse constante dans l'heure (fl.x = 0)
+const prepFlux = async b => { const n = Math.floor(b.height / 140); if (b.width !== 224 || n < 1) return b; const c = document.createElement('canvas'); c.width = 224; c.height = n * 140; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0);
+  const im = x.getImageData(0, 0, 224, n * 140), px = im.data, brut = px.slice(), pause = () => new Promise(r => setTimeout(r)); for (let k = 0; k < n; k++) { sensUnique(brut, px, n, k); if (k % 2) await pause(); }
+  await lisseHermite(px, n, [0], pause); x.putImageData(im, 0, 0); c.he = true; if (b.close) b.close(); return c; };
+const chargeFlux = () => DB.flx || (DB.flx = prendre('d/flux.webp' + VER, { lire: bmp }).then(b => prepFlux(b).catch(() => b)).then(b => { FLX = b; dit(); }, () => { DB.flx = null; }));   // champ de mouvement : lu à la première carte affichée (464 Ko), pas au démarrage
 // fonds réduits à 2048 x 1280 pour les aperçus sur téléphone (3 Mo -> 0,75 Mo ; une carte de 390 px de large n'affiche pas plus de détail) ; TER (relief des valeurs sous le doigt) reste le fond complet
 const FMOB = { 'terrain.webp': 'terrain-m.webp', 'jour.jpg': 'jour-m.webp', 'lumieres.jpg': 'lumieres-m.webp' };
 // radar observé : chaque image (2 panneaux de 2250 x 1406, le 2e vide) est décodée recadrée sur le 1er panneau et réduite à 1500 px de large,
@@ -377,7 +428,7 @@ class Carte {
     const pr = o => o.pk != null ? (o.pk - (this.pK || 0)) / 4 : o.rk != null ? (o.rk - (this.rK || 0)) / 12 : W[o.d] != null && o.hr >= W[o.d] ? o.hr - W[o.d] : C && o.hr <= C.a + 1 ? .5 : 99;
     P.sort((a, b) => pr(a) - pr(b)); const t0 = performance.now(); let bud = fige ? 1 : 4;
     for (const o of P) { while (o.px && bud > 0 && performance.now() - t0 < 4) { this.bande(o); bud--; } if (o.px) reste = true; } return reste; }
-  flux(k) { const id = 'flux' + k; if (this.tx[id]) return this.tx[id].t; if (!FLX || k < 0 || (k + 1) * 140 > FLX.height) return this.vide; const c = document.createElement('canvas'); c.width = 224; c.height = 140; c.getContext('2d').drawImage(FLX, 0, -k * 140); this.tx[id] = { t: this.tex(c, 'r') }; return this.tx[id].t; }
+  flux(k) { const id = 'flux' + k; if (this.tx[id]) return this.tx[id].t; if (!FLX || k < 0 || (k + 1) * 140 > FLX.height) return this.vide; const c = document.createElement('canvas'); c.width = 224; c.height = 140; c.getContext('2d').drawImage(FLX, 0, -k * 140); this.tx[id] = { t: this.tex(c, FLX.he ? false : 'r') }; return this.tx[id].t; }   // préparé (FLX.he) : texture RGBA (rouge = déplacement de l'heure, vert et bleu = vitesses aux heures piles)
   // x : heure du modèle (1 = première), vue : [x0, y0, largeur, hauteur] en fractions du monde
   // les deux images qui encadrent l'heure x, ou la dernière disponible en attendant le chargement
   // seuls les paquets des heures a et a + 1 sont demandés ici ; les suivants le sont par avance(), un à la fois, une fois l'indispensable arrivé
@@ -481,7 +532,7 @@ class Carte {
     g.uniform1f(this.U('wp'), pp ? pp[4] : 0); g.uniform1f(this.U('pn'), pp && PI && PI.ne ? 1 : 0); const tyT = rd && (l === 0 || l === 4) ? this.tyTex(quand) : null; g.uniform1f(this.U('ty'), tyT ? 1 : 0); g.uniform1f(this.U('up'), pp ? pp[2] : 0); g.uniform1f(this.U('fpo'), pp && pp[3] >= 0 ? 1 : 0); if (window.MESP && !rad) MESUREP(quand, pp);
     g.uniform1f(this.U('nt'), TT[0] ? TT[4] : 0); g.uniform1f(this.U('tm'), this.tm = fige && this.tm != null ? this.tm : (window.ANIM_T != null ? window.ANIM_T : (window.ANIM || window.ANIMJEU) ? performance.now() / 1000 : quand / 6e4 % 1e4)); g.uniform1f(this.U('px'), vue[2] / w);
     const dt = new Date(quand), hu = dt.getUTCHours() + dt.getUTCMinutes() / 60, an = (quand - Date.UTC(dt.getUTCFullYear(), 0, 0)) / 864e5, de = -23.44 * Math.cos(2 * Math.PI * (an + 10) / 365) * Math.PI / 180;
-    g.uniform4f(this.U('vue'), ...vue); g.uniform1f(this.U('u'), u); g.uniform1f(this.U('uv'), uv == null ? u : uv); g.uniform1f(this.U('n'), nA); g.uniform1f(this.U('n2'), R[4]); g.uniform1f(this.U('ox'), orx ? 1 : 0); g.uniform1f(this.U('cs'), Math.round(22 * Math.min(2, devicePixelRatio || 1))); g.uniform2f(this.U('sol'), hu, de); g.uniform1i(this.U('L'), l); g.uniform1f(this.U('ng'), this.ng || 0); g.uniform1f(this.U('rc'), vs ? 0 : 1); g.uniform1f(this.U('ob'), nb && nb[4] ? 1 : 0); g.uniform1f(this.U('oc'), oc ? 1 : 0); g.uniform1f(this.U('ap'), oap); /* nuages observés d'avant l'épaisseur infrarouge (sat.json « ep » absent, au plus 4 h) : nuages moyens et hauts rendus épais (bas = 0,85 x panneau 1) ; depuis, satellite.py met lui-même dans le panneau 0 la part opaque des nuages moyens et hauts (émissivité IR) : les voiles de cirrus restent transparents comme en prévision */ /* aussi en mode Observé : la nuit le satellite rate des nuages bas, le radar voit la pluie qui en tombe */ g.uniform2f(this.U('fl'), 0, FO || (a > 0 && l !== 2 && l !== 3 && FLX) ? 1 : 0); g.activeTexture(g.TEXTURE15); g.bindTexture(g.TEXTURE_2D, tyT || this.vide); g.drawArrays(g.TRIANGLES, 0, 3); if ((A && (a > -9 || this.radarVu || oc)) || this.manque) this.pret = true; this.occupe = this.pompe(fige); if (this.av) { avance(this.av, this.avH, this.leger ? Math.floor(Math.max(this.x0 + this.leger - 1, this.avH + 9) / LOT) : 1e9, !!this.pret && !this.radarVu); this.av.clear(); }   /* mode Observé : un paquet à la fois, le radar d'abord */ if (window.MES && rd) MESURE(quand, rd[0], rd[1], nb, FO); }
+    g.uniform4f(this.U('vue'), ...vue); g.uniform1f(this.U('u'), u); g.uniform1f(this.U('uv'), uv == null ? u : uv); g.uniform1f(this.U('n'), nA); g.uniform1f(this.U('n2'), R[4]); g.uniform1f(this.U('ox'), orx ? 1 : 0); g.uniform1f(this.U('cs'), Math.round(22 * Math.min(2, devicePixelRatio || 1))); g.uniform2f(this.U('sol'), hu, de); g.uniform1i(this.U('L'), l); g.uniform1f(this.U('ng'), this.ng || 0); g.uniform1f(this.U('rc'), vs ? 0 : 1); g.uniform1f(this.U('ob'), nb && nb[4] ? 1 : 0); g.uniform1f(this.U('oc'), oc ? 1 : 0); g.uniform1f(this.U('ap'), oap); /* nuages observés d'avant l'épaisseur infrarouge (sat.json « ep » absent, au plus 4 h) : nuages moyens et hauts rendus épais (bas = 0,85 x panneau 1) ; depuis, satellite.py met lui-même dans le panneau 0 la part opaque des nuages moyens et hauts (émissivité IR) : les voiles de cirrus restent transparents comme en prévision */ /* aussi en mode Observé : la nuit le satellite rate des nuages bas, le radar voit la pluie qui en tombe */ g.uniform2f(this.U('fl'), a > 0 && FLX && FLX.he ? 1 : 0, FO || (a > 0 && l !== 2 && l !== 3 && FLX) ? 1 : 0); g.activeTexture(g.TEXTURE15); g.bindTexture(g.TEXTURE_2D, tyT || this.vide); g.drawArrays(g.TRIANGLES, 0, 3); if ((A && (a > -9 || this.radarVu || oc)) || this.manque) this.pret = true; this.occupe = this.pompe(fige); if (this.av) { avance(this.av, this.avH, this.leger ? Math.floor(Math.max(this.x0 + this.leger - 1, this.avH + 9) / LOT) : 1e9, !!this.pret && !this.radarVu); this.av.clear(); }   /* mode Observé : un paquet à la fois, le radar d'abord */ if (window.MES && rd) MESURE(quand, rd[0], rd[1], nb, FO); }
 }
 // mesure (banc d'essai, window.MES = []) : pour chaque dessin en mode Observé, la paire radar affichée est-elle celle de l'instant ?
 const MESURE = (q, A, B, nb, FO) => { const T = RAD.t; let k = 0; while (k < T.length - 1 && T[k + 1] <= q) k++; const ea = 'radar' + (k + 1), eb = k < T.length - 1 ? 'radar' + (k + 2) : ea; window.MES.push({ n: performance.now(), q, ok: !!A && A._id === ea && !!B && B._id === eb, nb: !!nb, fo: !!FO, w: RATT }); RATT = 0; };
