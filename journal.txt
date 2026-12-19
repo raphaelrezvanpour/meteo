@@ -1,0 +1,38 @@
+[   1.0 s]   brut gdacs_liste.json : HTTP 200, 4091 o
+[   1.8 s]   brut gdacs_geo_1001356_11.json : HTTP 200, 142407 o
+[   2.6 s]   brut gdacs_trk_1001356_11.geojson : HTTP 200, 169579 o
+[   3.0 s]   brut gdacs_geo_1001353_56.json : HTTP 200, 490053 o
+[   3.5 s]   brut gdacs_trk_1001353_56.geojson : HTTP 200, 626014 o
+[   3.9 s]   brut gdacs_geo_1001355_12.json : HTTP 200, 149096 o
+[   4.1 s]   brut gdacs_trk_1001355_12.geojson : HTTP 200, 196115 o
+[   4.4 s]   brut jtwc_rss.xml : HTTP 200, 2378 o
+[   4.4 s]   brut jtwc_abioweb.txt : HTTP 200, 1495 o
+[   4.5 s]   brut jtwc_abpwweb.txt : HTTP 200, 2677 o
+[   4.6 s]   brut nhc_CurrentStorms.json : HTTP 200, 24 o
+[   5.0 s]   brut ibtracs_ACTIVE.csv : HTTP 200, 55750 o
+[   5.0 s] historique IBTrACS : cache du 2026-12-19 (4170 tempêtes)
+[ 102.0 s] IBTrACS ibtracs.last3years.list.v04r01.csv : 25508 lignes en 97 s, dernière date 2026-12-13 00:00:00
+[ 184.8 s] IBTrACS ibtracs.ACTIVE.list.v04r01.csv : 115 lignes en 83 s, dernière date 2026-12-13 00:00:00
+[ 185.2 s] NHC : 0 systèmes actifs
+[ 185.4 s] GDACS : 3 événements cyclones sur 12 jours
+[ 185.7 s]   Yani : 11 points passés, 1 prévus (1 avec vent), cône oui, vent actuel 65 km/h (Tropical storm), à jour du 2026-12-16 18:00:00+00:00
+[ 186.2 s]   Bertrand : 56 points passés, 4 prévus (4 avec vent), cône oui, vent actuel 105 km/h (Tropical storm), à jour du 2026-12-16 06:00:00+00:00
+[ 186.2 s] JTWC : 0 avis lus, dernier avis pour : aucun
+[ 186.2 s] systèmes actifs : 0 — 
+[ 186.2 s] récemment terminés : 2 — Yani (silence, dernier avis 16/12 18:00 UTC), Bertrand (silence, dernier avis 16/12 06:00 UTC)
+[ 186.2 s] saison complétée par nos relevés : 21 points synoptiques après IBTrACS (2026-12-13 00:00:00+00:00)
+[ 189.7 s]   carte monde.webp 1860×542
+[ 190.4 s]   carte monde_hd.webp 2800×817
+[ 190.7 s]   carte atl_nord.webp 1200×676
+[ 190.9 s]   carte pac_ne.webp 1200×518
+[ 191.2 s]   carte pac_no.webp 1200×731
+[ 191.4 s]   carte indien_nord.webp 1200×621
+[ 191.7 s]   carte indien_so.webp 1200×730
+[ 192.0 s]   carte australie.webp 1200×681
+[ 192.2 s]   carte pac_sud.webp 1200×601
+[ 192.5 s]   carte monde_nu.webp 2800×817
+[ 194.0 s]   carte monde_nu_z.webp 5600×1633
+[ 194.0 s] une : Aucun cyclone actif dans le monde — Dernier système suivi : Tempête tropicale Yani dans le Pacifique Sud, aucun nouvel avis depuis plus de 24 h (dernier avis le 16 décembre). Saison en cours : Pacifique Nord-Ouest, Océan Indien Nord, Sud-Ouest de l’océan Indien, Région australienne, Pacifique Sud.
+[ 194.1 s] NHC : 0 zones de formation possible
+[ 194.2 s] JTWC : 3 perturbations suivies
+[ 194.2 s] jour.json : 244 Ko — erreurs : aucune
