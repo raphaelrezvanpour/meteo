@@ -10,7 +10,7 @@ for mod in sys.argv[1:]:
     ix = json.loads(get(B + mod + '/index.json')); lo0, lo1, la0, la1 = ix['fenetre']; q = '?v=' + ''.join(c for c in ix['run'] if c.isdigit())
     print('==', mod, 'W', ix.get('W'), 'H', ix.get('H'), 'cartes', [c for c in ix.get('cartes', []) if 'pre' in c or 'ciel' in c])
     for h in [60, 66, 72]:
-        try: im = Image.open(io.BytesIO(get(f'{B}{mod}/precip_h{h:02d}.webp{q}'))).convert('RGBA')
+        try: im = Image.open(io.BytesIO(get(f'{B}{mod}/pcum_h{h:02d}.webp{q}'))).convert('RGBA')
         except Exception as e: print(h, e); continue
         w, H = im.size; sc = w / (lo1 - lo0); o = []
         for n, (la, lo) in V.items():
