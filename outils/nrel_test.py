@@ -3,7 +3,7 @@ import subprocess, sys, os, json, struct, io, base64, time
 import numpy as np
 from PIL import Image
 mod = sys.argv[1] if len(sys.argv) > 1 else 'gfs'; H = [48, 54, 60, 66, 72]; O = os.path.dirname(os.path.abspath(__file__))
-src = open(f'{O}/cartes_modeles_src_{mod}.py').read() + f"\n_e0 = echeances\ndef echeances(run): return [h for h in _e0(run) if h in {H}]\n"
+src = open(f'{O}/cartes_modeles_src_{mod}.py').read() + f"\n_e0 = echeances\ndef echeances(*a, **k): return [h for h in _e0(*a, **k) if h in {H}]\n"
 open(f'{O}/cartes_modeles_src_{mod}t.py', 'w').write(src)
 t = time.time(); subprocess.run([sys.executable, f'{O}/cartes_modeles_multi.py', mod + 't', '--sortie', 'champs'], check=True); print('champs', round(time.time() - t), 's')
 for v, s in (('A', 'cartes_modeles_rendu.py'), ('B', 'cartes_modeles_rendu_nrel.py')):
