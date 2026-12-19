@@ -316,8 +316,12 @@ def releves(o, fobs, fst):
     obsc = {'st': [St[k] + [p] + ([k.split(':')[0]] if ':' in k else []) for k, p in zip(K, prio)], 'id': K, 'th': HS[-1][:16] + 'Z' if HS else None, 'tv': tv[:16] + 'Z' if tv else None, 'jour': jr,
             'c': {'t': t_now, 'tn': tn, 'tx': tx, 'ff': ff, 'dd': dd, 'fx': fx if nfx else None, 'dx': dx if nfx else None, 'rj': rj},
             'rafales': nfx}
+    # heure du relevé de chaque station quand ce n'est pas celle du paquet (t) : stations étrangères, et aussi les stations françaises dont la dernière
+    # valeur est plus ancienne (relevé horaire seulement). 19/12, Raph : Col de Porte affiché « 3,5 °C, mesuré à 21 h 12 » alors que c'était le relevé
+    # de 20 h (il faisait 0 °C à 21 h) ; la page affichait l'heure du paquet pour toutes les stations françaises.
+    qs = [six[k][5] if k in six and isinstance(six[k][5], str) and six[k][5][:16] != str(o['t'])[:16] else None for k in K]
+    if any(qs): obsc['c']['q'] = qs
     if VS:
-        obsc['c']['q'] = [six[k][5] if ':' in k and k in six else None for k in K]
         n_ = {}
         for i in VS: p_ = K[i].split(':')[0]; n_[p_] = n_.get(p_, 0) + 1
         obsc['voisins'] = {p_: {'n': n_[p_], 'nom': SOURCES.get(p_, p_)} for p_ in sorted(n_)}
