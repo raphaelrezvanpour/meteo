@@ -3186,7 +3186,14 @@ function phrase(S, c, k0) {
   if (!pl.length && jG.length) d = `${ciel(cm).replace(/^un /, '')}, ${rOk(pd) ? risque(pd, part(jG[0])) : 'quelques gouttes possibles ' + part(jG[0])}`;
   else if (prD) d = `${ciel(cm).replace(/^un /, '')}, ${risque(prD.p, part(prD.k))}`;
   else if (!pl.length) d = cm < .15 ? 'grand soleil' : cm <= .35 ? 'du soleil et quelques nuages' : cm <= .7 ? 'soleil et nuages, au sec' : cm < .95 ? 'très nuageux mais sec' : 'ciel gris mais sec';
-  else if (pl.length >= kj.length * .6) d = pl.some(ne) ? 'de la neige presque toute la journée' : 'de la pluie presque toute la journée';
+  // (19/12, Raph, Saint-Pierre-de-Chartreuse : « demain de la pluie presque toute la journée » alors que le modèle ne fait pas pleuvoir le matin) : 60 % des
+  // heures de 7 h à 21 h mouillées, c'est aussi « sec jusqu'à midi puis pluie jusqu'au soir » ; « presque toute la journée » seulement sans 3 heures sèches
+  // de suite au début ni à la fin, sinon on dit quand ça commence (ou quand ça finit)
+  else if (pl.length >= kj.length * .6) { const w_ = kj.map(wet), L0 = w_.indexOf(true), T0_ = kj.length - 1 - w_.lastIndexOf(true), mo = pl.some(ne) ? 'de la neige' : 'de la pluie';
+    if (L0 < 3 && T0_ < 3) d = `${mo} presque toute la journée`;
+    else if (L0 >= 3 && T0_ < 3) d = `sec jusqu’à ${HN(deb(pl[0], gt, kj[0] - 1))}${NB}h, puis ${mo} jusqu’au soir`;
+    else if (L0 < 3) d = `${mo} jusqu’à ${HN(finP(pl[pl.length - 1]))}${NB}h, puis ça se calme`;
+    else d = `${mo} de ${HN(deb(pl[0], gt, kj[0] - 1))}${NB}h à ${HN(finP(pl[pl.length - 1]))}${NB}h`; }
   else { const a1 = deb(pl[0], gt, kj[0] - 1), b1 = pl[pl.length - 1], av = kj.filter(k => k < a1), ap = kj.filter(k => k >= finP(b1)), mot = pl.some(ne) ? 'de la neige' : pl.length <= 2 && Math.max(...pl.map(k => S.r[k] || 0)) < 1 ? 'quelques averses' : 'de la pluie';
     const pq_ = pl.some(ne) ? null : pMax(pl), hes = pq_ != null && pq_ >= 20 && pq_ < 60, mp = hes ? risque(pq_, part(a1)) : `${mot} ${part(a1)}`;   // l'ensemble hésite : on donne le risque
     if ((av.length < 3 || (demain && HN(a1) < 12)) && ap.length >= 3) d = `${mp}, puis ${moy(ap.map(k => S.c[k])) <= .6 ? 'des éclaircies' : 'ça se calme'}`;
