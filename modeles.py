@@ -208,17 +208,58 @@ DW = 'https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p'
 #  - budget interne ICON_BUDGET (s, défaut 390) : les champs facultatifs (nuages, iso 0, neige) sont sautés s'il est dépassé, plutôt que de perdre
 #    toute la partie (reprise du passage précédent, plus vieille) ; la partie est alors « incomplète » (pas gardée en cache) mais utilisée.
 ICON_BUDGET = float(os.environ.get('ICON_BUDGET', 390))
+# ICON-EU, 19/12 : partie arrêtée par son budget de 9 min à 03 h 37 et 15 h 22 UTC SANS UNE LIGNE au journal (bloquée dans la première étape :
+# température, pluie, vent, 463 fichiers ~440 Mo ; d'habitude 10 à 90 s). Sonde du 19/12 à 16 h 28 UTC (outils/sonde_icon.py) : tous les champs du run
+# sont déposés à la même minute que T_2M +120 h (la sonde de run n'est pas en cause), mais le DWD ne servait plus que 1,2 Mo/s (3,5 au début, en baisse
+# continue ; fichier médian 4,9 s, le plus lent 76 s) : 378 s pour la seule première étape, 21 s à 15 h 58. Donc, sans changer les données lues :
+#  - ICON_LIMITE (s, défaut 470, sous les 9 min de la tâche) : au-delà, la première étape s'arrête PROPREMENT (tâches en attente annulées, message
+#    clair au journal : fichiers lus, débit), et les champs facultatifs en cours sont abandonnés au lieu de faire tuer toute la partie ;
+#  - ICON_FICHIER_MAX (s, défaut 45) : un fichier qui traîne plus longtemps est coupé et redemandé sur une connexion neuve ;
+#  - progression de la première étape au journal (tous les ~10 %), pour savoir où part le temps la prochaine fois ;
+#  - ICON_FILS (défaut 12, comme avant) : nombre de téléchargements simultanés de la première étape.
+ICON_LIMITE = float(os.environ.get('ICON_LIMITE', 470))
+ICON_FICHIER_MAX = float(os.environ.get('ICON_FICHIER_MAX', 45))
+ICON_FILS = int(os.environ.get('ICON_FILS', 12))
+class IconTropLent(RuntimeError): pass
+def icon_carte(f, L, fils, arret, suivi=None):
+    """[f(x) for x in L] avec fils fils ; à la première erreur, les tâches pas commencées sont annulées et arret est posé (les fichiers en cours
+    s'arrêtent au bloc suivant), puis l'erreur remonte. suivi(n) : appelé après chaque tâche finie (progression)."""
+    import threading; ex = ThreadPoolExecutor(fils); n = [0]; v = threading.Lock()
+    def g(x):
+        r = f(x)
+        with v: n[0] += 1; k = n[0]
+        if suivi: suivi(k)
+        return r
+    F = [ex.submit(g, x) for x in L]
+    try: R = [x.result() for x in F]
+    except BaseException: arret.set(); ex.shutdown(wait=True, cancel_futures=True); raise
+    ex.shutdown(); return R
 def icon_eu(la, lo):
-    t0 = time.time(); from scipy.spatial import cKDTree; import sondes
+    t0 = time.time(); from scipy.spatial import cKDTree; import sondes, threading
     r0 = sondes.icon()
     if r0 is None: print('ICON-EU : aucun run complet', flush=True); return None
     run = f'{r0:%Y-%m-%dT%H}:00'; S_ = sondes.session(); reste = lambda: ICON_BUDGET - (time.time() - t0)
-    def champ(p, h):
+    limite = lambda: ICON_LIMITE - (time.time() - t0); lu = [0]; vl = threading.Lock(); A1 = threading.Event()   # A1 : arrêt de la première étape
+    def champ(p, h, a=None):
+        a = a or A1; err = None
         for essai in range(4):
+            if a.is_set() or limite() <= 0: break
             try:
-                q = S_.get(f'{DW}/{p}/r/{run}/s/PT{h:03d}H00M.grib2', timeout=(15, 60)); q.raise_for_status(); g = ec.codes_new_from_message(q.content)
+                t1 = time.time(); B = bytearray()
+                with S_.get(f'{DW}/{p}/r/{run}/s/PT{h:03d}H00M.grib2', timeout=(15, 60), stream=True) as q:
+                    q.raise_for_status()
+                    for b in q.iter_content(1 << 16):
+                        B += b
+                        if a.is_set(): raise IconTropLent('arrêt demandé')
+                        if time.time() - t1 > ICON_FICHIER_MAX: raise TimeoutError(f'fichier coupé après {ICON_FICHIER_MAX:.0f} s ({len(B) >> 10} Ko reçus)')
+                with vl: lu[0] += len(B)
+                g = ec.codes_new_from_message(bytes(B))
                 v = ec.codes_get_values(g).astype('f4'); typ = ec.codes_get(g, 'gridType'); ec.codes_release(g); return v, typ
-            except Exception as e: err = e; time.sleep(3 * (essai + 1))
+            except IconTropLent: break
+            except Exception as e:
+                err = e
+                if a.wait(min(3 * (essai + 1), max(0., limite()))): break
+        if a.is_set() or limite() <= 0: raise IconTropLent(f'ICON-EU {p} {h} : limite de {ICON_LIMITE:.0f} s atteinte' + (f' ({err!r})' if err else ''))
         raise RuntimeError(f'ICON-EU {p} {h} {err!r}'[:160])
     def facultatif(nom):   # assez de temps pour un champ facultatif ? (sinon : sauté, dit dans le journal)
         if reste() > 0: return True
@@ -231,36 +272,43 @@ def icon_eu(la, lo):
     else: raise RuntimeError('ICON-EU grille ' + typ)
     pas = list(range(1, 79)) + list(range(81, 121, 3))
     if os.environ.get('HEURES'): pas = [h for h in pas if h <= int(os.environ['HEURES']) + 6]   # mode rapide
+    try: oro = pt(champ('HSURF', 0)[0])   # relief : un fichier, lu avant les champs facultatifs (une limite atteinte là ne le fait plus perdre)
+    except Exception: oro = None
     def un(h): return h, {k: pt(champ(p, h)[0]) for k, p in (('t', 'T_2M'), ('tp', 'TOT_PREC'), ('g', 'VMAX_10M'), ('u', 'U_10M'), ('v', 'V_10M'))}
-    with ThreadPoolExecutor(12) as ex: R = dict(ex.map(un, pas))
+    pal = sorted({max(1, round(len(pas) * i / 10)) for i in range(1, 10)})
+    def suivi(k):
+        if k in pal: d = time.time() - t0; print(f'ICON-EU {run} : {k}/{len(pas)} échéances en {d:.0f} s ({lu[0] / 1e6:.0f} Mo, {lu[0] / 1e6 / max(d, 1e-3):.1f} Mo/s)', flush=True)
+    try: R = dict(icon_carte(un, pas, ICON_FILS, A1, suivi))
+    except IconTropLent as e:
+        d = time.time() - t0
+        raise IconTropLent(f'ICON-EU {run} : DWD trop lent, première étape arrêtée à {d:.0f} s ({lu[0] / 1e6:.0f} Mo lus, {lu[0] / 1e6 / max(d, 1e-3):.1f} Mo/s) : {e}'[:300]) from None
     print('ICON-EU', run, ': température, pluie, vent en', round(time.time() - t0), 's', flush=True)
     neb = {'cl': {}, 'cm': {}, 'ch': {}}
     try:
         if not facultatif('nuages'): raise RuntimeError('budget')
-        hn = [h for h in pas if h <= 72]
-        def nb(h): return h, {k: pct(pt(champ(p, h)[0])) for k, p in (('cl', 'CLCL'), ('cm', 'CLCM'), ('ch', 'CLCH'))}
-        with ThreadPoolExecutor(10) as ex:
-            for h, d in ex.map(nb, hn):
-                for k in d: neb[k][h] = d[k]
+        hn = [h for h in pas if h <= 72]; a = threading.Event()
+        def nb(h): return h, {k: pct(pt(champ(p, h, a)[0])) for k, p in (('cl', 'CLCL'), ('cm', 'CLCM'), ('ch', 'CLCH'))}
+        for h, d in icon_carte(nb, hn, 10, a):
+            for k in d: neb[k][h] = d[k]
         print('ICON-EU nuages :', len(neb['cl']), 'heures', flush=True)
     except Exception as e: print('ICON-EU nuages indisponibles :', repr(e)[:150], flush=True); neb = {}
-    try: oro = pt(champ('HSURF', 0)[0])
-    except Exception: oro = None
     z0 = {}   # iso 0 d'ICON-EU (HZEROCL, m au-dessus de la mer, cherché depuis le haut : même définition que le nôtre) ; facultatif ; « pas de 0 °C » -> NaN
     if os.environ.get('ISO0_MELANGE', '1') != '0' and facultatif('iso 0'):
         try:
-            def hz(h): v = pt(champ('HZEROCL', h)[0]).astype('f4'); return h, np.where((v > -500) & (v < 9000), v, np.nan)
-            with ThreadPoolExecutor(10) as ex: z0 = dict(ex.map(hz, [h for h in pas if h >= 24]))
+            a = threading.Event()
+            def hz(h): v = pt(champ('HZEROCL', h, a)[0]).astype('f4'); return h, np.where((v > -500) & (v < 9000), v, np.nan)
+            z0 = dict(icon_carte(hz, [h for h in pas if h >= 24], 10, a))
             print('ICON-EU iso 0 :', len(z0), 'échéances', flush=True)
         except Exception as e: print('ICON-EU iso 0 indisponible :', repr(e)[:150], flush=True); z0 = {}
     sn = {}   # neige d'ICON-EU (SNOW_GSP + SNOW_CON : neige de grande échelle et convective, cumul depuis le début du run, mm d'eau), comme TOT_PREC ; facultatif
     if os.environ.get('NEIGE_ICON', '1') != '0' and facultatif('neige'):
         try:
-            def nz(h): return h, pt(champ('SNOW_GSP', h)[0]) + pt(champ('SNOW_CON', h)[0])
-            with ThreadPoolExecutor(10) as ex: sn = dict(ex.map(nz, [h for h in pas if h >= 6]))
+            a = threading.Event()
+            def nz(h): return h, pt(champ('SNOW_GSP', h, a)[0]) + pt(champ('SNOW_CON', h, a)[0])
+            sn = dict(icon_carte(nz, [h for h in pas if h >= 6], 10, a))
             print('ICON-EU neige :', len(sn), 'échéances', flush=True)
         except Exception as e: print('ICON-EU neige indisponible :', repr(e)[:150], flush=True); sn = {}
-    R0 = dt.datetime.fromisoformat(run + ':00+00:00'); print('ICON-EU', run, 'jusqu’à 120 h en', round(time.time() - t0), 's', flush=True)
+    R0 = dt.datetime.fromisoformat(run + ':00+00:00'); print('ICON-EU', run, 'jusqu’à 120 h en', round(time.time() - t0), 's', f'({lu[0] / 1e6:.0f} Mo)', flush=True)
     return dict(run=R0, oro=oro, h=pas, t={h: R[h]['t'] - 273.15 for h in pas}, tp={h: R[h]['tp'] for h in pas}, g={h: R[h]['g'] * 3.6 for h in pas}, w={h: np.hypot(R[h]['u'], R[h]['v']) * 3.6 for h in pas}, z0=z0, **neb, **({'sn': sn} if sn else {}))
 
 def relief_ifs(run_ifs, la, lo):
