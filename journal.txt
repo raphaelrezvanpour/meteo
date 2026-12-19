@@ -1,0 +1,31 @@
+[   0.2 s] USGS 30 jours (M4,5+) : 498
+[   1.8 s] RéNaSS 30 jours : 535
+[   3.0 s] EMSC 30 jours (France et voisins, M2+) : 133
+[   3.2 s] EMSC 30 jours (Antilles) : 7
+[   3.4 s] EMSC 30 jours (La Réunion) : 1
+[   4.2 s] habitude : {'fait': '2026-12-11T23:33+00:00', 'm45_jour': 19.3, 'm6_an': 148.6, 'm7_an': 14.9, 'fr_m2_semaine': 4.6, 'fr_m3_an': 22.3, 'fr_src': 'RéNaSS'}
+[   4.2 s] année : {'jour': '2026-12-19', 'm6': 138, 'm7': 15, 'fr3': 12}
+[   5.7 s]   GVP champs des éruptions : ['Activity_ID', 'ContinuingEruption', 'EndDate', 'EndDateDay', 'EndDateMonth', 'EndDateYear', 'ExplosivityIndexMax', 'LatitudeDecimal', 'LongitudeDecimal', 'StartDate', 'StartDateDay', 'StartDateMonth', 'StartDateYear', 'VolcanoName', 'VolcanoNumber']
+[   5.8 s]   GVP éruptions : 2249 ; ContinuingEruption : {'True': 37, 'False': 2212}
+[   6.1 s]   GVP RSS : 23 éléments, 22 volcans reconnus, 0 nouveaux
+[   6.1 s] volcans (GVP) : 6
+[   7.1 s]   carte monde.webp 1860×765
+[   8.1 s]   carte monde_hd.webp 2800×1151
+[   9.0 s]   carte france.webp 1200×1151
+[  12.1 s]   carte france_hd.webp 2200×2110
+[  12.8 s]   carte antilles.webp 900×1348
+[  13.0 s]   carte reunion.webp 800×858
+[  13.2 s] EMSC 30 jours (Europe francophone, M2+) : 139
+[  13.4 s] EMSC 30 jours (Maroc, Algérie, Tunisie, M2.0+) : 100
+[  13.7 s] EMSC 30 jours (Antilles et Haïti, M2.0+) : 181
+[  13.9 s] EMSC 30 jours (La Réunion, Maurice, Mayotte, Comores, Madagascar, M2.0+) : 2
+[  14.1 s] EMSC 30 jours (Québec et est du Canada, M2.0+) : 2
+[  14.3 s] EMSC 30 jours (Afrique de l’Ouest et centrale, M3.0+) : 1
+[  14.6 s] EMSC 30 jours (Nouvelle-Calédonie, Vanuatu, Wallis-et-Futuna, M3.5+) : 66
+[  15.0 s] EMSC 30 jours (Polynésie française, M3.0+) : 0
+[  15.4 s] liste de la carte : 941 séismes (monde M4,5+ : 498 )
+[  15.5 s] USGS séismes M6+ de l’année : 138
+[  15.5 s] année : 138 séismes M6+ ; 143.7 d’habitude à cette date ; rang [17, 26]
+[  16.1 s] notables : 1698 cases
+[  16.1 s] detail.json : 107 ko ; état des sources : {'usgs': 'ok', 'renass': 'ok', 'emsc': 'ok', 'gvp': 'ok'}
+[  16.1 s] jour.json écrit ; titre : Un séisme de magnitude 4,0 ressenti près de Mourenx (Pyrénées-Atlantiques) ; avertissements : []
