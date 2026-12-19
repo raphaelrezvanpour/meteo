@@ -706,6 +706,11 @@ function serie(c) {
     // sauf la bruine, que le radar ne voit pas : peu d'eau prévue sous des nuages bas épais et un air saturé (règle du Met Office : nuages bas > 85 %)
     const bru = (s.r[hN] || 0) < .4 && (s.cl[hN] || 0) >= 85 && (s.h[hN] || 0) >= 95;
     if (p1 && p1.sec && (s.r[hN] || 0) > 0 && !bru) { s.r[hN] = 0; s.n[hN] = 0; s.secRadar = true; }
+    // et dans l'autre sens : le radar voit tomber plus fort que le modèle maintenant -> l'heure en cours prend l'intensité du radar (moyenne de l'averse
+    // en cours, le même calcul que le mot de l'encart « Pluie forte ») ; picto, mot sous la température et colonne « Maint. » suivent. Raph, 19/12 à 19 h 53,
+    // Saint-Pierre-de-Chartreuse : « Pluie faible » à côté de la température sous un encart « Pluie forte sans arrêt en vue » (et il pleuvait fort)
+    if (p1 && !p1.sec && p1.a === 0) { const ep = p1.v.slice(0, p1.f < 0 ? undefined : p1.f), m = r1(ep.reduce((a, x) => a + x, 0) / ep.length), r0 = s.r[hN] || 0;
+      if (m > r0) { s.n[hN] = r0 > 0 ? (s.n[hN] || 0) * m / r0 : 0; s.r[hN] = m; s.rRadar = true; } }
     // l'ensemble PE-AROME a plusieurs heures de retard : quand le radar ne voit rien venir dans l'heure, on ne montre pas son risque pour maintenant et l'heure suivante
     if (p1 && p1.sec && !bru) for (const k of [hN, hN + 1]) if (s.pp[k] != null) s.pp[k] = null; }
   // risque de pluie AFFICHÉ (s.pr : tableau des jours, ligne « Risque » et texte du jour) : moyenne du risque PE-AROME (s.pp, au moins 1 mm en 3 h) et de la
@@ -731,7 +736,9 @@ function serie(c) {
       // « mêlée » à 7 °C sous une limite de 1 900 m, parce qu'AROME voyait 30 % de neige à 18 h) : thermomètre mouillé >= 2,5 °C, pluie (la bande dit
       // alors pluie aussi). Avant, ces deux indices d'accord perdaient contre la part d'AROME seule (« mêlée »). Côté neige, rien de changé (essayé :
       // « <= 0 °C et bande neige : neige » faisait de la neige sous une limite affichée 250 m plus haut, Abriès, samedi 19 à 13 h).
-      const v = ca === cz || (tw <= 0 && ca === 2) || (tw >= 2.5 && ca === 0) ? ca : tw >= 2.5 ? 0 : 1; if (v !== ca) s.n[k] = r * [0, .5, 1][v]; return v; }); }
+      // (19/12, validé par Raph : Saint-Pierre-de-Chartreuse, 891 m, lundi 21 à 6 h, picto « mêlée » sous « Neige dès 800 m » en gras, 0 °C et air saturé) :
+      // la bande dit neige au lieu (le lieu est au-dessus de la limite), AROME dit mêlée (pas pluie) et le thermomètre mouillé est à 0,5 °C ou moins : neige
+      const v = ca === cz || (tw <= 0 && ca === 2) || (tw >= 2.5 && ca === 0) ? ca : cz === 2 && ca === 1 && tw <= .5 ? 2 : tw >= 2.5 ? 0 : 1; if (v !== ca) s.n[k] = r * [0, .5, 1][v]; return v; }); }
   s.i = s.r.map((r, k) => ico(r, s.n[k], s.c[k], jour(c, ms(k)), 1, { o: s.or[k], gl: s.gx[k], h: s.h[k], w: s.w[k], cl: s.cl[k], t: s.tt[k], vo: s.vo[k], vg: s.vg[k] }));
   // brouillard mesuré : une station proche le voit maintenant (visibilité < 1 000 m, ou air saturé et calme avec du brouillard mesuré dans la région, voir brHum)
   // -> brouillard pour l'heure en cours, quoi que dise le modèle (l'observation prime : avant, un modèle à moins de 95 % d'humidité l'effaçait, soit 146 des
@@ -2127,16 +2134,19 @@ const sayR = (S, c, k0) => { const p = pluie1h(c, S, k0), s = S.say; if (!p || p
   const reste = (s.includes(', ') ? s.slice(s.indexOf(', ') + 2) : s.charAt(0).toLowerCase() + s.slice(1)).replace(/^puis\s+/i, ''), dbt = p.tx;
   const seul = /^(de la |la )?(neige|pluie|averses?|flocons?|bruine|orages?)$/i.test(reste.trim()), meme = /^(de la |la |quelques )?(neige|pluie|averse|flocon|bruine|orage)/i.test(reste);
   const suite = seul ? '' : meme ? `, ${reste}` : `, puis ${reste}`;
-  // accalmie seulement (le modèle refait pleuvoir juste après) : « puis pluie jusqu’à 1 h cette nuit » (ou « sans arrêt cette nuit »), puis ce que le modèle
-  // dit de demain si la suite en parle
-  if (p.rep) { const fr_ = p.rep.k < 0 ? 'toute la nuit' : `jusqu’à ${quand(p.rep.k)}`, dem = /^demain\b/i.test(reste.trim()) && !seul ? `, ${reste}` : '';
-    return `${dbt}, ${p.q}, puis de nouveau de la ${p.mot.toLowerCase()} ${fr_}${dem}`; }
-  // les mots de l'encart (p.q : « jusqu’à 8 h 15 », « par intermittence jusqu’à 8 h 45 », « dans 20 min, pendant 15 min »…), puis la suite du modèle
-  return `${dbt} ${p.q}` + (seul || p.fin == null ? '' : suite); };
+  // phrase courte (19/12, Raph : « Pluie faible par intermittence dans l’heure qui vient, demain… » trop long, l'encart juste dessous dit déjà le détail de
+  // l'heure) : le titre de l'encart seul (« Pluie faible », « Pluie modérée dans 10 min »), puis, si le modèle continue de faire pleuvoir après la fenêtre
+  // du radar (ou après une accalmie), jusqu'à quand ; puis ce que le modèle dit de demain
+  const dem = /^demain\b/i.test(reste.trim()) && !seul ? `, ${reste}` : '', r2 = p.rep || reprise(S, p.fin == null ? p.hz : p.fin), tete = p.a > 0 ? `${dbt} ${p.q.split(',')[0]}` : dbt;
+  if (r2) return `${tete} ${r2.k < 0 ? 'toute la nuit' : `jusqu’à ${quand(r2.k)}`}${dem}`;
+  return tete + (seul ? '' : dem || suite); };   // « Pluie faible, demain… » (pas « puis demain »)
 // « Actualisé à 13 h 10 · modèle de 6 h UTC » : l'heure de notre collecte, et celle du calcul AROME (en heure universelle, comme Météociel)
 // page ville : sur la ligne du titre « Les prochains jours » (Tab7J, Fil10), plus dans l'en-tête « Heure par heure » ; page station : en tête du bloc heures
+// icône de mise à jour au lieu de « Actualisé à » (19/12, Raph : plus léger) ; « Actualisé à … » reste au survol (title) et pour les lecteurs d'écran (vh)
+const ICMAJ = html`<svg class="mj-ic" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M20 4v4.5h-4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const MAJH = h => html`<span title=${'Actualisé à ' + h}>${ICMAJ}<span class="vh">Actualisé à </span>${h}</span>`;
 const majL = run => { const f = D && D.fait, m = D && D.collecte ? Date.parse(D.collecte) : f ? Date.UTC(+f.slice(0, 4), +f.slice(4, 6) - 1, +f.slice(6, 8), +f.slice(8, 10), +f.slice(10, 12)) : null, r = Date.parse(run);
-  return m && m >= r ? html`<span class="mj2">Actualisé à ${hmn(m)}<span class="mod"><span class="sep"> · </span>modèle de ${new Date(r).getUTCHours()}${NB}h UTC</span></span>` : html`<span class="mj2">Actualisé à ${paris(r).h}${NB}h</span>`; };
+  return m && m >= r ? html`<span class="mj2">${MAJH(hmn(m))}<span class="mod"><span class="sep"> · </span>modèle de ${new Date(r).getUTCHours()}${NB}h UTC</span></span>` : html`<span class="mj2">${MAJH(paris(r).h + NB + 'h')}</span>`; };
 // mise à jour incomplète de la collecte (previsions.json « etat », écrit par parallele.controle) : un petit mot au-dessus de la partie touchée,
 // « Heure par heure » (AROME pas à jour, ou prévision précédente gardée parce que la mise à jour a été bloquée) ou « Les prochains jours » (IFS, ARPEGE, ICON, GFS)
 const ETAT_NOMS = { ifs: 'IFS du Centre européen', arpege: 'ARPEGE de Météo-France', icon: 'ICON du service météo allemand', gfs: 'GFS américain' };
@@ -3186,7 +3196,15 @@ function phrase(S, c, k0) {
   if (!pl.length && jG.length) d = `${ciel(cm).replace(/^un /, '')}, ${rOk(pd) ? risque(pd, part(jG[0])) : 'quelques gouttes possibles ' + part(jG[0])}`;
   else if (prD) d = `${ciel(cm).replace(/^un /, '')}, ${risque(prD.p, part(prD.k))}`;
   else if (!pl.length) d = cm < .15 ? 'grand soleil' : cm <= .35 ? 'du soleil et quelques nuages' : cm <= .7 ? 'soleil et nuages, au sec' : cm < .95 ? 'très nuageux mais sec' : 'ciel gris mais sec';
-  else if (pl.length >= kj.length * .6) d = pl.some(ne) ? 'de la neige presque toute la journée' : 'de la pluie presque toute la journée';
+  // (19/12, Raph, Saint-Pierre-de-Chartreuse : « demain de la pluie presque toute la journée » alors que le modèle ne fait pas pleuvoir le matin) : 60 % des
+  // heures de 7 h à 21 h mouillées, c'est aussi « sec jusqu'à midi puis pluie jusqu'au soir » ; « presque toute la journée » seulement sans 3 heures sèches
+  // de suite au début ni à la fin, sinon on dit quand ça commence (ou quand ça finit)
+  else if (pl.length >= kj.length * .6) { const w_ = kj.map(wet), L0 = w_.indexOf(true), T0_ = kj.length - 1 - w_.lastIndexOf(true), mo = pl.some(ne) ? 'de la neige' : 'de la pluie';
+    if (L0 < 3 && T0_ < 3) d = `${mo} presque toute la journée`;
+    // en moments de la journée, pas en heures (Raph, 19/12 : trop précis pour le lendemain)
+    else { const hA = HN(deb(pl[0], gt, kj[0] - 1)), hB = HN(finP(pl[pl.length - 1])), dbt = h => h < 11 ? 'dès la fin de matinée' : h < 14 ? 'à partir de midi' : h < 18 ? 'dans l’après-midi' : 'en soirée',
+      fn = h => h <= 12 ? 'jusqu’à midi' : h < 16 ? 'jusqu’en début d’après-midi' : h < 19 ? 'jusqu’en fin d’après-midi' : 'jusqu’en soirée';
+      d = L0 >= 3 && T0_ < 3 ? `${hA < 11 ? 'sec en début de matinée' : 'sec le matin'}, puis ${mo} ${dbt(hA)}` : L0 < 3 ? `${mo} ${fn(hB)}, puis ça se calme` : `${mo} ${dbt(hA)}, ${fn(hB)}`; } }
   else { const a1 = deb(pl[0], gt, kj[0] - 1), b1 = pl[pl.length - 1], av = kj.filter(k => k < a1), ap = kj.filter(k => k >= finP(b1)), mot = pl.some(ne) ? 'de la neige' : pl.length <= 2 && Math.max(...pl.map(k => S.r[k] || 0)) < 1 ? 'quelques averses' : 'de la pluie';
     const pq_ = pl.some(ne) ? null : pMax(pl), hes = pq_ != null && pq_ >= 20 && pq_ < 60, mp = hes ? risque(pq_, part(a1)) : `${mot} ${part(a1)}`;   // l'ensemble hésite : on donne le risque
     if ((av.length < 3 || (demain && HN(a1) < 12)) && ap.length >= 3) d = `${mp}, puis ${moy(ap.map(k => S.c[k])) <= .6 ? 'des éclaircies' : 'ça se calme'}`;
@@ -3575,7 +3593,9 @@ function HeuresV({ S: S0, c, t, setT, grand }) {
   /* bords de la frise (demande de Raph, 18/12) : tout à gauche, pas de fondu à gauche ; tout à droite, pas de fondu à droite (les flèches restent affichées).
      Attributs data-deb / data-fin posés sur la section (Preact n'y touche pas), recalculés au défilement, au redimensionnement et quand la frise change. */
   const bords = () => { const el = ref.current, h = el && el.closest('.vm-hh'); if (!h) return; const g = el.scrollLeft <= 2, d = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
-    { const i0 = Math.max(0, Math.min(ks.length - 1, Math.floor((el.scrollLeft + el.clientWidth / 2) / CW))); if (i0 !== jvR.current) { jvR.current = i0; setJv(i0); } }
+    // jour affiché au-dessus de la frise : celui de la PREMIÈRE colonne visible (19/12, Raph : à 19 h 35, « Demain » au-dessus de « Maint. », car le milieu
+    // de la frise était déjà après minuit) ; le passage à un autre jour reste marqué par le trait de minuit
+    { const i0 = Math.max(0, Math.min(ks.length - 1, Math.floor((el.scrollLeft + CW * .5) / CW))); if (i0 !== jvR.current) { jvR.current = i0; setJv(i0); } }
     if (g) h.dataset.deb = '1'; else delete h.dataset.deb; if (d) h.dataset.fin = '1'; else delete h.dataset.fin; };
   useEffect(() => { const el = ref.current; if (!el) return; bords(); const t = setTimeout(bords, 300); el.addEventListener('scroll', bords, { passive: true }); addEventListener('resize', bords);
     return () => { clearTimeout(t); el.removeEventListener('scroll', bords); removeEventListener('resize', bords); }; }, [ks.length, CW, LW, lw]);
@@ -3588,7 +3608,7 @@ function HeuresV({ S: S0, c, t, setT, grand }) {
   const RW = (lb, v) => V2 ? html`<div class="v2l"><div class="v2g">${lb}</div>${v}</div>` : v;
   // heure de la donnée la plus récente utilisée ici (relevés, radar, satellite, AROME-PI ; sinon la collecte) : plus fréquente que « Les prochains jours »
   const mjH = (() => { const n = MAINT(OBS && OBS.t, 6e5), tm = v => typeof v === 'number' ? v : v ? Date.parse(v) : NaN, T = [OBS && OBS.t, P1H && P1H.t, SATJ && SATJ.t, LPI && LPI.t, D && D.collecte].map(tm).filter(x => x > 0 && x <= n + 6e5 && n - x < 108e5); return T.length ? Math.max(...T) : null; })();
-  return html`<section class=${'vm-hh' + (HPM && !grand ? ' hpm' : '')}><${EtatMaj} z="h"/><div class="vm-sh"><span class="vm-sht"><h2>Heure par heure</h2>${mjH && html`<span class="mj2">Actualisé à ${hmn(mjH)}</span>`}</span><span class="vm-shr">${(grand || HPM) && html`<button type="button" class=${'vm-fl fg' + (grand ? '' : ' vm-flm')} aria-label="Heures précédentes" onClick=${() => glisse(grand ? -CW * 12 : -Math.max(CW * 3, Math.round((lw - LW) * .8)))}>‹</button><button type="button" class=${'vm-fl fd' + (grand ? '' : ' vm-flm')} aria-label="Heures suivantes" onClick=${() => glisse(grand ? CW * 12 : Math.max(CW * 3, Math.round((lw - LW) * .8)))}>›</button>`}</span></div>
+  return html`<section class=${'vm-hh' + (HPM && !grand ? ' hpm' : '')}><${EtatMaj} z="h"/><div class="vm-sh"><span class="vm-sht"><h2>Heure par heure</h2>${mjH && html`<span class="mj2">${MAJH(hmn(mjH))}</span>`}</span><span class="vm-shr">${(grand || HPM) && html`<button type="button" class=${'vm-fl fg' + (grand ? '' : ' vm-flm')} aria-label="Heures précédentes" onClick=${() => glisse(grand ? -CW * 12 : -Math.max(CW * 3, Math.round((lw - LW) * .8)))}>‹</button><button type="button" class=${'vm-fl fd' + (grand ? '' : ' vm-flm')} aria-label="Heures suivantes" onClick=${() => glisse(grand ? CW * 12 : Math.max(CW * 3, Math.round((lw - LW) * .8)))}>›</button>`}</span></div>
     <p class="vm-jv" aria-live="polite">${jourVu}</p>
     <div class="vm-hw">
     <div class=${'vm-scr' + (LW ? ' v2on' : '')} ref=${ref} onPointerDown=${e => { if (e.pointerType !== 'mouse') return; const el = ref.current, x0 = e.clientX, s0 = el.scrollLeft; let bouge = false; const mv = ev => { const dx = ev.clientX - x0; if (Math.abs(dx) > 4) bouge = true; el.scrollLeft = s0 - dx; }, up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (bouge) addEventListener('click', ev => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true }); }; addEventListener('pointermove', mv); addEventListener('pointerup', up); }}><div style=${`width:${W + LW}px;position:relative`}><div style="position:relative"><span class="vm-maint" style=${`width:${CW}px;left:${LW + sel * CW}px`}/>
