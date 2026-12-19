@@ -471,7 +471,7 @@ def sauve_gl(h, o, jours, a, geo, med):
     Image.fromarray(np.clip(np.round(rel * 255), 0, 255).astype(np.uint8), 'RGB').save(os.path.join(SORTIE, f'{h}_relief.webp'), 'WEBP', quality=85); f.append(f'{h}_relief.webp')
     o['gl'] = dict(glace=f[0], terre=f'{h}_terre.webp', terre_z=f'{h}_terre_z.webp', relief=f'{h}_relief.webp', px=n, cols=cols, rows=rows, jours=[d.isoformat() for d, _ in jours])
     # bord habituel : polylignes coupées sur les terres, coordonnées 0-1 (x vers la droite, y vers le bas), 4 décimales (moins de 1 km)
-    def vers_page(med):
+    def vers_page(med, nd=4):
         if not med: return None
         lignes, prj = med; T = tr(prj if prj else NSIDC[h], AFF[h]); D = DOM[h]; N4 = m4.shape[0]; out = []
         for L in lignes:
@@ -481,12 +481,12 @@ def sauve_gl(h, o, jours, a, geo, med):
                 if not (0 <= i_ < N4 and 0 <= j_ < N4) or m4[i_, j_] > .5:
                     if len(seg) > 1: out.append(seg)
                     seg = []
-                else: seg.append((round(float(uu), 4), round(float(vv), 4)))
+                else: seg.append((round(float(uu), nd), round(float(vv), nd)))
             if len(seg) > 1: out.append(seg)
         return [[c for q in s_ for c in q] for s_ in out]
     o['bord'] = vers_page(med)
     # bord habituel de CHAQUE jour de l'animation (19/12, demande d'un lecteur relayée par Raph) : la page suit le jour affiché ; None si absent
-    bj = [vers_page(bord_jour(h, d)) for d, _ in jours]
+    bj = [vers_page(bord_jour(h, d), 3) for d, _ in jours]   # 3 décimales (environ 8 km, la grille du NSIDC fait 25 km) : fichier plus léger
     o['bords'] = bj if any(bj) else None
     # sujet de la carte, pour le cadrage de départ de la page : cases d'une grille 32 × 32 où il y a eu de la glace (au moins 15 %) un des jours
     # de l'animation, ou par où passe le bord habituel ; la page cadre la carte pour que toutes ces cases tiennent dans la zone libre (hors titre, fiche, légende)
