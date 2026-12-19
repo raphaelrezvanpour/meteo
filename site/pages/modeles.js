@@ -496,6 +496,8 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
           if (acc > .5) { float tb = exp(-pow((jo-.45)/.2,2.)); cj += vec3(.55,.28,.10)*tb*.35*(.4+.6*b.r); cj = mix(cj, cj*vec3(1.05,.92,.85), tb*.5); } return cj; }   // crépuscule de l'accueil (VARIANTE 2)
         // pluie sur sol gelé : voile rose et hachures obliques ; grésil : pointillé clair
         vec3 hach(vec3 c, float v, float a){ v *= a; if (v <= 0.) return c; float s = 1.-smoothstep(.7,1.6,abs(mod(gl_FragCoord.x+gl_FragCoord.y, 7.)-3.5)); return mix(c, vec3(.96,.27,.56), v*(.22+.55*s)); }
+        // grain blanc de la neige : celui de la carte de l'accueil (carte.js : grain), points fins posés sur la carte, taille suivant le zoom par paliers ×2
+        float grainN(){ float s = exp2(floor(log2(px)+.5))*3.; vec2 c0 = q/(s*vec2(1.,RWH)), c = floor(c0), o = vec2(hc(c), hc(c+17.3))*.5+.25; return step(.62,hc(c+9.))*(1.-smoothstep(.165,.3,length(fract(c0)-o))); }
         float poin(){ vec2 f = mod(gl_FragCoord.xy, 5.)-2.5; return 1.-smoothstep(.6,1.3,length(f)); }
         void main(){ EP = fl(FP, af.x, fh.x); EN = fl(FN, af.y, fh.y); float jo = jour(q);
           // de nuit, nuages gris-bleu sombres, éclairés par-dessous par les villes (halo des lumières) ; passage progressif du jour à la nuit, sans teinte rose ou orangée au coucher du soleil (demande de Raph)
@@ -515,8 +517,8 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
             fo *= 1.-.12*smoothstep(.045,.13,max(xw,xb))*(1.-a); fo *= 1.-.1*a; fo = mix(fo, r, a);
             if (acc < .5) { fo = mix(fo, vec3(1.,.93,.78), poin()*smoothstep(.3,.6,gf)*a*.6); fo = hach(fo, smoothstep(.2,.5,vf), a); }
             else { float hv = smoothstep(.2,.5,vf)*a, hs = 1.-smoothstep(.7,1.6,abs(mod(gl_FragCoord.x+gl_FragCoord.y, 7.)-3.5)); fo = mix(fo, vec3(.93,.30,.58), hv*(.16+.5*hs)); }
-            fo = mix(fo, mix(vec3(.10,.30,.52), vec3(.31,.094,.776), smoothstep(.25,.75,sf)), rim*.24);
-            float ls = 1.-smoothstep(0., fwidth(sf)*1.6+.002, abs(sf-.5)); fo = mix(fo, vec3(1.,.97,1.), ls*a*.75);
+            fo = mix(fo, mix(vec3(.10,.30,.52), vec3(.56,.08,.34), smoothstep(.25,.75,sf)), rim*.24);
+            float ls = 1.-smoothstep(0., fwidth(sf)*1.6+.002, abs(sf-.5)); fo = mix(fo, vec3(1.,.97,1.), ls*a*.75); if (acc > .5 && sf > .5) fo = mix(fo, vec3(1.), grainN()*smoothstep(.5,.9,sf)*min(a*1.3,1.)*.7);
             float gw = 0.; for (int i=0;i<6;i++){ float an = float(i)*1.047; gw += smoothstep(.5,.85, xp(q+vec2(cos(an),sin(an)*RWH)*px*7.)); } gw /= 6.; fo += PL(.72)*gw*.2*(1.-a*.5); }
           gl_FragColor = vec4(clamp(fo,0.,1.), 1.); }`));
       g.bindAttribLocation(pr, 0, 'a'); g.linkProgram(pr); if (!g.getProgramParameter(pr, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(pr)); g.useProgram(pr); const U = n => g.getUniformLocation(pr, n);

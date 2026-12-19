@@ -18,7 +18,8 @@ vec3 palN(float x){ vec3 a = vec3(.953,.737,.851), b = vec3(.941,.604,.796), c =
   return x < .307 ? mix(a,b,smoothstep(.085,.307,x)) : x < .407 ? mix(b,c,smoothstep(.307,.407,x)) : x < .508 ? mix(c,d,smoothstep(.407,.508,x)) : x < .64 ? mix(d,e,smoothstep(.508,.64,x)) : x < .799 ? mix(e,f,smoothstep(.64,.799,x)) : mix(f,g,smoothstep(.799,1.,x)); }
 // scintillement : quelques points brillants fixes à l'écran, qui respirent
 float paillette(){ return 0.; vec2 c = floor(gl_FragCoord.xy/3.); float h = hs(c); if (h < .965) return 0.; return (.55+.45*sin(tm*2.3+h*40.)) * (1.-smoothstep(.0,1.6,length(fract(gl_FragCoord.xy/3.)-.5)*3.)); }
-float grain(){ return 0.; vec2 c = floor(gl_FragCoord.xy/4.); vec2 o = hs2(c)*.6+.2; float h = hs(c+9.); return step(.55,h)*(1.-smoothstep(.12,.3,length(fract(gl_FragCoord.xy/4.)-o))); }
+const float GRC = 3., GRD = .62, GRR = .3, GR = .7;   // grain de la neige : comme carte.js
+float grain(){ float s = exp2(floor(log2(px)+.5))*GRC; vec2 q = p/(s*vec2(1.,1.6)), c = floor(q), o = hs2(c)*.5+.25; return step(GRD,hs(c+9.))*(1.-smoothstep(GRR*.55,GRR,length(fract(q)-o))); }
 // flocons qui tombent (animés pendant la lecture)
 float flocons(){ return 0.; float s = 0.; for (int i=0;i<2;i++){ float k = 18.+float(i)*10.; vec2 fc = gl_FragCoord.xy + vec2(sin(tm*.45+float(i))*3., tm*(6.+float(i)*3.)); vec2 c = floor(fc/k), f = fract(fc/k); vec2 o = hs2(c+float(i)*31.)*.7+.15; float r = (.8+float(i)*.3)/k; s += (1.-smoothstep(r*.35, r, length(f-o))) * step(.58, hs(c+5.)); } return s; }
 
@@ -66,7 +67,7 @@ void main(){
     float a = smoothstep(.085-e,.085+e+.03,x)*mix(mix(.3,.75,sf),1.,smoothstep(.17,.27,x)); vec3 cc = mix(c, r, a);
     // liseré pluie / neige
     float ls = 1.-smoothstep(0., fwidth(sf)*1.6+.002, abs(sf-.5)); cc = mix(cc, vec3(1.,.97,1.), ls*a*.8);
-    cc += vec3(1.)*paillette()*smoothstep(.5,.9,sf)*a*.55; cc = mix(cc, vec3(1.), grain()*smoothstep(.5,.9,sf)*a*.55);
+    cc += vec3(1.)*paillette()*smoothstep(.5,.9,sf)*a*.55; if (sf > .5) cc = mix(cc, vec3(1.), grain()*smoothstep(.5,.9,sf)*min(a*1.3,1.)*GR);
     if (VAR>=1) { // halo des fortes pluies et cœur d'orage lumineux
       vec2 e2 = px*vec2(7.,7.); float gw = 0.; for (int i=0;i<6;i++){ float an = float(i)*1.047; gw += smoothstep(.5,.85, v(d,p+vec2(cos(an),sin(an))*e2,0.)); } gw /= 6.; cc += pal(.72)*gw*.22*(1.-a*.5);
       float og = mix(g(A,p,1.,n), g(B,p,1.,n), u); if (n > 1.5) cc += vec3(.95,.25,.85)*smoothstep(.15,.6,og)*.35;
@@ -77,7 +78,7 @@ void main(){
     { float ca = min(c.a*1.3,1.)*jour(); fo = mix(fo, mix(fo, vec3(dot(fo,vec3(.3,.59,.11)))*vec3(.96,.99,1.05), .5)*.6+.36, .45*ca); } fo = mix(fo, c.rgb, c.a); if (L==4) { vec2 e = f(0.), r1 = vec2(1./2250.,1./1406.); float x0 = rr(e,p), xb = x0*2., xw = 0.; for (int i=0;i<4;i++){ float an = float(i)*1.5708+.7854; vec2 q = vec2(cos(an),sin(an))*r1; xb += rr(e,p+q*1.4); xw += rr(e,p+q*3.6); } xb /= 6.; xw /= 4.;
       float x = mix(xb, x0, .4), s2 = x; vec3 r = texture(Q, vec2(clamp(x,.002,.998),.5)).rgb;
       float sf = neigeF(tr); r = mix(r, mix(palN(x), palN(s2), .35), smoothstep(.25,.75,sf)); float a = smoothstep(.065,.105,xb)*mix(mix(.38,.72,sf),.95,smoothstep(.15,.27,xb)), rim = smoothstep(.06,.08,xb)*(1.-smoothstep(.085,.11,xb));
-      fo *= 1.-.12*smoothstep(.045,.13,max(xw,xb))*(1.-a); fo *= 1.-.1*a; fo = mix(fo, r, a); fo = mix(fo, mix(vec3(.10,.30,.52), vec3(.36,.17,.74), smoothstep(.25,.75,sf)), rim*.24); float ls = 1.-smoothstep(0., fwidth(sf)*1.6+.002, abs(sf-.5)); fo = mix(fo, vec3(1.,.97,1.), ls*a*.75); fo += paillette()*smoothstep(.5,.9,sf)*a*.5; fo = mix(fo, vec3(1.), grain()*smoothstep(.5,.9,sf)*a*.5);
+      fo *= 1.-.12*smoothstep(.045,.13,max(xw,xb))*(1.-a); fo *= 1.-.1*a; fo = mix(fo, r, a); fo = mix(fo, mix(vec3(.10,.30,.52), vec3(.56,.08,.34), smoothstep(.25,.75,sf)), rim*.24); float ls = 1.-smoothstep(0., fwidth(sf)*1.6+.002, abs(sf-.5)); fo = mix(fo, vec3(1.,.97,1.), ls*a*.75); fo += paillette()*smoothstep(.5,.9,sf)*a*.5; fo = mix(fo, vec3(1.), grain()*smoothstep(.5,.9,sf)*a*.5);
       if (VAR>=1) { vec2 e2 = px*vec2(7.,7.); float gw = 0.; for (int i=0;i<6;i++){ float an = float(i)*1.047; gw += smoothstep(.5,.85, mix(g(C,p+vec2(cos(an),sin(an))*e2-e*u,0.,n2), g(D,p+vec2(cos(an),sin(an))*e2+e*(1.-u),0.,n2), u)); } gw /= 6.; fo += texture(Q, vec2(.72,.5)).rgb*gw*.2*(1.-a*.5);
         float og = mix(g(C,p,1.,n2), g(D,p,1.,n2), u); if (n2 > 1.5) fo += vec3(.95,.25,.85)*smoothstep(.15,.6,og)*.35; fo += vec3(.97,.98,1.)*flocons()*smoothstep(.45,.85,sf)*smoothstep(.085,.15,x)*.8; }
       fo = croix(fo, C, D, n2); } o = vec4(fo,1.); }
