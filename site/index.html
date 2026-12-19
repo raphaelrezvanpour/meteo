@@ -104,6 +104,8 @@ window.EMB_JS=function(s){if(!JS[s]){ver();var u=s+(VS?'?v='+VS:'');JS[s]=window
 window.EMB_SCRIPTS=function(){var hors=location.origin!==new URL(BASE).origin,L=[].slice.call(document.querySelectorAll('script[data-src]')).map(function(s){return s.getAttribute('data-src')}).filter(function(s){return!(hors&&/^apercu\.js/.test(s))});
  var an=((window.EMB_NAV||{}).ancre||'').replace(/^marees-.+$/,'marees'),ia=L.findIndex(function(s){return/^app\.js/.test(s)});if(ia>=0&&new RegExp('^('+PJ+')$').test(an)){ver();L.splice(ia,0,'pages/'+an+'.js'+(VS?'?v='+VS:''))}
  var T=L.map(function(s){return window.fetch(s).then(function(r){return r.ok?r.text():null}).catch(function(){return null})});
+ // données « en direct » (EMB_PRE_LANCE, plus bas) : seulement une fois les scripts et les prévisions arrivés, pour ne pas leur prendre la connexion (5 s au plus)
+ if(window.EMB_PRE_LANCE){var pv=window.EMB_PRE&&EMB_PRE['d/previsions.json'];Promise.race([pause(5000),Promise.all(T.concat([pv?pv.then(function(r){return r&&r.clone().arrayBuffer()}).catch(function(){}):0]))]).then(function(){window.EMB_PRE_LANCE()})}
  var dom=new Promise(function(r){document.readyState==='loading'?document.addEventListener('DOMContentLoaded',r,{once:true}):r()}),
  css=dom.then(function(){return Promise.race([pause(6000),Promise.all([].slice.call(document.querySelectorAll('link[rel=stylesheet][href*="site.css"]')).map(function(l){return l.sheet?0:new Promise(function(r){l.addEventListener('load',r);l.addEventListener('error',r)})}))])}).then(function(){
   // feuille de style du site arrivée vide : on la remplace par la copie de secours
@@ -116,11 +118,18 @@ window.EMB_SCRIPTS=function(){var hors=location.origin!==new URL(BASE).origin,L=
 <script>/* données de la première image demandées tout de suite, en même temps que les scripts (et non après app.js) : prévisions et vigilance partout,
    relevés, satellite, pluie dans l'heure… sur l'accueil et les pages ville. app.js les reprend une fois (EMB_PRE) ; mêmes requêtes qu'avant, plus tôt. */
 (function(){if(!window.fetch)return;var P=window.EMB_PRE={},a=(window.EMB_NAV||{}).ancre||'',L=['d/previsions.json','d/vigilance.json'];
-if(!a||/^(ville|jour|jours)-/.test(a))L=L.concat(['d/obs.json','d/plus.json','d/pluie1h.json','fetes.json','d/stmod.json','d/lpn.json','d/sat.json','d/pi/lpn.json','d/pearome.json']);
+/* ordre (19/12, mesure en 4G lente : site prêt en 10 s, app.js arrivé en dernier car tout partait en même temps) : d'abord les prévisions, la vigilance
+   et les scripts ; les données « en direct » (≈ 800 Ko : relevés, pluie dans l'heure, limite pluie-neige, AROME-PI, PE-AROME, satellite) partent dès que
+   les scripts et les prévisions sont arrivés (EMB_PRE_LANCE, appelée par EMB_SCRIPTS ; par app.js au plus tard, preF ; 8 s au pire). Sur une bonne connexion :
+   même chose qu'avant à quelques millisecondes près. app.js les attend toujours 1 s au plus avant le premier affichage (demarre). */
+var L2=!a||/^(ville|jour|jours)-/.test(a)?['d/obs.json','d/plus.json','d/pluie1h.json','fetes.json','d/stmod.json','d/lpn.json','d/sat.json','d/pi/lpn.json','d/pearome.json']:[];
 L.forEach(function(f){P[f]=fetch(f,{cache:'no-cache'}).catch(function(){return null})});
-/* image satellite (nuages observés, attendue avant le premier affichage) : demandée dès que sat.json arrive, sans attendre app.js ; même adresse que satCharge (app.js), qui la reprend */
-if(P['d/sat.json'])P['d/sat.json'].then(function(r){if(r&&r.ok)return r.clone().json().then(function(j){if(!j||!j.t||!j.img||!Array.isArray(j.bbox)||j.bbox.length!==4)return;
- var u='d/'+j.img+'?v='+(j.t_estime||j.t).replace(/\W/g,'');P[u]=fetch(u).catch(function(){return null})})}).catch(function(){});
+var lance=0;window.EMB_PRE_LANCE=function(){if(lance)return;lance=1;
+ L2.forEach(function(f){if(!(f in P))P[f]=fetch(f,{cache:'no-cache',priority:'low'}).catch(function(){return null})});
+ /* image satellite (nuages observés, attendue avant le premier affichage) : demandée dès que sat.json arrive, sans attendre app.js ; même adresse que satCharge (app.js), qui la reprend */
+ if(P['d/sat.json'])P['d/sat.json'].then(function(r){if(r&&r.ok)return r.clone().json().then(function(j){if(!j||!j.t||!j.img||!Array.isArray(j.bbox)||j.bbox.length!==4)return;
+  var u='d/'+j.img+'?v='+(j.t_estime||j.t).replace(/\W/g,'');P[u]=fetch(u).catch(function(){return null})})}).catch(function(){})};
+setTimeout(window.EMB_PRE_LANCE,8000);
 /* lieu hors des grandes villes (commune « c… », sommet « p… ») : ville mémorisée, villes suivies ou adresse demandée. app.js (demarre) lit alors communes.json
    (et sommets.json) avant le premier affichage, une fois les scripts exécutés : demandés dès maintenant, repris par indexC / index (app.js) */
 try{var g=function(k){try{return JSON.parse(localStorage.getItem('embellie-'+k))}catch(e){return null}},su=g('suivies'),I=[g('ville')].concat(Array.isArray(su)?su:[],(/ville-((?:[cp]\d|c[A-Z]{2})\w+)|jour-((?:[cp]\d|c[A-Z]{2})\w+)-/.exec('#'+a)||[]).slice(1)).filter(function(x){return typeof x==='string'&&/^(?:[cp]\d|c[A-Z]{2})/.test(x)});
