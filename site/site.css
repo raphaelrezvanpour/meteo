@@ -2789,3 +2789,6 @@ b.s3-l{font-weight:700}
 .vm-scr{position:relative}.vm-mn{position:absolute;inset:0;pointer-events:none;z-index:1}.vm-mn i{position:absolute;top:0;bottom:0;width:0;border-left:1.5px solid #9AA6BD}
 .vm-hr.j{position:relative;z-index:2}.vm-jt{display:inline-block;padding:1px 7px;border-radius:9px;background:#13224A;color:#fff;font-weight:700;font-size:11px;white-space:nowrap}
 .vm-jv{margin:6px 0 -4px 4px;font-size:13px;font-weight:800;color:#C77A12;letter-spacing:.01em}
+
+/* 19/12 : icône de mise à jour devant l'heure d'actualisation (grise comme le texte : pas un bouton) */
+.mj-ic{display:inline-block;vertical-align:-1px;margin-right:4px;flex:none}
