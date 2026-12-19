@@ -354,7 +354,7 @@ def neige_obs(o):
     - station « humide » seulement (humidité >= 90 %, ou pluie de la période sans humidité mesurée) et relevé de moins de 75 min ;
     - neige à la station si son thermomètre mouillé <= 0,3 °C, ou <= 0,7 °C avec une station 150 à 700 m plus haut (15 km) au thermomètre mouillé <= 0,3 °C ;
     - pluie à la station si son thermomètre mouillé >= 1,4 °C.
-    Carte (1500 x 938, grille de obsc_t.webp) : autour des stations en neige (poids gaussien de 6 km, jusqu'à 15 km), limite = leur altitude − 150 m ;
+    Carte (1500 x 938, grille de obsc_t.webp) : autour des stations en neige (poids gaussien de 6 km, jusqu'à 15 km), limite = altitude de la plus basse − 100 m (choix de Raph, 19/12 : 150 m mordait sur la zone mêlée) ;
     neige là où le relief est au-dessus de cette limite et où les stations en neige pèsent plus que celles en pluie situées au niveau de la limite ou
     au-dessus (une station de vallée sous la pluie ne contredit pas la neige des pentes). Canal vert = part de neige 0-255, le reste à 0 : la page
     la superpose (max) à la part de neige d'AROME-PI du mode Observé, pour les images radar à moins de 75 min du relevé. Ne retire jamais de neige.
@@ -384,9 +384,11 @@ def neige_obs(o):
         c = (A[i, 1] - LON0) / DLON * w; r = (Y1 - my(A[i, 0])) / DY * h; n = 15 / (111.2 * math.cos(math.radians(A[i, 0])) * DLON / w) + 2
         r0, r1, c0, c1 = max(0, int(r - n)), min(h, int(r + n) + 1), max(0, int(c - n)), min(w, int(c + n) + 1)
         return (slice(r0, r1), slice(c0, c1)), np.hypot(Px[r0:r1, c0:c1] - K[i, 0], Py[r0:r1, c0:c1] - K[i, 1])
-    for i in np.nonzero(neige)[0]:
-        q, d = fen(i); g = np.where(d < 15, np.exp(-(d / 6) ** 2), 0); Ws[q] += g; Ls[q] += g * (A[i, 2] - 150)
-    L = np.where(Ws > 0, Ls / np.maximum(Ws, 1e-9), 9e9)
+    Ls[:] = 9e9
+    for i in np.nonzero(neige)[0]:   # limite : la plus basse des stations en neige à moins de 15 km (une moyenne la remontait : 19/12 à 23 h 35, Saint-Pierre-de-
+        # Chartreuse, 891 m, restait en pluie parce que le Col de Porte (1 325 m) et Saint-Hilaire Nivose (1 756 m) tiraient la limite au-dessus du village)
+        q, d = fen(i); g = np.where(d < 15, np.exp(-(d / 6) ** 2), 0); Ws[q] += g; Ls[q] = np.where(d < 15, np.minimum(Ls[q], A[i, 2] - 100), Ls[q])
+    L = Ls
     for i in np.nonzero(pluie)[0]:
         q, d = fen(i); Wr[q] += np.where((d < 15) & (A[i, 2] >= L[q] - 50), np.exp(-(d / 6) ** 2), 0)
     fr = Ws / np.maximum(Ws + Wr, 1e-9); part = np.clip((fr - .4) / .2, 0, 1) * np.clip(Ws / .2, 0, 1) * np.clip((z - L) / 100 + .5, 0, 1)
