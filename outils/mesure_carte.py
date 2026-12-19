@@ -68,6 +68,8 @@ with sync_playwright() as p:
         print(f"  téléchargé : {(sum(r['o'] for r in req.values()) - o0) / 1e6:.1f} Mo en {len(req) - n0} requêtes ; mémoire JS {m1.get('JSHeapUsedSize', 0) / 1e6:.0f} Mo")
         return t0
 
+    print('animations CSS en cours :', pg.evaluate("""document.getAnimations().filter(a => a.playState === 'running').map(a => { const e = a.effect && a.effect.target, r = e && e.getBoundingClientRect ? e.getBoundingClientRect() : null;
+      return (a.animationName || a.constructor.name) + ' sur ' + (e ? (e.tagName + '.' + [...(e.classList || [])].join('.')) + (a.effect.pseudoElement || '') : '?') + (r ? ' ' + Math.round(r.width) + 'x' + Math.round(r.height) : ''); }).join(' | ')"""))
     phase('page ouverte, sans toucher')
     t_lect = time.time()
     try:
@@ -77,6 +79,8 @@ with sync_playwright() as p:
     try: pg.locator('button.play[aria-label^="Mettre"]').first.click(); print('\n(pause)')
     except Exception as e: print('clic pause impossible :', e)
     phase('en pause')
+    pg.add_style_tag(content='*,*::before,*::after{animation:none!important;transition:none!important}')
+    phase('en pause, animations CSS coupées (essai)')
     print('\nFichiers les plus lourds téléchargés pendant la lecture :')
     L = [r for r in req.values() if r['t'] >= t_lect]
     for r in sorted(L, key=lambda r: -r['o'])[:15]: print(f"  {r['o'] / 1e3:7.0f} Ko  {r['u'][:150]}")
