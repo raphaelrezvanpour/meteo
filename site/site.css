@@ -2776,3 +2776,11 @@ b.s3-l{font-weight:700}
 .vm-hh[data-fin] .vm-scr{--fd:0px}
 /* mise à jour incomplète de la collecte (EtatMaj, previsions.json « etat ») : discret mais visible, au-dessus de la partie touchée */
 .etat-maj{display:flex;gap:7px;align-items:flex-start;margin:0 12px 8px;padding:7px 10px;border-radius:9px;background:#FFF6E0;color:#6B4A00;font-size:12.5px;line-height:1.4}.etat-maj svg{flex:none;margin-top:2px;color:#C98A00}.vm-7 .etat-maj{margin:0 0 10px}
+
+/* 19/12 (Raph) : tableau d'un jour aéré sur mobile — ressenti sous la température (plus de ligne à part), iso 0 et pression derrière un bouton, petits textes à 11 px au moins */
+.t7ft.rs{--t7cb:33px}
+.t7tp .t7rsu{position:absolute;left:0;top:7px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;font-size:11px;font-weight:700;line-height:12px;color:#4F6488;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff}.t7rsl{font-weight:500;color:#7A8394}
+.vd-b7 .t7tp .t7rsu{font-size:12px;top:9px}
+.t7alt{display:block;margin:2px auto 10px;padding:5px 14px;border:1px solid #D9DEE7;border-radius:999px;background:#fff;color:#2D5BA8;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.t7alt:focus-visible{outline:2px solid #2D5BA8;outline-offset:2px}
+.t7lb{font-size:11px}.t7fv .t7rf,.t7fv .t7rb,.t7fp .t7c small,.t7pq{font-size:11px}

@@ -3141,7 +3141,7 @@ function CielM({ c, S: S0, k0, fav, setFavs, favs, setCity, large, children }) {
       <${ObsL} o=${o} cls="vm-obs"/>
       <p class="vm-h1">${pret ? html`<${Phrase} s=${phrase(S, c, k0)}/>` : html`<span class="vm-skp" aria-label="Chargement"><i/><i/></span>`}</p>
       <${PHM} c=${c} S=${S} k0=${k0} kind=${kind}/>
-      <div class="vm-dl"><span>${LI(P_VENT)}Vent <b>${S.w[k0]}</b>${NB}km/h</span><i/><span>${LI(P_RAF)}Rafales <b>${S.g[k0]}</b></span><i/><span>${LI(P_HUM)}${MM.mot ? html`${MM.mot} <b>${MM.v < 1 ? `<${NB}1` : Math.round(MM.v)}</b>${NB}mm` : html`<b>Sec</b> d’ici ce soir`}</span>${false && html`<i/><span>${LI(P_NEI)}${lp.replace(/\s*(\d[\d\s\u202f\u00a0]*\s*m)$/, '\u00a0')}<b class="vm-lp">${(lp.match(/(\d[\d\s\u202f\u00a0]*\s*m)$/) || [''])[0]}</b></span>`}</div>
+      <div class="vm-dl"><span>${LI(P_VENT)}Vent <b>${S.w[k0]}</b>${NB}km/h</span><i/><span>${LI(P_RAF)}Rafales <b>${S.g[k0]}</b></span><i/><span>${LI(P_HUM)}${MM.mot ? html`${MM.mot} <b>${MM.v < 1 ? `<${NB}1` : Math.round(MM.v)}</b>${NB}mm d’ici minuit` : html`<b>Sec</b> d’ici ce soir`}</span>${false && html`<i/><span>${LI(P_NEI)}${lp.replace(/\s*(\d[\d\s\u202f\u00a0]*\s*m)$/, '\u00a0')}<b class="vm-lp">${(lp.match(/(\d[\d\s\u202f\u00a0]*\s*m)$/) || [''])[0]}</b></span>`}</div>
     </div>${large && html`<div class="vd-c">${children}</div>`}</div></div>`;
 }
 
@@ -4801,6 +4801,8 @@ const Tab7 = ({ L, nu, z, tr, k, al, mt, mo, bd, jn, nm }) => { const N = L.leng
   const bp = bd && N > 1 ? curve(bd.map((b, i) => [(i + .5) * 100, F(b[1]) * 100])) + curve(bd.map((b, i) => [(i + .5) * 100, F(b[0]) * 100]).reverse()).replace(/^M/, 'L') + 'Z' : null;
   // détail d'un créneau : sel (colonne montrée), pin (gardé ouvert : touché, cliqué ou clavier ; sinon simple survol à la souris), fo (colonne qui reçoit le clavier)
   const [sel, setSel] = useState(null), [pin, setPin] = useState(false), [fo, setFo] = useState(0), wr = useRef(null), ov = useRef(null), bu = useRef(null), tf = useRef(0), bid = 't7b-' + k;
+  // iso 0 et pression : repliées derrière un bouton (19/12, Raph : environ 90 px de moins par jour sur mobile)
+  const [alt, setAlt] = useState(false), pr = L.some(o => o.pm != null), aid = 't7a-' + k;
   // survol à la souris : sur un vrai mouvement (pointermove ; un défilement à la molette fait passer les colonnes sous le pointeur sans en ouvrir le détail) ;
   // fermé à la souris (croix, ou clic sur la colonne ouverte) : la colonne qui se retrouve sous le pointeur ne rouvre pas aussitôt la bulle
   const ferme = s => { setSel(null); setPin(false); if (s) tf.current = Date.now(); };
@@ -4820,33 +4822,33 @@ const Tab7 = ({ L, nu, z, tr, k, al, mt, mo, bd, jn, nm }) => { const N = L.leng
     ${R('t7fh', 'Heure', L.map((o, i) => html`<span role="columnheader" class=${cc(i)}>${o.h}${NB}h${i === im && html`<span class="vh"> (en ce moment)</span>`}</span>`))}
     ${R('t7fi', 'Temps', L.map((o, i) => { const n = JN7(o.im, nt[i]), rk = rk7(o), ic = html`<${Ic} n=${n} s=${40} a=${(CIEL[n] || '') + (rk ? `, risque de ${rk === 'n' ? 'neige' : 'pluie'} ${rq7s(o)}${NB}%` : '')} v=${o.gu >= VF}/>`;
       return C(i, rk ? html`<span class="t7ri">${ic}${RK7[rk]}</span>` : ic); }))}
-    <div role="row" class="t7fl t7ft" style=${`--sp:${sp.toFixed(2)}`}><span role="rowheader" class="vh">Température${bp ? ', avec la fourchette selon les modèles' : ''}</span>${L.map((o, i) => html`<span role="cell" class=${cc(i)}><span class="t7tp" style=${`--f:${F(o.t).toFixed(3)}`}><b>${fr(o.t)}°</b><i style=${`background:${ech7(ECF, o.t)}`}/></span></span>`)}
+    <div role="row" class=${'t7fl t7ft' + (rs ? ' rs' : '')} style=${`--sp:${sp.toFixed(2)}`}><span role="rowheader" class="vh">Température${bp ? ', avec la fourchette selon les modèles' : ''}</span>${L.map((o, i) => html`<span role="cell" class=${cc(i)}><span class="t7tp" style=${`--f:${F(o.t).toFixed(3)}`}><b>${fr(o.t)}°</b><i style=${`background:${ech7(ECF, o.t)}`}/>${o.f != null && o.t - o.f >= 3 && html`<small class="t7rsu"><span class="vh">ressenti </span><span class="t7rsl" aria-hidden="true">ress.</span>${fr(o.f)}°</small>`}</span></span>`)}
       <span class="t7cz" aria-hidden="true">${N > 1 && html`${bp ? html`<svg viewBox=${`0 0 ${N * 100} 100`} preserveAspectRatio="none"><defs>${gr}</defs><path class="t7bd" d=${bp} fill=${`url(#${g})`}/></svg>` : html`<svg class="t7ca" viewBox=${`0 0 ${N * 100} 100`} preserveAspectRatio="none"><defs>${gr}</defs><path d=${d + `L${pts[N - 1][0]} 100L${pts[0][0]} 100Z`} fill=${`url(#${g})`} fill-opacity=".16"/></svg>`}
         <svg viewBox=${`0 0 ${N * 100} 100`} preserveAspectRatio="none"><path d=${d} fill="none" stroke=${`url(#${g})`} stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`}</span></div>
-    ${rs && R('t7fs', 'Ressenti', L.map((o, i) => C(i, o.f != null && o.t - o.f >= 3 ? html`<span class="t7rs">${fr(o.f)}°</span>` : html`<span class="vh">proche de la température</span>`)), 1)}
+    ${''/* ressenti : sous la température de chaque créneau (19/12 ; avant, sa propre ligne presque vide) */}
     ${R('t7fp' + (pc ? ' pc' : '') + (!pl && pq ? ' pq' : '') + (sec ? ' sec' : '') + (ln && !LPN1 ? ' nl7' : ''), 'Pluie ou neige', html`${L.map((o, i) => { const q = rq7(o), [cb, ct] = PLF(o), y = o.R >= .2, iv = o.R / Math.max(1, o.st);
       return C(i, y ? html`<b style=${`color:${ct}`}>${mm7(o)}</b><i style=${`height:${Math.round(4 + 26 * Math.min(1, Math.sqrt(iv / 3)))}px;background:${cb};opacity:${opq7(o)}`}/>${q != null && html`<small><span class="vh">risque </span>${q}${NB}%</small>`}${o.ln != null && !LPN1 && html`<span class="t7ln" title=${`Neige dès ${NBm(o.ln)} m`}>${FLK7}<span class="vh">neige dès </span>${NBm(o.ln)}<span class="vh"> m</span></span>`}`
         : rq7s(o) != null ? html`<span class="t7pq">${GT7}<span class="vh">pas de pluie prévue, risque </span>${rq7s(o)}${NB}%</span>` : html`<span class="vh">sec</span>`); })}
       ${sec && html`<span class="t7sec" aria-hidden="true">Pas de pluie</span>`}`)}
     ${R('t7fv', html`Vent <small>km/h</small>`, L.map((o, i) => C(i, html`<span class="nw">${o.a != null && html`<${Fl} a=${o.a}/>`}<b>${o.w}</b></span>${o.gu >= 50 ? html`<b class=${'t7rb' + (o.gu >= 70 ? ' g2' : '')}><i class="rafl">raf.</i>${o.gu}</b>` : html`<small class="t7rf">raf. ${o.gu}</small>`}`)), 1)}
     ${NL && R('t7fg t7fn', html`Neige dès <small>m</small>`, NL.map((x, i) => C(i, nlC7(x), (x.k === 'n' ? ' t7ns' : x.k === 'm' ? ' t7nm' : '') + (x.a ? ' t7na' : '') + (x.e ? ' t7ne' : ''))), 1)}
-    ${iso && R('t7fg', html`Iso 0 <small>m</small>`, L.map((o, i) => C(i, html`<${Iso7} o=${o} z=${z}/>`)), 1)}
-    ${R('t7fg t7fz', html`Pression <small>hPa</small>`, L.map((o, i) => C(i, o.pm == null ? '–' : Math.round(o.pm))), 1)}</div>
+    ${alt && iso && R('t7fg', html`Iso 0 <small>m</small>`, L.map((o, i) => C(i, html`<${Iso7} o=${o} z=${z}/>`)), 1)}
+    ${alt && pr && R('t7fg t7fz', html`Pression <small>hPa</small>`, L.map((o, i) => C(i, o.pm == null ? '–' : Math.round(o.pm))), 1)}</div>
     <div class="t7ov" ref=${ov} style=${`--n:${N}`} onPointerLeave=${e => e.pointerType === 'mouse' && !pin && sel != null && ferme()}>${L.map((o, j) => html`<button type="button" class=${'t7ob' + (sel === j ? ' on' : '')} tabindex=${j === (sel ?? fo) ? 0 : -1}
       aria-label=${`Détail de ${o.h}${NB}h`} aria-expanded=${sel === j} aria-controls=${bid} onPointerMove=${e => e.pointerType === 'mouse' && !pin && sel !== j && Date.now() - tf.current > 400 && setSel(j)} onClick=${() => vise(j)} onKeyDown=${e => clav(e, j)}/>`)}</div>
     <div class=${'t7bu' + (pin ? ' pin' : '')} id=${bid} ref=${bu} role="group" aria-label=${sel != null ? `Détail : ${jn}, ${L[sel].h}${NB}h` : undefined} hidden=${sel == null}>${sel != null && html`<${Det7} o=${L[sel]} n=${JN7(L[sel].im, nt[sel])} z=${z} b=${bd && bd[sel]} jn=${jn}/>
-      <button type="button" class="t7bx" aria-label="Fermer le détail" onClick=${() => { const j = sel; ferme(1); const b = ov.current && ov.current.children[j]; if (b) b.focus(); }}>×</button>`}</div></div>`; };
+      <button type="button" class="t7bx" aria-label="Fermer le détail" onClick=${() => { const j = sel; ferme(1); const b = ov.current && ov.current.children[j]; if (b) b.focus(); }}>×</button>`}</div></div>${(iso || pr) && html`<button type="button" class="t7alt" aria-expanded=${alt} onClick=${() => setAlt(x => !x)}>${iso ? 'Altitude et pression' : 'Pression'} <span aria-hidden="true">${alt ? '▴' : '▾'}</span></button>`}`; };
 // légende du tableau : repliée derrière « Comment lire ce tableau ? » (audit du 16/12 : un paragraphe de 17 lignes sur mobile), en courte liste ; rien n'est retiré
 const LEG7SW = c => html`<i class="t7lsw" style=${`background:${c}`} aria-hidden="true"/>`;
 const LEG7 = html`<details class="t7leg t7lg"><summary>Comment lire ce tableau ?</summary><ul>
   <li><b>Courbe</b> : température à l’heure indiquée, à la même échelle tous les jours (un degré a partout la même hauteur).</li>
-  <li><b>Ressenti</b> (ligne sous la courbe) : température ressentie avec le vent, quand elle est d’au moins 3° plus froide.</li>
+  <li><b>Ressenti</b> (« ress. » sous la température) : température ressentie avec le vent, quand elle est d’au moins 3° plus froide.</li>
   <li>${LEG7SW('#4E8FEA')}${LEG7SW('#B7A2FF')}<b>Barres</b> : pluie (bleu) ou neige (lavande) sur le créneau, en mm d’eau, plus pâles quand elle est peu probable ; risque en % quand il est incertain.</li>
   <li><b>Petite goutte</b> : risque de pluie alors que rien n’est prévu (dès 50${NB}%, écrit dans la ligne pluie).</li>
   ${LPN1 ? html`<li><b>Neige dès</b> (régions de montagne) : altitude à partir de laquelle il tombe surtout de la neige, écrite à chaque créneau où il tombe quelque chose ; <b>case lavande avec un flocon</b> : il neige au niveau du lieu (plus pâle : pluie et neige mêlées).</li>` : html`<li><b>Flocon</b> (régions de montagne) : « neige dès », en mètres, altitude à partir de laquelle il tombe surtout de la neige ; pluie et neige mêlées sur environ 250${NB}m en dessous, pluie plus bas (d’après AROME tant qu’il la donne, environ deux jours, puis estimée 300 à 375${NB}m sous l’iso 0).</li>`}
   <li><b>Vent</b> : moyen et rafales en km/h (flèche : vers où il souffle), rafales en orange dès 50${NB}km/h, en rouge dès 70.</li>
-  <li><b>Iso 0</b> : altitude où l’air passe sous 0${NB}°C, montrée seulement quand elle passe à moins de 1${NB}500${NB}m au-dessus du lieu ; « inversion » dessous : il fait plus doux en altitude qu’au lieu (air froid piégé au sol), qu’il gèle ou non au lieu.</li>
-  <li><b>Pression</b> : au niveau de la mer (hPa).</li>
+  <li><b>Iso 0</b> (bouton « Altitude et pression ») : altitude où l’air passe sous 0${NB}°C, montrée seulement quand elle passe à moins de 1${NB}500${NB}m au-dessus du lieu ; « inversion » dessous : il fait plus doux en altitude qu’au lieu (air froid piégé au sol), qu’il gèle ou non au lieu.</li>
+  <li><b>Pression</b> (même bouton) : au niveau de la mer (hPa).</li>
   ${NUV === 'a' && html`<li>${LEG7SW('#7D8696')}${LEG7SW('#AEBCD3')}<b>Nuages</b> : part du ciel couverte ; foncé, les nuages qui cachent le soleil (bas et moyens), clair, le voile d’altitude qui le laisse passer.</li>`}${NUV === 'b' && html`<li><b>Nuages hauts, moyens, bas</b> : part du ciel couverte par chaque étage, en % ; plus la case est foncée, plus l’étage est couvert. Les nuages hauts (voiles d’altitude) laissent passer le soleil.</li>`}
   <li>${LEG7SW('#F0F2F8')}${LEG7SW('#FFF3DD')}<b>Colonnes</b> : teintées la nuit ; dorée pour le créneau en cours.</li>
   <li><b>Zone pâle autour de la courbe</b> : fourchette selon les modèles, montrée quand ils s’écartent d’au moins 3${NB}°C.</li>
