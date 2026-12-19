@@ -283,7 +283,53 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     const chargeV = h => VP[h] || (VP[h] = fetch(`${BASE}vent_h${pad(h)}.json${VQ}`).then(r => r.ok ? r.json() : []).catch(() => []).then(j => { VENT[h] = j; frais(h, 0); return j; }));
     const chargeI = (c, h) => IP[c + h] || (IP[c + h] = fetch(`${BASE}iso_${c}_h${pad(h)}.bin${VQ}`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => { const z = ISO[c + h] = new Int16Array(b); if (champs().includes(c)) frais(h, 1); return z; }).catch(e => { delete IP[c + h]; throw e; }));
     function chargeF(p) { const c = FLC(p); if (FLX[c] !== undefined || !(IX.flux && IX.flux.cartes.includes(c))) return; FLX[c] = null;   // un fichier par carte : toutes les paires d'heures
-      const im = imgX(); im.src = `${BASE}flux_${c}.webp${VQ}`; im.decode().then(() => { FLX[c] = im; peins(); }).catch(() => { delete FLX[c]; }); }
+      const im = imgX(); im.src = `${BASE}flux_${c}.webp${VQ}`; im.decode().then(() => prepF(im, c).catch(() => im)).then(x => { FLX[c] = x; peins(); }).catch(() => { delete FLX[c]; }); }
+    // mouvement préparé une fois au chargement (prepFluxM), comme sur la carte Prévision (carte.js : sensUnique, lisseHermite), mais avec des échéances espacées
+    // de 1, 3 ou 6 h, mouvements ramenés à l'heure : 1. sens inversés gommés (le mouvement de l'intervalle k qui s'oppose à celui des intervalles voisins et
+    // au mouvement moyen alentour est ramené à 0, fondu sur place, bord adouci) ; 2. vitesse lissée dans le temps (poids 1-2-3-2-1 sur les pas de 1 h, 1-2-1 sur
+    // les pas de 3 et 6 h : fenêtre de 3 h, ou de deux pas) ; 3. vitesse à chaque échéance (moyenne des deux intervalles qui l'entourent, ramenée à 0 si elle ferait
+    // reculer l'un d'eux, au plus 3 fois leur vitesse), en vert (début de l'intervalle) et bleu (fin), dans l'unité du rouge : le shader (MVT) en tire une
+    // trajectoire sans saut de vitesse d'une échéance à l'autre. px : octets RGBA de n tuiles de 2 nx × ny ; E : échéances (h). Mesuré (19/12, 00 h) : voir le rapport
+    const prepMvt = async (px, n, nx, ny, E, pause = () => null, op = {}) => { const N = nx * ny, W = 2 * nx, dt = Array.from({ length: n }, (_, k) => Math.max(1, E[k + 1] - E[k]) || 1),
+        sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+      const boite = (a, r, mn) => { const b = new Float32Array(N), c = new Float32Array(N);   // moyenne (ou minimum) sur un carré de côté 2r + 1, sommes glissantes
+        for (let j = 0; j < ny; j++) { const o = j * nx; let s = 0; for (let i = 0; i < Math.min(r, nx); i++) s += a[o + i];
+          for (let i = 0; i < nx; i++) { const x0 = Math.max(0, i - r), x1 = Math.min(nx - 1, i + r); if (mn) { let m = 1e9; for (let x = x0; x <= x1; x++) m = Math.min(m, a[o + x]); b[o + i] = m; } else { if (i + r < nx) s += a[o + i + r]; if (i - r - 1 >= 0) s -= a[o + i - r - 1]; b[o + i] = s / (x1 - x0 + 1); } } }
+        for (let i = 0; i < nx; i++) { let s = 0; for (let j = 0; j < Math.min(r, ny); j++) s += b[j * nx + i];
+          for (let j = 0; j < ny; j++) { const y0 = Math.max(0, j - r), y1 = Math.min(ny - 1, j + r); if (mn) { let m = 1e9; for (let y = y0; y <= y1; y++) m = Math.min(m, b[y * nx + i]); c[j * nx + i] = m; } else { if (j + r < ny) s += b[(j + r) * nx + i]; if (j - r - 1 >= 0) s -= b[(j - r - 1) * nx + i]; c[j * nx + i] = s / (y1 - y0 + 1); } } }
+        return c; };
+      const X = [], Y = []; for (let k = 0; k < n; k++) { const x = new Float32Array(N), y = new Float32Array(N); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const o = ((k * ny + j) * W + i) * 4; x[j * nx + i] = px[o] - 128; y[j * nx + i] = px[o + 4 * nx] - 128; } X.push(x); Y.push(y); }
+      // 1. sens inversés (vitesses en px/h ; visible : plus de 2 à 5 px sur l'intervalle)
+      const VX = [], VY = []; for (let k = 0; k < n; k++) { const x = X[k], y = Y[k], mx = boite(x, 6), my = boite(y, 6), w = new Float32Array(N), d = dt[k]; let bas = false;
+        for (let q = 0; q < N; q++) { const rx = ((k > 0 ? X[k - 1][q] / dt[k - 1] : 0) + (k < n - 1 ? X[k + 1][q] / dt[k + 1] : 0)) * d + mx[q], ry = ((k > 0 ? Y[k - 1][q] / dt[k - 1] : 0) + (k < n - 1 ? Y[k + 1][q] / dt[k + 1] : 0)) * d + my[q];
+          const a = Math.sqrt(x[q] * x[q] + y[q] * y[q]), b = Math.sqrt(rx * rx + ry * ry); w[q] = 1 - sm(2, 5, a) * sm(2, 5, b) * (1 - sm(-.5, -.1, (x[q] * rx + y[q] * ry) / Math.max(a * b, 1e-6))); if (w[q] < 1) bas = true; }
+        const f = bas ? boite(boite(boite(w, 1, true), 1), 1) : null, vx = new Float32Array(N), vy = new Float32Array(N); for (let q = 0; q < N; q++) { const z = f ? Math.min(1, f[q]) : 1; vx[q] = x[q] * z / d; vy[q] = y[q] * z / d; }
+        if (op.sp && d >= 3) { const bx = boite(boite(vx, op.sp), op.sp), by = boite(boite(vy, op.sp), op.sp); vx.set(bx); vy.set(by); }   // op.sp : mouvement d'ensemble (moyenne sur 2 carrés de 2 sp + 1 mailles), pas de 3 et 6 h
+        VX.push(vx); VY.push(vy); if (k % 2) await pause(); }
+      // 2. lissage dans le temps (centres des intervalles ; fenêtre L = 3 h sur les pas de 1 h, deux pas sinon)
+      const c = dt.map((d, k) => E[k] + d / 2), SX = [], SY = []; for (let k = 0; k < n; k++) { const L = dt[k] <= 1 ? 3 : 2 * dt[k] * (op.lis || 1), sx = new Float32Array(N), sy = new Float32Array(N); let ws = 0;
+        for (let j = Math.max(0, k - 4); j <= Math.min(n - 1, k + 4); j++) { const wj = Math.max(0, 1 - Math.abs(c[j] - c[k]) / L); if (!wj) continue; ws += wj; for (let q = 0; q < N; q++) { sx[q] += wj * VX[j][q]; sy[q] += wj * VY[j][q]; } }
+        for (let q = 0; q < N; q++) { sx[q] /= ws; sy[q] /= ws; } SX.push(sx); SY.push(sy); if (k % 2) await pause(); }
+      // op.sens (rayon en mailles) : sens imposé par le mouvement d'ensemble (moyenne sur 2 carrés de 2 sens + 1 mailles, pondérée par la vitesse) ; la part
+      // d'un mouvement local opposée à ce mouvement d'ensemble est retirée (il ne reste que la part dans le sens d'ensemble ou en travers) : rien ne recule
+      if (op.sens) for (let k = 0; k < n; k++) { if (!(dt[k] >= (op.pas || 1))) continue; const gx = boite(boite(SX[k], op.sens), op.sens), gy = boite(boite(SY[k], op.sens), op.sens);
+        for (let q = 0; q < N; q++) { const g = Math.sqrt(gx[q] * gx[q] + gy[q] * gy[q]); if (g < .05) { SX[k][q] = SY[k][q] = 0; continue; } const ux = gx[q] / g, uy = gy[q] / g, p = SX[k][q] * ux + SY[k][q] * uy; if (p < 0) { SX[k][q] -= p * ux; SY[k][q] -= p * uy; } } if (k % 2) await pause(); }
+      // 3. vitesse à chaque échéance (px/h)
+      const TX = [], TY = []; for (let k = 0; k <= n; k++) { const tx = new Float32Array(N), ty = new Float32Array(N); if (k === 0 || k === n) { tx.set(SX[k ? n - 1 : 0]); ty.set(SY[k ? n - 1 : 0]); }
+        else for (let q = 0; q < N; q++) { const ax = SX[k - 1][q], ay = SY[k - 1][q], bx = SX[k][q], by = SY[k][q], mx = (ax + bx) / 2, my = (ay + by) / 2;
+          const ra = (mx * ax + my * ay) / (ax * ax + ay * ay + .1), rb = (mx * bx + my * by) / (bx * bx + by * by + .1), f = sm(0, .5, Math.min(ra, rb)) * Math.min(1, 3 / Math.max(ra, rb, 1e-6)); tx[q] = mx * f; ty[q] = my * f; }
+        TX.push(tx); TY.push(ty); }
+      for (let k = 0; k < n; k++) { const d = dt[k] * (dt[k] >= 3 ? (op.fixe ? 0 : op.att ?? 1) : 1); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const q = j * nx + i, o = ((k * ny + j) * W + i) * 4, o2 = o + 4 * nx;
+          px[o] = Math.round(SX[k][q] * d + 128); px[o + 1] = Math.round(TX[k][q] * d + 128); px[o + 2] = Math.round(TX[k + 1][q] * d + 128);
+          px[o2] = Math.round(SY[k][q] * d + 128); px[o2 + 1] = Math.round(TY[k][q] * d + 128); px[o2 + 2] = Math.round(TY[k + 1][q] * d + 128); } }
+      return px; };
+    // réglages du mouvement par carte (voir prepMvt) : {} = méthode de la carte Prévision ; fixe : fondu sans mouvement sur les pas de 3 et 6 h ;
+    // att : déplacement réduit sur ces pas ; lis : fenêtre de lissage dans le temps multipliée ; sens : sens imposé par le mouvement d'ensemble (rayon en mailles)
+    const MVT_OP = { precip: { sens: 20, lis: 2 }, nuages: { sens: 20, lis: 2 }, rafales: {} };   // variante F : pluie et nuages, sens imposé par le mouvement d'ensemble (rayon 20 mailles, ~200 px) et lissage deux fois plus long sur les pas de 3 et 6 h
+    // flux_*.webp -> canevas préparé (he : vert et bleu = vitesses aux échéances, lus par MVT) ; en cas d'échec, l'image brute (vitesse constante, comme avant)
+    async function prepF(im, c) { const nx = IX.flux.nx, ny = IX.flux.ny, n = Math.floor(im.naturalHeight / ny); if (im.naturalWidth !== 2 * nx || n < 1) return im;
+      const cv = Object.assign(document.createElement('canvas'), { width: 2 * nx, height: n * ny }), x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+      const d = x.getImageData(0, 0, 2 * nx, n * ny); await prepMvt(d.data, n, nx, ny, IX.echeances, () => new Promise(r => setTimeout(r)), MVT_OP[c] || {}); x.putImageData(d, 0, 0); cv.he = true; return cv; }
     // avec WebGL, l'image est décodée hors du fil principal (createImageBitmap) puis envoyée en texture à l'avance (prepare) : plus de décodage ni d'envoi
     // de 1 300 × 1 100 points au moment où l'heure change, ce qui figeait la lecture une fraction de seconde à chaque heure ; l'image décodée est libérée
     // dès qu'elle est en texture (la texture suffit ; si elle est jetée, l'image est rechargée depuis le cache)
@@ -349,12 +395,18 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
           chargeL(h); for (const c of champs()) L2.push(chargeI(c, h).catch(() => {})); enV++; Promise.all(L2).then(() => { enV--; f(); }); } };
       setTimeout(f, 600); }
     // --- WebGL : advection des deux images vers l'instant t (même principe que carte.js : A(q - d·u) mêlé à B(q + d·(1-u)))
+    // MVT : déplacements à l'instant u de l'intervalle, xy pour l'image A, zw pour l'image B (d - xy) ; t = point de la tuile (moitié gauche), s = échelle ;
+    // h = 1 (tuile préparée par prepMvt) : trajectoire d'Hermite entre les vitesses aux deux échéances (vert, bleu), sans saut de vitesse d'une échéance à l'autre,
+    // A retrouvée exactement à u = 0 et B à u = 1 ; h = 0 : vitesse constante dans l'intervalle, comme avant
+    const MVT = `vec4 mvt(sampler2D F, vec2 t, vec2 s, float u, float h){ vec3 a = texture2D(F,t).rgb, b = texture2D(F,t+vec2(.5,0.)).rgb; vec2 d = (vec2(a.r,b.r)*255.-128.)*s; if (h < .5) return vec4(d*u, d*(1.-u));
+        vec2 v0 = (vec2(a.g,b.g)*255.-128.)*s, v1 = (vec2(a.b,b.b)*255.-128.)*s; float u2 = u*u, u3 = u2*u; vec2 D = (u3-2.*u2+u)*v0 + (3.*u2-2.*u3)*d + (u3-u2)*v1; return vec4(D, d-D); }`;
     function initGL() {
       const cv = $('toile'), g = cv.getContext('webgl', { premultipliedAlpha: false, antialias: false }); if (!g) return null;
       const sh = (t, src) => { const s = g.createShader(t); g.shaderSource(s, src); g.compileShader(s); if (!g.getShaderParameter(s, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(s)); return s; };
       const pr = g.createProgram(); g.attachShader(pr, sh(g.VERTEX_SHADER, 'attribute vec2 a; varying vec2 q; uniform vec4 vb; void main(){ q = vec2(vb.x + (a.x*.5+.5)*vb.z, vb.y + (.5-a.y*.5)*vb.w); gl_Position = vec4(a, 0., 1.); }'));
-      g.attachShader(pr, sh(g.FRAGMENT_SHADER, `precision highp float; varying vec2 q; uniform sampler2D A, B, F, O, C, Hh, Fb, Pal; uniform float u, avecF, oa, aOmb, mode, w, jn, CB[${NCB}], NB[${NCB}]; uniform vec2 fx, sol; uniform vec4 dom;
-        vec2 d(){ vec2 m = vec2(.5/${2 * (IX.flux || {}).nx || 216}., .5/${(IX.flux || {}).ny || 130}.); vec2 t = clamp(vec2(q.x*.5, q.y), m, vec2(.5-m.x, 1.-m.y)); return (vec2(texture2D(F,t).r, texture2D(F,t+vec2(.5,0.)).r)*255.-128.)*fx; }
+      g.attachShader(pr, sh(g.FRAGMENT_SHADER, `precision highp float; varying vec2 q; uniform sampler2D A, B, F, O, C, Hh, Fb, Pal; uniform float u, avecF, fh, oa, aOmb, mode, w, jn, CB[${NCB}], NB[${NCB}]; uniform vec2 fx, sol; uniform vec4 dom;
+        ${MVT}
+        vec4 d(){ vec2 m = vec2(.5/${2 * (IX.flux || {}).nx || 216}., .5/${(IX.flux || {}).ny || 130}.); vec2 t = clamp(vec2(q.x*.5, q.y), m, vec2(.5-m.x, 1.-m.y)); return mvt(F, t, fx, u, fh); }
         float sl(float b, float s){ float D = b <= .25 ? ((16.*b-12.)*b+4.)*b : sqrt(b); return s < .5 ? b - (1.-2.*s)*b*(1.-b) : b + (2.*s-1.)*(D-b); }
         float dl(float v){ return (exp(v*255.*${LH.toFixed(9)})-1.)/4.; }
         // cumul, jour et nuit (n'est plus utilisé : jn = 0, fond sombre uni) : A = img/modeles-jour.webp, B = img/modeles-terrain.webp (G = lumières des villes)
@@ -368,7 +420,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
           for (int i = 0; i < ${NCB}; i++) if (tot >= (nei ? NB[i] : CB[i])) k = float(i);   // classe (paliers nets, comme sur Météociel) ; sous le 1er seuil : le fond
           vec3 col = texture2D(Pal, vec2((k+.5)/${NCB}., nei ? .75 : .25)).rgb;
           return mix(jn > .5 ? fondJN() : texture2D(Fb, q).rgb, col, k >= 0. ? .96 : 0.); }
-        void main(){ vec2 e = avecF > .5 ? d() : vec2(0.); vec3 c = mode > .5 ? cumul() : mix(texture2D(A, q - e*u).rgb, texture2D(B, q + e*(1.-u)).rgb, u);
+        void main(){ vec4 e = avecF > .5 ? d() : vec4(0.); vec3 c = mode > .5 ? cumul() : mix(texture2D(A, q - e.xy).rgb, texture2D(B, q + e.zw).rgb, u);
           if (aOmb > .5) { float s = texture2D(O, q).r; c = mix(c, vec3(sl(c.r,s), sl(c.g,s), sl(c.b,s)), oa); } gl_FragColor = vec4(c, 1.); }`));
       g.bindAttribLocation(pr, 0, 'a'); g.linkProgram(pr); g.useProgram(pr); g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
       const at = g.getAttribLocation(pr, 'a'); g.enableVertexAttribArray(at); g.vertexAttribPointer(at, 2, g.FLOAT, false, 0, 0); const U = n => g.getUniformLocation(pr, n);
@@ -393,21 +445,22 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       const pr = g.createProgram(), rWH = (IX.W / IX.H).toFixed(6), nx = (IX.flux || {}).nx || 108, ny = (IX.flux || {}).ny || 130;
       g.attachShader(pr, sh(g.VERTEX_SHADER, 'attribute vec2 a; varying vec2 q; uniform vec4 vb; void main(){ q = vec2(vb.x + (a.x*.5+.5)*vb.z, vb.y + (.5-a.y*.5)*vb.w); gl_Position = vec4(a, 0., 1.); }'));
       g.attachShader(pr, sh(g.FRAGMENT_SHADER, `#extension GL_OES_standard_derivatives : enable
-        precision highp float; varying vec2 q; uniform sampler2D PA, PB, CA, CB, FP, FN, TR, J; uniform float u, mode, jn, px, acc; uniform vec2 fx, sol, af; uniform vec4 dom;
+        precision highp float; varying vec2 q; uniform sampler2D PA, PB, CA, CB, FP, FN, TR, J; uniform float u, mode, jn, px, acc; uniform vec2 fx, sol, af, fh; uniform vec4 dom;
         const float RWH = ${rWH};
         vec2 cl2(vec2 p){ return clamp(p, vec2(.0008), vec2(.9992)); }
-        vec2 fl(sampler2D F, float k){ vec2 m = vec2(.5/${2 * nx}., .5/${ny}.); vec2 t = clamp(vec2(q.x*.5, q.y), m, vec2(.5-m.x, 1.-m.y)); return (vec2(texture2D(F,t).r, texture2D(F,t+vec2(.5,0.)).r)*255.-128.)*fx*k; }
+        ${MVT}
+        vec4 fl(sampler2D F, float k, float h){ vec2 m = vec2(.5/${2 * nx}., .5/${ny}.); vec2 t = clamp(vec2(q.x*.5, q.y), m, vec2(.5-m.x, 1.-m.y)); return mvt(F, t, fx*k, u, h); }
         float dl(float v){ return (exp(v*255.*${LH.toFixed(9)})-1.)/4.; }
-        vec2 EP, EN;
+        vec4 EP, EN;
         // précipitations de l'heure (mm) : pluie, neige, grésil, pluie sur sol gelé — images des deux heures glissées vers l'instant
         // ciel_hXX : quatre panneaux l'un sous l'autre (nuages bas, moyens, hauts, pluie sur sol gelé), lus sans déborder d'un panneau sur l'autre
         float pan(sampler2D C, vec2 p, float k){ return texture2D(C, vec2(clamp(p.x,.0014,.9986), (k + clamp(p.y,.0012,.9988))*.25)).r; }
         vec4 P1(sampler2D T, sampler2D C, vec2 p){ vec3 h = texture2D(T, cl2(p)).rgb; return vec4(dl(h.r), dl(h.g), dl(h.b), dl(pan(C, p, 3.))); }
-        vec4 pr(vec2 p){ return mix(P1(PA, CA, p - EP*u), P1(PB, CB, p + EP*(1.-u)), u); }
+        vec4 pr(vec2 p){ return mix(P1(PA, CA, p - EP.xy), P1(PB, CB, p + EP.zw), u); }
         float xr(vec4 v){ float t = v.r + v.g + v.b; return t < .02 ? 0. : clamp(log(t/.06)/6.9078, 0., 1.); }
         float xp(vec2 p){ return mode > .5 ? xr(pr(p)) : 0.; }
         vec3 N1(sampler2D C, vec2 p){ return vec3(pan(C, p, 0.), pan(C, p, 1.), pan(C, p, 2.)); }
-        vec3 nu0(vec2 p){ return mix(N1(CA, p - EN*u), N1(CB, p + EN*(1.-u)), u); }
+        vec3 nu0(vec2 p){ return mix(N1(CA, p - EN.xy), N1(CB, p + EN.zw), u); }
         vec3 nu(vec2 p){ vec3 c = nu0(p); return acc > .5 ? vec3(c.x, 1.-(1.-c.y)*(1.-.6*c.z), c.z) : c; }
         // jour ou nuit, point par point : hauteur réelle du soleil (même formule que carte.js)
         float jour(vec2 p){ float lon = radians(dom.x + p.x*(dom.y-dom.x)), lat = 2.*atan(exp(radians(dom.z - p.y*(dom.z-dom.w)))) - 1.5708, ha = radians((sol.x-12.)*15.) + lon;
@@ -424,14 +477,14 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         vec3 cl3(vec2 p){ vec3 c = nu(p); if (mode > .5) { float z = xp(p); c.x = max(c.x, smoothstep(.0,.12,z)*.9); c.y = max(c.y, smoothstep(.2,.55,z)*.75); } return c; }   // là où il pleut, toujours un nuage épais (averses : AROME n'y met souvent que 50 % de nuages bas)
         float ep(vec3 c){ float cov = 1.-(1.-c.x)*(1.-c.y); return clamp(.45*c.x + .3*c.y + (acc > .5 ? .5*smoothstep(.22,.6,c.z) : .35*smoothstep(.3,.8,c.z))*cov, 0., 1.); }
         vec4 nuage(float jo){ vec2 e = vec2(.0025, .0025*RWH); vec3 c0 = cl3(q), x1 = cl3(q+vec2(e.x,0.)), x2 = cl3(q-vec2(e.x,0.)), y1 = cl3(q+vec2(0.,e.y)), y2 = cl3(q-vec2(0.,e.y)), m3 = (c0*2.+x1+x2+y1+y2)/6.;
-          vec2 qn = (q - EN*u)*vec2(1333., 1333./RWH); float nz = fb(qn*.45), ne = fb(qn*.2)-fb(qn*.2+vec2(.25,.25));
+          vec2 qn = (q - EN.xy)*vec2(1333., 1333./RWH); float nz = fb(qn*.45), ne = fb(qn*.2)-fb(qn*.2+vec2(.25,.25));
           float E = ep(m3), cov = 1.-(1.-m3.x)*(1.-m3.y), sh = smoothstep(.12,.42, cov+nz*.3), Ex = E+nz*.12, ab = sh*(.15+.42*smoothstep(.05,.4,Ex)+.4*smoothstep(.38,.78,Ex)), body = smoothstep(.12,.6,E), th = smoothstep(.35,.85,E);
           if (acc < .5) ab = max(ab, smoothstep(.25,.75,m3.x)*.62); if (mode > .5) ab = max(ab, smoothstep(.0,.12,xp(q))*.88);   // pas de trou de nuages sous la pluie   // brouillard et nuages bas jamais effacés (carte Nuages)
           float gx = ep(x1)-ep(x2), gy = ep(y1)-ep(y2); vec3 nr = normalize(vec3(-gx*3.5, -gy*3.5, 1.)); float sd = clamp(dot(nr, normalize(vec3(-1.,-1.,1.2)))/.647-1., -.8, .6)*mix(.5,1.8,th)*body*mix(.35,1.,jo);
           vec3 c = mix(vec3(.965,.975,.99), vec3(1.), smoothstep(.1,.45,E)) + (sd > 0. ? vec3(.1)*sd : vec3(.12,.11,.085)*sd*mix(.5,1.,th)) + ne*.15*body*mix(.3,1.,jo);
           c = mix(c, vec3(.85,.88,.93), smoothstep(.75,1.,E)*.3);
           // hauts : voiles en filaments étirés dans le sens du vent, nacrés
-          vec2 dr = normalize(EN+vec2(2e-4,6e-5)); float al = dot(qn,dr), ac = dot(qn,vec2(-dr.y,dr.x));
+          vec2 dr = normalize(EN.xy+EN.zw+vec2(2e-4,6e-5)); float al = dot(qn,dr), ac = dot(qn,vec2(-dr.y,dr.x));
           float fz = vn(vec2(al*.05, ac*.55)+vec2(fb(qn*.12)*1.6, 0.)), ri = pow(1.-abs(fz*2.-1.), 3.), fz2 = vn(vec2(al*.09, ac*1.1)+vec2(3.7,9.1)), ri2 = pow(1.-abs(fz2*2.-1.), 4.), fi = clamp(ri*.85+ri2*.55,0.,1.);
           float vt = smoothstep(.1,.6, m3.z)*(1.-smoothstep(.3,.7,max(m3.x, m3.y))), ah = vt*(.12+.2*fi*smoothstep(.2,.8,vn(qn*.035+7.)))*(1.-.6*body);   // voiles plus discrets que sur la carte Prévision : AROME en met souvent sur de grandes étendues
           if (acc > .5) { vt = smoothstep(.08,.45, m3.y)*smoothstep(.3,.58,m3.z)*(1.-smoothstep(.3,.7,m3.x)); ah = .45*vt*(.2+.8*fi)*(1.-.6*body); }   // voiles de la carte de l'accueil
@@ -443,7 +496,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         // pluie sur sol gelé : voile rose et hachures obliques ; grésil : pointillé clair
         vec3 hach(vec3 c, float v, float a){ v *= a; if (v <= 0.) return c; float s = 1.-smoothstep(.7,1.6,abs(mod(gl_FragCoord.x+gl_FragCoord.y, 7.)-3.5)); return mix(c, vec3(.96,.27,.56), v*(.22+.55*s)); }
         float poin(){ vec2 f = mod(gl_FragCoord.xy, 5.)-2.5; return 1.-smoothstep(.6,1.3,length(f)); }
-        void main(){ EP = fl(FP, af.x); EN = fl(FN, af.y); float jo = jour(q);
+        void main(){ EP = fl(FP, af.x, fh.x); EN = fl(FN, af.y, fh.y); float jo = jour(q);
           // de nuit, nuages gris-bleu sombres, éclairés par-dessous par les villes (halo des lumières) ; passage progressif du jour à la nuit, sans teinte rose ou orangée au coucher du soleil (demande de Raph)
           vec4 cn = nuage(jo); float lu = texture2D(TR, q).g, hl = 0.; for (int i=0;i<6;i++){ float an = float(i)*1.047; hl += texture2D(TR, q+vec2(cos(an),sin(an)*RWH)*px*14.).g; } hl /= 6.;
           vec3 kn = cn.rgb*vec3(.25,.28,.36) + vec3(.035,.04,.055) + vec3(1.,.70,.42)*(pow(hl,1.1)*.42 + lu*.12)*cn.a;
@@ -482,11 +535,12 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       const pr = g.createProgram(); g.attachShader(pr, sh(g.VERTEX_SHADER, `precision highp float; attribute vec2 a; varying vec2 q; varying float py; uniform vec4 vb, dom, gr;
         void main(){ q = vec2(vb.x + (a.x*.5+.5)*vb.z, vb.y + (.5-a.y*.5)*vb.w); float lat = degrees(2.*atan(exp(radians(dom.z - q.y*(dom.z-dom.w)))) - 1.5707963); py = (gr.y - lat)/gr.z; gl_Position = vec4(a, 0., 1.); }`));
       g.attachShader(pr, sh(g.FRAGMENT_SHADER, `#extension GL_OES_standard_derivatives : enable
-        precision highp float; varying vec2 q; varying float py; uniform sampler2D GA, GB, AL, PC, TR, F, O; uniform float u, hach, pas, tr, img, avecF, oa, z0, ter; uniform vec2 gn, cod, rg, fx; uniform vec4 dom, gr;
+        precision highp float; varying vec2 q; varying float py; uniform sampler2D GA, GB, AL, PC, TR, F, O; uniform float u, hach, pas, tr, img, avecF, fh, oa, z0, ter; uniform vec2 gn, cod, rg, fx; uniform vec4 dom, gr;
         // valeur d'un nœud de la grille, dans l'unité de la carte : 16 bits (octet fort en L, faible en A) ou, valeurs fines (img), un octet (milieu du cran)
         float nd(sampler2D T, vec2 ij){ vec4 c = texture2D(T, (clamp(ij, vec2(0.), gn-1.)+.5)/gn); if (img > .5) return (floor(c.r*255.+.5)+.5)/cod.x + cod.y;
           return (floor(c.r*255.+.5)*256. + floor(c.a*255.+.5) - 32768.)/cod.x + cod.y; }
-        vec2 dep(){ vec2 m = vec2(.5/${2 * (IX.flux || {}).nx || 216}., .5/${(IX.flux || {}).ny || 130}.); vec2 t = clamp(vec2(q.x*.5, q.y), m, vec2(.5-m.x, 1.-m.y)); return (vec2(texture2D(F,t).r, texture2D(F,t+vec2(.5,0.)).r)*255.-128.)*fx; }
+        ${MVT}
+        vec4 dep(){ vec2 m = vec2(.5/${2 * (IX.flux || {}).nx || 216}., .5/${(IX.flux || {}).ny || 130}.); vec2 t = clamp(vec2(q.x*.5, q.y), m, vec2(.5-m.x, 1.-m.y)); return mvt(F, t, fx, u, fh); }
         float sl(float b, float s){ float D = b <= .25 ? ((16.*b-12.)*b+4.)*b : sqrt(b); return s < .5 ? b - (1.-2.*s)*b*(1.-b) : b + (2.*s-1.)*(D-b); }   // lumière douce (relief), comme le fond des images
         vec4 cr(float t){ float t2 = t*t, t3 = t2*t; return vec4(-.5*t3+t2-.5*t, 1.5*t3-2.5*t2+1., -1.5*t3+2.*t2+.5*t, .5*t3-.5*t2); }   // Catmull-Rom
         float bic(sampler2D T, vec2 p){ vec2 b = floor(p), f = p-b; vec4 wx = cr(f.x), wy = cr(f.y); float s = 0.;
@@ -494,7 +548,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         vec3 pal(float v){ return texture2D(PC, vec2(clamp((v-rg.x)/(rg.y-rg.x), 0., 1.)*.996+.002, .5)).rgb; }
         void main(){ float lon = dom.x + q.x*(dom.y-dom.x);
           vec2 p = vec2((lon - gr.x)/gr.z, py); float v; vec3 c;
-          if (img > .5) { vec2 e = avecF > .5 ? dep() : vec2(0.); v = mix(bic(GA, (q - e*u)*gn - .5), bic(GB, (q + e*(1.-u))*gn - .5), u); } else v = mix(bic(GA, p), bic(GB, p), u);
+          if (img > .5) { vec4 e = avecF > .5 ? dep() : vec4(0.); v = mix(bic(GA, (q - e.xy)*gn - .5), bic(GB, (q + e.zw)*gn - .5), u); } else v = mix(bic(GA, p), bic(GB, p), u);
           if (pas > 0.) { float t = (v - rg.x)/pas, k = floor(t), f = t-k, e = max(fwidth(t), 1e-4)*.8; c = pal(rg.x + (k+.5)*pas);
             c = mix(c, pal(rg.x + (k+1.5)*pas), .5*smoothstep(1.-e, 1., f)); c = mix(c, pal(rg.x + (k-.5)*pas), .5*(1.-smoothstep(0., e, f))); }   // paliers nets, bords sans escalier
           else c = pal(v);
@@ -520,13 +574,14 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       const nx = (IX.flux || {}).nx || 108, ny = (IX.flux || {}).ny || 130, hx = c => `vec3(${[1, 3, 5].map(k => (parseInt(c.slice(k, k + 2), 16) / 255).toFixed(4)).join(',')})`;
       const pr = g.createProgram(); g.attachShader(pr, sh(g.VERTEX_SHADER, 'attribute vec2 a; varying vec2 q; uniform vec4 vb; void main(){ q = vec2(vb.x + (a.x*.5+.5)*vb.z, vb.y + (.5-a.y*.5)*vb.w); gl_Position = vec4(a, 0., 1.); }'));
       g.attachShader(pr, sh(g.FRAGMENT_SHADER, `#extension GL_OES_standard_derivatives : enable
-        precision highp float; varying vec2 q; uniform sampler2D CA, CB, FN, FB; uniform float u, tot; uniform vec2 fx, af;
-        vec2 fl(sampler2D F){ vec2 m = vec2(.5/${2 * nx}., .5/${ny}.); vec2 t = clamp(vec2(q.x*.5, q.y), m, vec2(.5-m.x, 1.-m.y)); return (vec2(texture2D(F,t).r, texture2D(F,t+vec2(.5,0.)).r)*255.-128.)*fx*af.y; }
+        precision highp float; varying vec2 q; uniform sampler2D CA, CB, FN, FB; uniform float u, tot, fh; uniform vec2 fx, af;
+        ${MVT}
+        vec4 fl(sampler2D F){ vec2 m = vec2(.5/${2 * nx}., .5/${ny}.); vec2 t = clamp(vec2(q.x*.5, q.y), m, vec2(.5-m.x, 1.-m.y)); return mvt(F, t, fx*af.y, u, fh); }
         float pan(sampler2D C, vec2 p, float k){ return texture2D(C, vec2(clamp(p.x,.0014,.9986), (k + clamp(p.y,.0012,.9988))*.25)).r; }
         vec3 N1(sampler2D C, vec2 p){ return vec3(pan(C, p, 0.), pan(C, p, 1.), pan(C, p, 2.)); }
         vec3 N5(sampler2D C, vec2 p){ vec2 d = vec2(1.3/360., 1.3/435.); return (N1(C, p)*2. + N1(C, p+vec2(d.x,0.)) + N1(C, p-vec2(d.x,0.)) + N1(C, p+vec2(0.,d.y)) + N1(C, p-vec2(0.,d.y)))/6.; }   // gris : champ adouci, sans paliers en escalier
         float cv(float x){ return smoothstep(.06, .95, x); }
-        void main(){ vec2 e = fl(FN); vec3 n = tot > .5 ? mix(N5(CA, q - e*u), N5(CB, q + e*(1.-u)), u) : mix(N1(CA, q - e*u), N1(CB, q + e*(1.-u)), u); vec3 f = texture2D(FB, q).rgb, c;
+        void main(){ vec4 e = fl(FN); vec3 n = tot > .5 ? mix(N5(CA, q - e.xy), N5(CB, q + e.zw), u) : mix(N1(CA, q - e.xy), N1(CB, q + e.zw), u); vec3 f = texture2D(FB, q).rgb, c;
           if (tot > .5) { float t = 1.-(1.-n.x)*(1.-n.y)*(1.-n.z), v = t*10., k = floor(v), r = v-k, w = max(fwidth(v), 1e-4)*.8;
             float s = (k + smoothstep(1.-w, 1., r))/10.; s = clamp(s, 0., 1.);   // paliers nets de 10 %, bords sans escalier
             vec3 gris = mix(vec3(.106,.169,.22), vec3(.957,.965,.973), pow(s, .85)); c = mix(f, gris, smoothstep(.0, .1, s)); }
@@ -539,7 +594,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       const hb = ha === a && u > .002 && ok(b) ? b : ha, uu = hb === ha ? 0 : u, ca = texture('ciel', ha), cb = texture('ciel', hb) || ca, fn = tuileFlux('nuages', Math.min(ha, TMAX() - 1)); if (!ca) return false;
       if (!GL.fb) GL.fb = GL.tex(FBI);
       g.useProgram(C.pr); [ca, cb, fn || GL.vide, GL.fb].forEach((t, i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); });
-      const U = C.U; g.uniform4f(U('vb'), VB[0] / IX.W, VB[1] / IX.H, VB[2] / IX.W, VB[3] / IX.H); g.uniform1f(U('u'), uu); g.uniform2f(U('af'), 0, fn ? 1 : 0); g.uniform2f(U('fx'), 1 / IX.image[0], 1 / IX.image[1]);
+      const U = C.U; g.uniform4f(U('vb'), VB[0] / IX.W, VB[1] / IX.H, VB[2] / IX.W, VB[3] / IX.H); g.uniform1f(U('u'), uu); g.uniform2f(U('af'), 0, fn ? 1 : 0); g.uniform1f(U('fh'), fn && fn.he ? 1 : 0); g.uniform2f(U('fx'), 1 / IX.image[0], 1 / IX.image[1]);
       g.uniform1f(U('tot'), PARS.nuages.neb ? 1 : 0); g.drawArrays(g.TRIANGLES, 0, 3); g.useProgram(GL.pr); return true; }
     function grilleTex(c, h) { const C = GL.champ, k = c + h; let t = C.G.get(k); if (t) return t; const Z = ISO[k]; if (!Z) return null; const { nlat, nlon } = IX.iso, d = new Uint8Array(nlat * nlon * 2);
       for (let i = 0; i < Z.length; i++) { const v = Z[i] + 32768; d[2 * i] = v >> 8; d[2 * i + 1] = v & 255; }
@@ -556,7 +611,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       const U = C.U, [lo0, lo1, la0, la1] = IX.fenetre, { pas, nlat, nlon } = IX.iso, [f, o] = fin ? IX.fin.cartes[S.p] : IX.iso.champs[ch.c];
       g.uniform4f(U('vb'), VB[0] / IX.W, VB[1] / IX.H, VB[2] / IX.W, VB[3] / IX.H); g.uniform1f(U('u'), hb === ha ? 0 : u); g.uniform4f(U('dom'), lo0, lo1, my(la1), my(la0)); g.uniform4f(U('gr'), lo0, la1, pas, 0);
       if (fin) g.uniform2f(U('gn'), IX.fin.image[0], IX.fin.image[1]); else g.uniform2f(U('gn'), nlon, nlat);
-      g.uniform1f(U('img'), fin ? 1 : 0); g.uniform1f(U('avecF'), tf ? 1 : 0); g.uniform2f(U('fx'), 1 / IX.image[0], 1 / IX.image[1]); g.uniform1f(U('oa'), om ? .9 : 0);
+      g.uniform1f(U('img'), fin ? 1 : 0); g.uniform1f(U('avecF'), tf ? 1 : 0); g.uniform1f(U('fh'), tf && tf.he ? 1 : 0); g.uniform2f(U('fx'), 1 / IX.image[0], 1 / IX.image[1]); g.uniform1f(U('oa'), om ? .9 : 0);
       const dv = ch.div || 1; g.uniform2f(U('cod'), f * dv, o / dv); g.uniform2f(U('rg'), P.gr[0][0], P.gr[P.gr.length - 1][0]); g.uniform1f(U('z0'), ch.z0 != null ? ch.z0 : -1e9); g.uniform1f(U('ter'), T ? 1 : 0); g.uniform1f(U('pas'), ch.pas || 0); g.uniform1f(U('hach'), ch.hach && C.AL ? 1 : 0); g.uniform1f(U('tr'), T ? ch.mer || .86 : 0);
       const b0 = g.getParameter(g.ARRAY_BUFFER_BINDING); g.bindBuffer(g.ARRAY_BUFFER, C.bandes); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); g.drawArrays(g.TRIANGLES, 0, C.nb);
       g.bindBuffer(g.ARRAY_BUFFER, b0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); g.useProgram(GL.pr); }
@@ -568,7 +623,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       const pa = pl && ok('pcum', ha) ? texture('pcum', ha) : GL.vide, pb = pl && ok('pcum', hb) ? texture('pcum', hb) : pa, hf = Math.min(ha, TMAX() - 1), fp = pl ? tuileFlux('precip', hf) : null, fn = tuileFlux('nuages', hf);   // le mouvement sert aussi à orienter les voiles d'altitude : toujours lu
       g.useProgram(C.pr); [pa, pb, ca, cb, fp || GL.vide, fn || GL.vide, C.T, C.J].forEach((t, i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); });
       const U = C.U, [lo0, lo1, la0, la1] = IX.fenetre, [hu, de] = soleil(Date.parse(IX.run) + S.t * 36e5);
-      g.uniform4f(U('vb'), VB[0] / IX.W, VB[1] / IX.H, VB[2] / IX.W, VB[3] / IX.H); g.uniform1f(U('u'), uu); g.uniform2f(U('af'), fp ? 1 : 0, fn ? 1 : 0); g.uniform2f(U('fx'), 1 / IX.image[0], 1 / IX.image[1]);
+      g.uniform4f(U('vb'), VB[0] / IX.W, VB[1] / IX.H, VB[2] / IX.W, VB[3] / IX.H); g.uniform1f(U('u'), uu); g.uniform2f(U('af'), fp ? 1 : 0, fn ? 1 : 0); g.uniform2f(U('fh'), fp && fp.he ? 1 : 0, fn && fn.he ? 1 : 0); g.uniform2f(U('fx'), 1 / IX.image[0], 1 / IX.image[1]);
       g.uniform1f(U('mode'), pl ? 1 : 0); g.uniform1f(U('acc'), accOn() ? 1 : 0); g.uniform1f(U('jn'), S.jn ? 1 : 0); g.uniform1f(U('px'), VB[2] / IX.W / $$('toile').width); g.uniform2f(U('sol'), hu, de); g.uniform4f(U('dom'), lo0, lo1, my(la1), my(la0));
       g.drawArrays(g.TRIANGLES, 0, 3); g.useProgram(GL.pr); return true; }
 
@@ -586,8 +641,8 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       const fl = cielOn() ? (S.p === 'precip' ? ['precip', 'nuages'] : ['nuages']) : [S.p];
       for (let d = 1; d <= 2; d++) { const h = E[i + d]; if (h == null || h >= TMAX()) break; for (const c of fl) { const k = FLC(c), j = E.indexOf(h); if (FLX[k] && IX.flux && !GL.fl[k + j]) { tuileFlux(c, h); return; } } } }
     function tuileFlux(p, a0) { const c = FLC(p), im = FLX[c]; if (!im || !IX.flux) return null; const a = IX.echeances.indexOf(a0); if (a < 0) return null; const q = c + a; if (GL.fl[q]) return GL.fl[q];
-      const nx = IX.flux.nx, ny = IX.flux.ny; if ((a + 1) * ny > im.naturalHeight) return null; const cv = Object.assign(document.createElement('canvas'), { width: 2 * nx, height: ny });
-      cv.getContext('2d').drawImage(im, 0, -a * ny); const keys = Object.keys(GL.fl); if (keys.length > 6) { GL.g.deleteTexture(GL.fl[keys[0]]); delete GL.fl[keys[0]]; } return (GL.fl[q] = GL.tex(cv)); }
+      const nx = IX.flux.nx, ny = IX.flux.ny; if ((a + 1) * ny > (im.naturalHeight || im.height)) return null; const cv = Object.assign(document.createElement('canvas'), { width: 2 * nx, height: ny });
+      cv.getContext('2d').drawImage(im, 0, -a * ny); const keys = Object.keys(GL.fl); if (keys.length > 6) { GL.g.deleteTexture(GL.fl[keys[0]]); delete GL.fl[keys[0]]; } const t = GL.tex(cv); t.he = !!im.he; return (GL.fl[q] = t); }
     // --- isolignes : marching squares sur la grille interpolée, segments raccordés en lignes (coordonnées de la carte vectorielle).
     // Tous les niveaux d'un champ d'un coup : chaque maille n'est visitée que pour les niveaux qui la traversent (avant : toute la grille pour chaque niveau),
     // avec des tableaux gardés d'une image à l'autre (avant : une Map et des tableaux neufs par niveau, à chaque image) ; mêmes lignes, dans le même ordre, au point près.
@@ -716,7 +771,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         c.globalAlpha = 1; tr(IMG.get(S.p + '|' + ha).im); if (uu) { c.globalAlpha = uu; tr(IMG.get(S.p + '|' + hb).im); } if (ombOk) { c.globalCompositeOperation = 'soft-light'; c.globalAlpha = P.fonce ? 1 : .9; tr(OMB); c.globalCompositeOperation = 'source-over'; } c.globalAlpha = 1; return; }
       const g = GL.g, ta = texture(S.p, ha), tb = texture(S.p, hb) || ta, tf = uu && P.flux !== 0 ? tuileFlux(S.p, ha) : null; if (!ta) return;
       [ta, tb, tf || GL.vide, GL.omb || GL.vide].forEach((t, i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); });
-      g.uniform4f(GL.U('vb'), VB[0] / IX.W, VB[1] / IX.H, VB[2] / IX.W, VB[3] / IX.H); g.uniform1f(GL.U('u'), uu); g.uniform1f(GL.U('avecF'), tf ? 1 : 0);
+      g.uniform4f(GL.U('vb'), VB[0] / IX.W, VB[1] / IX.H, VB[2] / IX.W, VB[3] / IX.H); g.uniform1f(GL.U('u'), uu); g.uniform1f(GL.U('avecF'), tf ? 1 : 0); g.uniform1f(GL.U('fh'), tf && tf.he ? 1 : 0);
       g.uniform2f(GL.U('fx'), 1 / IX.image[0], 1 / IX.image[1]); g.uniform1f(GL.U('aOmb'), GL.omb ? 1 : 0); g.uniform1f(GL.U('oa'), P.fonce ? 1 : .9); g.drawArrays(g.TRIANGLES, 0, 3); }
     // --- étiquettes des isolignes, stables d'une heure à l'autre : posées aux heures pleines en partant de celles de l'heure d'avant (gardées si la même
     // ligne passe encore tout près), puis, entre deux heures, glissées de l'une à l'autre et recollées sur la ligne de l'instant ; celles qui naissent ou
