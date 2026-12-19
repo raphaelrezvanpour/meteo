@@ -3191,9 +3191,10 @@ function phrase(S, c, k0) {
   // de suite au début ni à la fin, sinon on dit quand ça commence (ou quand ça finit)
   else if (pl.length >= kj.length * .6) { const w_ = kj.map(wet), L0 = w_.indexOf(true), T0_ = kj.length - 1 - w_.lastIndexOf(true), mo = pl.some(ne) ? 'de la neige' : 'de la pluie';
     if (L0 < 3 && T0_ < 3) d = `${mo} presque toute la journée`;
-    else if (L0 >= 3 && T0_ < 3) d = `sec jusqu’à ${HN(deb(pl[0], gt, kj[0] - 1))}${NB}h, puis ${mo} jusqu’au soir`;
-    else if (L0 < 3) d = `${mo} jusqu’à ${HN(finP(pl[pl.length - 1]))}${NB}h, puis ça se calme`;
-    else d = `${mo} de ${HN(deb(pl[0], gt, kj[0] - 1))}${NB}h à ${HN(finP(pl[pl.length - 1]))}${NB}h`; }
+    // en moments de la journée, pas en heures (Raph, 19/12 : trop précis pour le lendemain)
+    else { const hA = HN(deb(pl[0], gt, kj[0] - 1)), hB = HN(finP(pl[pl.length - 1])), dbt = h => h < 11 ? 'dès la fin de matinée' : h < 14 ? 'à partir de midi' : h < 18 ? 'dans l’après-midi' : 'en soirée',
+      fn = h => h <= 12 ? 'jusqu’à midi' : h < 16 ? 'jusqu’en début d’après-midi' : h < 19 ? 'jusqu’en fin d’après-midi' : 'jusqu’en soirée';
+      d = L0 >= 3 && T0_ < 3 ? `${hA < 11 ? 'sec en début de matinée' : 'sec le matin'}, puis ${mo} ${dbt(hA)}` : L0 < 3 ? `${mo} ${fn(hB)}, puis ça se calme` : `${mo} ${dbt(hA)}, ${fn(hB)}`; } }
   else { const a1 = deb(pl[0], gt, kj[0] - 1), b1 = pl[pl.length - 1], av = kj.filter(k => k < a1), ap = kj.filter(k => k >= finP(b1)), mot = pl.some(ne) ? 'de la neige' : pl.length <= 2 && Math.max(...pl.map(k => S.r[k] || 0)) < 1 ? 'quelques averses' : 'de la pluie';
     const pq_ = pl.some(ne) ? null : pMax(pl), hes = pq_ != null && pq_ >= 20 && pq_ < 60, mp = hes ? risque(pq_, part(a1)) : `${mot} ${part(a1)}`;   // l'ensemble hésite : on donne le risque
     if ((av.length < 3 || (demain && HN(a1) < 12)) && ap.length >= 3) d = `${mp}, puis ${moy(ap.map(k => S.c[k])) <= .6 ? 'des éclaircies' : 'ça se calme'}`;
