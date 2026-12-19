@@ -2,8 +2,10 @@
 // palettes communes du site (accueil et Cartes des modèles ; mêmes classes dans outils/cartes_modeles_rendu.py, branche main) : une couleur par palier,
 // a = début, pas = largeur d'un palier. Température : −20 à 40 °C par 2 °C, vrai changement de teinte à 0 °C (bleu pâle / vert d'eau).
 // Vent et rafales : 0 à 180 km/h par 10 km/h, palette façon Windy (presque blanc au calme, bleus clairs jusqu'à 40 km/h, couleurs vives ensuite), cassures nettes à 50 (rafales fortes), 70 (vent fort, VF d'app.js) et 100 km/h.
-window.EMB_PAL = { t: { a: -20, pas: 2, c: ['#3D1159', '#521A79', '#672696', '#6E3DB4', '#5C55CB', '#476DDA', '#3A85E5', '#3E9DEE', '#5DB5F3', '#93CFF6', '#3AAE95', '#55BA74', '#7CC65B', '#A4D04D', '#CAD947',
-  '#EBDB46', '#F5C842', '#F6B23C', '#F49B37', '#F08433', '#EA6D30', '#E1572F', '#D44331', '#C33236', '#B0263F', '#9B1F49', '#861A53', '#721659', '#5E135A', '#4A1052'] },
+window.EMB_PAL = { t: { a: -20, pas: 1, c: ['#40125E', '#461569', '#4C1874', '#521B7F', '#581E8A', '#592193', '#55269B', '#502AA4', '#4C2FAC', '#4834B4', '#433CBC', '#3D46C4', '#3852CC', '#325CD4', '#2F6ADB',
+  '#2F78E1', '#2F88E7', '#3A99EC', '#52AEF0', '#83CAF4', '#A9DDF7', '#1FA08A', '#2EAC79', '#3DB868', '#5CC25B', '#7BCB4E', '#9ED246', '#C2DA3E', '#DBDC3C', '#F4DE3A',
+  '#F6D036', '#F8C232', '#F8B230', '#F7A22E', '#F4922C', '#F2812B', '#EF732B', '#EB662B', '#E8582B', '#E24E2D', '#DC442F', '#D63A31', '#CE3534', '#C73037', '#C02B3A',
+  '#B8263D', '#B12440', '#AA2243', '#A32046', '#9C1E49', '#951C4C', '#8E1B4F', '#861A51', '#7F1854', '#771756', '#701659', '#681558', '#611456', '#591255', '#521153'] },
   // vent : palette façon Windy (demande de Raph : « un fond coloré selon la puissance du vent » ; puis « en blanc le fond quand il n'y a pas de vent ») : presque blanc au calme,
   // bleus clairs qui se renforcent jusqu'à 40 km/h, puis cassures nettes aux seuils du site : vert-jaune dès 50 km/h (rafales fortes), orange dès 70 (vent fort), rouge cramoisi dès 100 (très fort), violets au-delà
   v: { a: 0, pas: 10, c: ['#F8FAFD', '#E1ECF7', '#C2DAF0', '#9CC2E6', '#6FA3D6', '#8CC84B', '#D9D23F', '#F4A63A', '#EF8030', '#E1572E', '#C8303F', '#AB2350', '#8E2163', '#7A2778', '#87389A', '#A055BB', '#BC77D6', '#D79DEB'] } };

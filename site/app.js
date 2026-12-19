@@ -994,17 +994,19 @@ const OBK = Object.fromEntries(OBP.map(p => [p[0], p]));
 // classes de couleur (fond de l'étiquette) : température comme la prévision (EMB_PAL), vent et rafales comme la prévision, pluie en bleus
 const OBC_R = [[.1, '#F3F5F7'], [1, '#DCEFFA'], [5, '#A9D8F3'], [10, '#6BBBEB'], [20, '#2F8FD6'], [40, '#2A62C0'], [80, '#5B3DB2'], [1e9, '#8E1F86']];
 const parCl = (C, v) => (C.find(c => v < c[0]) || C[C.length - 1])[1];
-const obCoul = (k, v) => k === 'v' || k === 'fx' || k === 'ff' ? EMB_PAL.v.c[cl(Math.floor(v / 10), 0, 17)] : k === 'rj' ? parCl(OBC_R, v) : EMB_PAL.t.c[cl(Math.floor((v + 20) / 2), 0, 29)];
+const obCoul = (k, v) => k === 'v' || k === 'fx' || k === 'ff' ? EMB_PAL.v.c[cl(Math.floor(v / 10), 0, 17)] : k === 'rj' ? parCl(OBC_R, v) : tCoul(v);
 const clairC = c => { const n = parseInt(c.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255; return .299 * r + .587 * g + .114 * b > 150; };
 const obVent = k => k === 'v' || k === 'fx';
 // pastilles de température (t, mini, maxi ; demande de Raph du 18/12, revue à 11 h 29) : valeur au dixième (« 4,2° », « −0,3° ») sur la couleur franche de la prévision (EMB_PAL.t,
-// paliers de 2 °C) ; chiffre sombre sur les tons clairs (bleus pâles, verts, jaunes, orangés), blanc sur les tons foncés : le plus contrasté des deux (WCAG), 4,4:1 au moins
+// paliers de 1 °C) ; chiffre sombre sur les tons clairs (bleus pâles, verts, jaunes, orangés), blanc sur les tons foncés : le plus contrasté des deux (WCAG), 4,4:1 au moins
+// couleur d'une température (palette commune EMB_PAL.t de carte.js : par 1 °C depuis le 19/12, avant par 2 °C)
+const tCoul = v => { const P = EMB_PAL.t; return P.c[cl(Math.floor((v - P.a) / P.pas), 0, P.c.length - 1)]; };
 const obPast = k => k === 't' || k === 'tn' || k === 'tx';
 const obDix = v => { const r = Math.round(v * 10) / 10; return r === 0 ? 0 : r; };   // valeur écrite (au dixième, jamais « −0,0 »)
 const obPTxt = v => { const r = obDix(v); return (r < 0 ? '−' : '') + fr(Math.abs(r).toFixed(1)) + '°'; };
 const obLin = c => { c /= 255; return c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); }, obLum = c => { const [r, g, b] = [1, 3, 5].map(j => obLin(parseInt(c.substr(j, 2), 16))); return .2126 * r + .7152 * g + .0722 * b; };
 const OBSOMBRE = '#14202C', obCtr = (a, b) => { const x = obLum(a) + .05, y = obLum(b) + .05; return Math.max(x, y) / Math.min(x, y); };   // contraste WCAG entre deux couleurs
-const obPCoul = v => EMB_PAL.t.c[cl(Math.floor((obDix(v) + 20) / 2), 0, 29)];   // la couleur suit la valeur écrite
+const obPCoul = v => tCoul(obDix(v));   // la couleur suit la valeur écrite
 const OBPT = new Map(), obPTC = c => { let t = OBPT.get(c); if (!t) OBPT.set(c, t = obCtr(c, '#FFFFFF') >= obCtr(c, OBSOMBRE) ? '#FFFFFF' : OBSOMBRE); return t; };   // couleur du chiffre
 const obTxt = (k, v) => obVent(k) ? (k === 'v' && v[0] < 2 ? 'calme' : String(v[0])) : k === 'rj' ? fr(v === 0 ? 0 : v < 10 ? v.toFixed(1) : Math.round(v)) : fr(v.toFixed(1));
 const obUnit = (k, v) => obVent(k) ? (k === 'v' && v[0] < 2 ? 'calme' : v[0] + NB + 'km/h') : k === 'rj' ? obTxt(k, v) + NB + 'mm' : obTxt(k, v) + NB + '°C';

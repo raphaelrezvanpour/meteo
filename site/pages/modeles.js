@@ -26,7 +26,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
   // limite pluie-neige (paliers de 200 m) : du violet (au ras du sol) au rouge (très haut), lisible d'un coup d'œil ; pression : bleus et violets (dépressions) -> jaunes et orangés (anticyclones)
   const LPN = [[0, '#3A1C7A'], [300, '#3F33B8'], [600, '#2F5FE0'], [900, '#2E8BEA'], [1200, '#2DB7E0'], [1500, '#34CDB0'], [1800, '#5BCF72'], [2100, '#A6D84E'], [2400, '#EAD94A'], [2700, '#F6B13C'], [3000, '#F27A36'], [3300, '#E04436'], [3600, '#B5243F']];
   const PMER = [[970, '#3B1E73'], [980, '#4A3AA8'], [990, '#3F67D0'], [1000, '#3E95DA'], [1007, '#5CC0D2'], [1013, '#8ED6B0'], [1018, '#CFE08A'], [1023, '#F2D36A'], [1028, '#F4AE55'], [1034, '#EE8448'], [1041, '#D65A40'], [1048, '#A8344A']];
-  // palettes communes du site (window.EMB_PAL de carte.js) : température par 2 °C (−20 à 40 °C, aussi la masse d'air 850 hPa), vent et rafales par 10 km/h ;
+  // palettes communes du site (window.EMB_PAL de carte.js) : température par 1 °C (−20 à 40 °C, aussi la masse d'air 850 hPa ; 19/12 : avant par 2 °C), vent et rafales par 10 km/h ;
   // isotherme 0 °C : la palette de la limite pluie-neige (mêmes couleurs aux mêmes altitudes), prolongée jusqu'à 4 400 m
   const TPAL = EMB_PAL.pts(EMB_PAL.t), VPAL = EMB_PAL.pts(EMB_PAL.v), ISO0 = LPN.concat([[4000, '#8A1A4A'], [4400, '#62164F']]);
   const ALT = [[0, '#E8EEF8'], [300, '#B9C8F0'], [600, '#8EA6E8'], [1000, '#6E86D8'], [1500, '#5E9AC8'], [2000, '#6CB89A'], [2500, '#B8C860'], [3000, '#E2B04A'], [3500, '#E07A3A'], [4000, '#C04A4A']];
@@ -79,7 +79,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     precip: { t: 'Pluie et neige', s: 'Précipitations de l’heure écoulée, par type', fonce: 1, lignes: [], gr: PL, log: 1, u: 'mm/h', tk: [.1, 1, 2.5, 10, 25],
       types: [['Neige', 'linear-gradient(90deg,#7F50F5,#B7A2FF,#FFFFFF)'], ['Grésil', 'linear-gradient(90deg,#C87A2E,#FFC977)'], ['Pluie sur sol gelé', '#FF3D7F']], note: 'Pluie sur sol gelé : pluie par température à 2 m sous 0 °C, risque de verglas.',
       v: x => [['Précip. de l’heure', mm(x[0] / 10)], ['dont neige', mm(x[1] / 10)], ['grésil', mm(x[2] / 10)], ['pluie sur sol gelé', mm(x[3] / 10)]] },
-    t2m: { t: 'Température', s: 'Température de l’air à 2 m, par paliers de 2 °C ; isotherme 0 °C', lignes: [['t2m', 'b', 0, '', 1]], champ: { c: 't2m', fin: 1, pas: 2, omb: 1, mer: .95 }, gr: TPAL, u: '°C', tk: [-20, -10, 0, 10, 20, 30, 40], ch: CH10,
+    t2m: { t: 'Température', s: 'Température de l’air à 2 m, par paliers de 1 °C, ramenée au relief réel', lignes: [], champ: { c: 't2m', fin: 1, pas: 1, omb: 1, oa: .45, mer: .95 }, gr: TPAL, u: '°C', tk: [-20, -10, 0, 10, 20, 30, 40], ch: CH10,
       v: x => [['Température 2 m', f1(x[0] / 10) + ' °C']] },
     rafales: { fleches: 1, filD: 1, t: 'Rafales', s: 'Rafale maximale de l’heure, par paliers de 10 km/h ; filets animés : vent moyen à 10 m', lignes: [], champ: { c: 'rafales', fin: 1, pas: 10, omb: 1, flux: 1, mer: .95 }, gr: VPAL, u: 'km/h', tk: [0, 50, 70, 100, 150],
       note: 'Seuils du site : rafales fortes dès 50 km/h, vent fort dès 70 km/h, très fort dès 100 km/h.', ch: [x => String(Math.round(x)), x => x],
@@ -99,7 +99,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       v: x => [['Isotherme 0 °C', m100(x[0])]] },
     z500: { t: 'Altitude 500 hPa', s: 'Géopotentiel 500 hPa, par paliers de 4 dam, et pression au sol', lignes: [['z500', 'd', 40, '', 0, 10], ['pmer', 'w', 5]], champ: { c: 'z500', pas: 4, omb: 1, mer: .9, div: 10 }, gr: [[500, '#2A1660'], [516, '#3A2E9C'], [528, '#2F5FC4'], [540, '#2E92D2'], [550, '#36BCC0'], [558, '#76CE96'], [566, '#E2D15C'], [574, '#F29A43'], [582, '#DE5A3C'], [594, '#9C2338']], u: 'dam', tk: [500, 520, 540, 560, 580, 594], ch: CH10,
       v: x => [['Géopotentiel 500', f1(x[0] / 10) + ' dam'], ['Pression', hPa(x[1] / 10)]] },
-    t850: { t: 'Masse d’air 850 hPa', s: 'Température vers 1 500 m, par paliers de 2 °C, et pression au sol', lignes: [['t850', 'b', 0, '', 1], ['pmer', 'w', 5]], champ: { c: 't850', pas: 2, omb: 1, mer: .95 }, gr: TPAL, u: '°C', tk: [-20, -10, 0, 10, 20, 30, 40], ch: CH10,
+    t850: { t: 'Masse d’air 850 hPa', s: 'Température vers 1 500 m, par paliers de 1 °C, et pression au sol', lignes: [['t850', 'b', 0, '', 1], ['pmer', 'w', 5]], champ: { c: 't850', pas: 1, omb: 1, mer: .95 }, gr: TPAL, u: '°C', tk: [-20, -10, 0, 10, 20, 30, 40], ch: CH10,
       v: x => [['T 850 hPa', f1(x[0] / 10) + ' °C'], ['Pression', hPa(x[1] / 10)]] },
     jet: { vig: 'radial-gradient(120% 90% at 30% 70%,#F6C443 0 12%,#7FD36B 24%,#2F8FE0 46%,#16345E 72%,#0B1526)', t: 'Courant-jet', s: 'Vent vers 9 000 m d’altitude (300 hPa), en couleur dès 100 km/h par paliers de 20 km/h ; lignes : altitude du niveau 300 hPa ; filets : sens du vent', fonce: 1, filets: 1, fil: ['u300', 'v300', .12], filT: 'filets animés : vent à 300 hPa',
       lignes: [['z300', 'j', 8]], filN: 4200, champ: { c: 'vj', pas: 20, omb: 1, z0: 100 }, gr: JETG, lg0: 100, u: 'km/h', tk: [100, 200, 300, 400],
@@ -615,7 +615,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       const U = C.U, [lo0, lo1, la0, la1] = IX.fenetre, { pas, nlat, nlon } = IX.iso, [f, o] = fin ? IX.fin.cartes[S.p] : IX.iso.champs[ch.c];
       g.uniform4f(U('vb'), VB[0] / IX.W, VB[1] / IX.H, VB[2] / IX.W, VB[3] / IX.H); g.uniform1f(U('u'), hb === ha ? 0 : u); g.uniform4f(U('dom'), lo0, lo1, my(la1), my(la0)); g.uniform4f(U('gr'), lo0, la1, pas, 0);
       if (fin) g.uniform2f(U('gn'), IX.fin.image[0], IX.fin.image[1]); else g.uniform2f(U('gn'), nlon, nlat);
-      g.uniform1f(U('img'), fin ? 1 : 0); g.uniform1f(U('avecF'), tf ? 1 : 0); g.uniform1f(U('fh'), tf && tf.he ? 1 : 0); g.uniform2f(U('fx'), 1 / IX.image[0], 1 / IX.image[1]); g.uniform1f(U('oa'), om ? .9 : 0);
+      g.uniform1f(U('img'), fin ? 1 : 0); g.uniform1f(U('avecF'), tf ? 1 : 0); g.uniform1f(U('fh'), tf && tf.he ? 1 : 0); g.uniform2f(U('fx'), 1 / IX.image[0], 1 / IX.image[1]); g.uniform1f(U('oa'), om ? ch.oa ?? .9 : 0);
       const dv = ch.div || 1; g.uniform2f(U('cod'), f * dv, o / dv); g.uniform2f(U('rg'), P.gr[0][0], P.gr[P.gr.length - 1][0]); g.uniform1f(U('z0'), ch.z0 != null ? ch.z0 : -1e9); g.uniform1f(U('ter'), T ? 1 : 0); g.uniform1f(U('pas'), ch.pas || 0); g.uniform1f(U('hach'), ch.hach && C.AL ? 1 : 0); g.uniform1f(U('tr'), T ? ch.mer || .86 : 0);
       const b0 = g.getParameter(g.ARRAY_BUFFER_BINDING); g.bindBuffer(g.ARRAY_BUFFER, C.bandes); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); g.drawArrays(g.TRIANGLES, 0, C.nb);
       g.bindBuffer(g.ARRAY_BUFFER, b0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); g.useProgram(GL.pr); }
