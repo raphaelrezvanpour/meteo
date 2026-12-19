@@ -736,7 +736,9 @@ function serie(c) {
       // « mêlée » à 7 °C sous une limite de 1 900 m, parce qu'AROME voyait 30 % de neige à 18 h) : thermomètre mouillé >= 2,5 °C, pluie (la bande dit
       // alors pluie aussi). Avant, ces deux indices d'accord perdaient contre la part d'AROME seule (« mêlée »). Côté neige, rien de changé (essayé :
       // « <= 0 °C et bande neige : neige » faisait de la neige sous une limite affichée 250 m plus haut, Abriès, samedi 19 à 13 h).
-      const v = ca === cz || (tw <= 0 && ca === 2) || (tw >= 2.5 && ca === 0) ? ca : tw >= 2.5 ? 0 : 1; if (v !== ca) s.n[k] = r * [0, .5, 1][v]; return v; }); }
+      // (19/12, validé par Raph : Saint-Pierre-de-Chartreuse, 891 m, lundi 21 à 6 h, picto « mêlée » sous « Neige dès 800 m » en gras, 0 °C et air saturé) :
+      // la bande dit neige au lieu (le lieu est au-dessus de la limite), AROME dit mêlée (pas pluie) et le thermomètre mouillé est à 0,5 °C ou moins : neige
+      const v = ca === cz || (tw <= 0 && ca === 2) || (tw >= 2.5 && ca === 0) ? ca : cz === 2 && ca === 1 && tw <= .5 ? 2 : tw >= 2.5 ? 0 : 1; if (v !== ca) s.n[k] = r * [0, .5, 1][v]; return v; }); }
   s.i = s.r.map((r, k) => ico(r, s.n[k], s.c[k], jour(c, ms(k)), 1, { o: s.or[k], gl: s.gx[k], h: s.h[k], w: s.w[k], cl: s.cl[k], t: s.tt[k], vo: s.vo[k], vg: s.vg[k] }));
   // brouillard mesuré : une station proche le voit maintenant (visibilité < 1 000 m, ou air saturé et calme avec du brouillard mesuré dans la région, voir brHum)
   // -> brouillard pour l'heure en cours, quoi que dise le modèle (l'observation prime : avant, un modèle à moins de 95 % d'humidité l'effaçait, soit 146 des
