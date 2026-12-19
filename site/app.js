@@ -32,6 +32,8 @@ const mem = (k, d) => { try { return JSON.parse(localStorage.getItem('embellie-'
        ni quand on arrive par une notification ou sur Alertes / Neige à Noël ; au plus PUB.ouvParJour par jour ; 3 min d'écart avec
        toute autre pub (même d'un démarrage à l'autre) ; abandonnée si elle n'est pas chargée en PUB.ouvAttente ms. */
 const PUB = {
+  /* actif : false = aucune pub dans l'appli (ni consentement, ni ouverture, ni interstitiel) ; coupé le 19/12 à 14 h, demande urgente de Raph */
+  actif: false,
   android: 'ca-app-pub-6047115060954947/5256958735', ios: 'ca-app-pub-6047115060954947/3257481350',
   essai: { android: 'ca-app-pub-3940256099942544/1033173712', ios: 'ca-app-pub-3940256099942544/4411468910' },
   /* pub à l'ouverture de l'appli (blocs « Annonce à l'ouverture » d'AdMob ; identifiants de TEST de Google dans la version de test) */
@@ -199,7 +201,7 @@ const NATIF = (() => {
         garde('pub-ouv', { d: j, n: (c.d === j ? c.n : 0) + 1 }); vue(v);
         return appel('AdMob', 'showAppOpen').then(() => true); })
       .catch(e => { console.warn('appli : pub à l’ouverture', e); return false; }); };
-  const consentement = () => appel('AdMob', 'requestConsentInfo', {})
+  const consentement = () => !PUB.actif ? Promise.resolve() : appel('AdMob', 'requestConsentInfo', {})
     .then(c => c && c.status === 'REQUIRED' && c.isConsentFormAvailable ? appel('AdMob', 'showConsentForm') : c)
     .then(c => { pubOptions = !!(c && c.privacyOptionsRequirementStatus === 'REQUIRED');
       if (c && c.canRequestAds === false) return;
@@ -217,7 +219,7 @@ const NATIF = (() => {
   setInterval(() => { const a = location.pathname + location.hash; if (a === adresse) return; adresse = a;
     if (noteTente()) return;
     const t = Date.now(), j = jour(), c = lit('pub-jour', {});
-    if (!pubPrete || !pubChargee || document.visibilityState !== 'visible' || /alertes|noel/.test(location.hash)) return;
+    if (!PUB.actif || !pubPrete || !pubChargee || document.visibilityState !== 'visible' || /alertes|noel/.test(location.hash)) return;
     if (t - debut < PUB.apresLancement || t - derniere < PUB.ecart || t - lit('pub-derniere', 0) < PUB.ecart || t - touche < 120e3 || (c.d === j ? c.n : 0) >= PUB.parJour) return;
     if (document.querySelector('[aria-modal="true"],dialog[open]')) return;
     pubChargee = false; vue(t); garde('pub-jour', { d: j, n: (c.d === j ? c.n : 0) + 1 });
