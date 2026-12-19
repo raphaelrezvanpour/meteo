@@ -270,7 +270,7 @@ let FLX, TER; const FOND = {};
 // textures de données (worker) : bandes de BANDE octets ; décodées d'avance jusqu'à a + DAV, envoyées d'avance jusqu'à a + TAV ; au plus TXMAX textures par carte
 const BANDE = 5e5, DAV = 5, TAV = 3, TXMAX = 18;
 // mouvement de la prévision (flux.webp : tuiles de 224 x 140, une par heure ; x = moitié gauche, y = moitié droite, valeur + 128 dans le rouge ; rangées 0 à 69 = pluie,
-// 70 à 139 = nuages), préparé une fois au chargement (prepFlux), en trois temps, pour la pluie :
+// 70 à 139 = nuages), préparé une fois au chargement (prepFlux), en trois temps, pour la pluie et les nuages (PANS) :
 // 1. sens inversés gommés (sensUnique). Quand une averse naît à l'ouest d'une zone de pluie, le flot optique (collecte.py, flux2) croit à un glissement vers l'ouest :
 //    l'animation faisait reculer la zone pendant une heure puis repartir vers l'est (vu par Raph, 19/12). Pour chaque maille de l'heure k : référence = mouvement des
 //    heures voisines (k - 1 et k + 1) + mouvement moyen alentour (carré de 13 mailles, ~260 px de la grille) ; si le mouvement s'y oppose (cosinus sous -0,1, tout à fait
@@ -278,9 +278,9 @@ const BANDE = 5e5, DAV = 5, TAV = 3, TXMAX = 18;
 // 2. lissage dans le temps (LIS, poids 1-2-3-2-1 sur les heures k - 2 à k + 2) : plus d'à-coups de vitesse d'une heure à l'autre (ex. 3 puis 58 puis 10 px/h).
 // 3. vitesse à chaque heure pile (vert : début de l'heure, bleu : fin) = moyenne des deux heures qui l'entourent, ramenée à 0 si elle ferait reculer la pluie dans l'une
 //    d'elles, au plus 3 fois leur vitesse moyenne : le shader (f) en tire une trajectoire sans saut de vitesse au passage de l'heure.
-// Nuages : inchangés (vert = bleu = rouge : vitesse constante dans l'heure, comme avant). Mesuré sur la prévision du 18/12 15 h, sous la pluie visible :
-// changements de sens 5,0 % -> 0,1 % ; saut de vitesse au passage de l'heure 25 -> 0 px/h.
-const INV = { mv: 3, c0: -.5, c1: -.1, r: 6 }, LIS = [1, 2, 3, 2, 1];
+// Mesuré sur la prévision du 18/12 15 h : pluie (sous la pluie visible) changements de sens 5,0 % -> 0,1 %, saut de vitesse au passage de l'heure 25 -> 0 px/h ;
+// nuages (même méthode depuis le 19/12, sous les nuages visibles) : voir PANS.
+const INV = { mv: 3, c0: -.5, c1: -.1, r: 6 }, LIS = [1, 2, 3, 2, 1], PANS = [0, 1];   // PANS : panneaux traités (0 = pluie, 1 = nuages) ; [0] : nuages à vitesse constante dans l'heure, comme avant
 // sensUnique : tuile k de src corrigée dans dst (src : n tuiles brutes, RGBA) ; pans : 0 = pluie, 1 = nuages
 const sensUnique = (src, dst, n, k, pans = [0]) => { const W = 112, H = 70, N = W * H, sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   // moyenne (ou minimum si mn) sur un carré de côté 2r + 1, bords : sur la partie dans la grille ; deux passes (lignes puis colonnes), sommes glissantes
@@ -313,8 +313,8 @@ const lisseHermite = async (px, n, pans = [0], pause = () => null) => { const N 
   return px; };
 // prépare flux.webp une fois (sensUnique puis lisseHermite), en rendant la main à la page entre les paquets ; en cas d'échec : flux.webp brut, vitesse constante dans l'heure (fl.x = 0)
 const prepFlux = async b => { const n = Math.floor(b.height / 140); if (b.width !== 224 || n < 1) return b; const c = document.createElement('canvas'); c.width = 224; c.height = n * 140; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0);
-  const im = x.getImageData(0, 0, 224, n * 140), px = im.data, brut = px.slice(), pause = () => new Promise(r => setTimeout(r)); for (let k = 0; k < n; k++) { sensUnique(brut, px, n, k); if (k % 2) await pause(); }
-  await lisseHermite(px, n, [0], pause); x.putImageData(im, 0, 0); c.he = true; if (b.close) b.close(); return c; };
+  const im = x.getImageData(0, 0, 224, n * 140), px = im.data, brut = px.slice(), pause = () => new Promise(r => setTimeout(r)); for (let k = 0; k < n; k++) { sensUnique(brut, px, n, k, PANS); if (k % 2) await pause(); }
+  await lisseHermite(px, n, PANS, pause); x.putImageData(im, 0, 0); c.he = true; if (b.close) b.close(); return c; };
 const chargeFlux = () => DB.flx || (DB.flx = prendre('d/flux.webp' + VER, { lire: bmp }).then(b => prepFlux(b).catch(() => b)).then(b => { FLX = b; dit(); }, () => { DB.flx = null; }));   // champ de mouvement : lu à la première carte affichée (464 Ko), pas au démarrage
 // fonds réduits à 2048 x 1280 pour les aperçus sur téléphone (3 Mo -> 0,75 Mo ; une carte de 390 px de large n'affiche pas plus de détail) ; TER (relief des valeurs sous le doigt) reste le fond complet
 const FMOB = { 'terrain.webp': 'terrain-m.webp', 'jour.jpg': 'jour-m.webp', 'lumieres.jpg': 'lumieres-m.webp' };
