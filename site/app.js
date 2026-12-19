@@ -1662,7 +1662,38 @@ let VIGI = null; const COUL = ['', 'verte', 'jaune', 'orange', 'rouge'], DEP = c
 const JH = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', hour: 'numeric', hourCycle: 'h23' });
 const moment = iso => { const t = Date.parse(iso), p = paris(t), a = paris(Date.now()), dm = paris(Date.now() + 864e5), h = p.h === 0 ? 'minuit' : p.h + NB + 'h'; return p.k === a.k ? h : p.k === dm.k ? 'demain ' + h : p.j + ' ' + h; };
 const vigi = c => { if (!VIGI) return null; const now = Date.now(); return (VIGI.dep[DEP(c)] || []).filter(x => Date.parse(x[3]) > now).sort((x, y) => y[1] - x[1] || Date.parse(x[2]) - Date.parse(y[2])); };
-const Vigi = ({ c }) => { const L = vigi(c); if (!L || !L.length) return null; const now = Date.now(), dit = x => `${VIGI.noms[x[0]]}, ${Date.parse(x[2]) > now ? 'à partir de ' + moment(x[2]) : 'jusqu’à ' + moment(x[3])}`, m = L[0][1];
+// Bandeau de vigilance en haut de la page du lieu (choix de Raph, 19/12) : la vigilance de Météo-France n'est publiée que par département (l'API publique
+// ne donne pas le contour des zones), le bandeau la montrait donc dès le jaune même quand le phénomène ne touche pas le lieu (19/12 : Saint-Pierre-de-Chartreuse,
+// jaune vent violent dans l'Isère jusqu'à 18 h, rafales prévues au lieu 55 km/h au plus fort). Règle :
+//  - orange et rouge : toujours, sans filtre ;
+//  - jaune : seulement si NOTRE prévision du lieu voit le phénomène pendant la période de la vigilance (de son début, ou de l'heure en cours, à sa fin,
+//    bornée aux heures de prévision) :
+//    vent violent : rafales d'au moins 60 km/h (VF − 10 : le site dit « vent fort » dès 70 km/h, avec 10 km/h de marge pour l'erreur des rafales prévues ;
+//    la page Tempête garde ses seuils, 80 à 110 km/h) ;
+//    pluie-inondation : pluie « forte » au barème du site (intP, seuilP : 7,6 mm en 1 h, 10 mm en 3 h, 15 mm en 6 h, 25 mm en 24 h ; période plus courte : seuil interpolé),
+//    sur n'importe quel morceau de la période (heure, 3 h, 6 h, 12 h, 24 h) ;
+//    orages : risque d'orage du site (S.or) d'au moins 40 % à une heure de la période, le seuil du picto orage, mais sans exiger de pluie au lieu à cette heure-là ;
+//    neige-verglas : neige, pluie et neige mêlées, pluie ou bruine verglaçante, ou gel (0 °C ou moins) après au moins 0,5 mm de pluie dans les 6 h (routes mouillées qui gèlent) ;
+//    vagues-submersion : communes du bord de mer seulement (littoral.json, comme la page Tempête : moins de 5 km de la mer et sous 200 m) ;
+//    avalanches : lieu à 400 m d'altitude ou plus (villages et vallées de montagne : Moûtiers 481 m, Lourdes 407 m ; pas Grenoble, Chambéry, Pau, Nice) ;
+//    crues, canicule, grand froid (et phénomène inconnu) : toujours (crues : Vigicrues suit des tronçons de rivière dont nous n'avons pas le tracé).
+//  - prévision du lieu indisponible (pas encore lue, période hors des heures prévues), altitude ou littoral inconnus : bandeau, comme avant.
+// Le jaune écarté reste sur la page Vigilance France (VigiFR) et dans la ligne « Vigilance » de la page Tempête (vigi, sans filtre) ; la pastille
+// « Près de chez toi » ne regarde que l'orange et le rouge (inchangée).
+const VIG_VF = VF - 10, VIG_PL = .5, VIG_AV = 400, VIG_OR = 40;
+const vigLieu = (c, x) => { const ph = +x[0]; if (x[1] >= 3 || ![1, 2, 3, 5, 8, 9].includes(ph)) return true;
+  if (ph === 9) return LITT ? surMer(c) : true;
+  if (ph === 8) { const z = zde(c); return z == null || z >= VIG_AV; }
+  let S, k0, k1; try { S = serie(c); k0 = Math.max(KN(), Math.floor((Date.parse(x[2]) - ms(0)) / 36e5)); k1 = Math.min(N - 1, Math.ceil((Date.parse(x[3]) - ms(0)) / 36e5) - 1); } catch (e) { return true; }
+  if (!S || !S.r || !(k1 >= k0)) return true;
+  for (let k = k0; k <= k1; k++) {
+    if (ph === 1 && (S.g[k] || 0) >= VIG_VF) return true;
+    if (ph === 3 && (S.or[k] || 0) >= VIG_OR) return true;
+    if (ph === 5 && (S.vg[k] || (S.ty[k] || 0) >= 1 || (S.tt[k] <= 0 && sum(S.r.slice(Math.max(0, k - 6), k + 1).map((r, j) => S.ty[Math.max(0, k - 6) + j] ? 0 : r || 0)) >= VIG_PL))) return true;
+    if (ph === 2) for (const h of [1, 3, 6, 12, 24]) { const e = Math.min(k + h, k1 + 1); if (sum(S.r.slice(k, e).map(v => v || 0)) >= seuilP(e - k)[1]) return true; } }
+  return false; };
+const vigiIci = c => { const L = vigi(c); return L && L.filter(x => vigLieu(c, x)); };
+const Vigi = ({ c }) => { const L = vigiIci(c); if (!L || !L.length) return null; const now = Date.now(), dit = x => `${VIGI.noms[x[0]]}, ${Date.parse(x[2]) > now ? 'à partir de ' + moment(x[2]) : 'jusqu’à ' + moment(x[3])}`, m = L[0][1];
   return html`<a class=${'vig c' + m} href="https://vigilance.meteofrance.fr/fr" target="_blank" rel="noopener"><i aria-hidden="true"/><span><strong>Vigilance ${COUL[m]} ${VIGI.noms[L[0][0]]}</strong> ${Date.parse(L[0][2]) > now ? 'à partir de ' + moment(L[0][2]) : 'jusqu’à ' + moment(L[0][3])}${L.slice(1, 3).map(x => html`<span class="v2"> · puis ${COUL[x[1]]} ${VIGI.noms[x[0]]} ${Date.parse(x[2]) > now ? 'à partir de ' + moment(x[2]) : 'jusqu’à ' + moment(x[3])}</span>`)}</span><span class="vs">Détails</span></a>`; };
 
 const AMB = { soleil: 'a-sol', passages: 'a-sol', nuitpassages: 'a-nuit', eclaircies: 'a-sol', nuages: 'a-gris', nuit: 'a-nuit', nuitnuages: 'a-nuit', bruine: 'a-pluie', tresnuageux: 'a-gris', nuittresnuageux: 'a-nuit', pluie1: 'a-pluie', pluie2: 'a-pluie', pluie3: 'a-pluie', neige: 'a-neige', verglas: 'a-pluie', bruinev: 'a-pluie', voile: 'a-sol', nuitvoile: 'a-nuit', brouillard: 'a-gris', brouillardg: 'a-gris' };
