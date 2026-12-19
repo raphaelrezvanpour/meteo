@@ -4,6 +4,7 @@
 #   heures   heure de dépôt (Last-Modified) de CHAQUE fichier lu par la collecte, pour les 3 derniers runs complets : les champs arrivent-ils après T_2M +120 h ?
 #   vitesse  première étape de la collecte refaite sur le dernier run complet (mêmes fichiers, 12 fils, session gardée), avec la progression et les fichiers lents
 #   om       copie d'ICON-EU dans les fichiers ouverts d'Open-Meteo sur AWS (bucket « openmeteo ») : existe-t-elle, quel run, à quelle heure ?
+#   vitesse:N  la même avec N fils (ex. vitesse:32) : le débit est-il limité par connexion ?
 #   attente  attend le prochain run (T_2M +120 h publié, 50 min au plus) puis refait aussitôt « vitesse » : le cas des pannes du 19/12
 # Sans argument : heures vitesse om.
 import sys, time, datetime as dt, re, requests
@@ -15,7 +16,7 @@ PAS = list(range(1, 79)) + list(range(81, 121, 3))           # = modeles.icon_eu
 FICHIERS = ([(p, 0) for p in ('T_2M', 'CLAT', 'CLON', 'HSURF')] + [(p, h) for h in PAS for p in ('T_2M', 'TOT_PREC', 'VMAX_10M', 'U_10M', 'V_10M')]
             + [(p, h) for h in PAS if h <= 72 for p in ('CLCL', 'CLCM', 'CLCH')] + [('HZEROCL', h) for h in PAS if h >= 24]
             + [(p, h) for h in PAS if h >= 6 for p in ('SNOW_GSP', 'SNOW_CON')])
-S = requests.Session(); S.mount('https://', requests.adapters.HTTPAdapter(pool_connections=8, pool_maxsize=32))
+S = requests.Session(); S.mount('https://', requests.adapters.HTTPAdapter(pool_connections=8, pool_maxsize=48))
 log = lambda *a: print(*a, flush=True)
 u = lambda r, p, h: f'{DW}/{p}/r/{r:%Y-%m-%dT%H}:00/s/PT{h:03d}H00M.grib2'
 hm = lambda t: '—' if t is None else f'{t:%d/%m %H:%M:%S}'
@@ -59,13 +60,13 @@ def heures():
         tous = sorted(lm for _, (s, lm, _) in R if lm)
         if tous: log(f'  fenêtre de dépôt du run (fichiers lus) : {hm(tous[0])} -> {hm(tous[-1])} ({(tous[-1] - tous[0]).total_seconds() / 60:.0f} min)')
 
-def vitesse(r=None):
+def vitesse(r=None, fils=12):
     if r is None:
         L = complets(1)
         if not L: log('aucun run complet'); return
         r = L[0][0]
     F = [('T_2M', 0), ('CLAT', 0), ('CLON', 0)] + [(p, h) for h in PAS for p in ('T_2M', 'TOT_PREC', 'VMAX_10M', 'U_10M', 'V_10M')]
-    log(f'\n== première étape de la collecte, run {r:%d/%m %H} UTC : {len(F)} fichiers, 12 fils, session gardée (comme modeles.icon_eu)')
+    log(f'\n== première étape de la collecte, run {r:%d/%m %H} UTC : {len(F)} fichiers, {fils} fils, session gardée (12 : comme modeles.icon_eu)')
     t0 = time.time(); fait = [0]; octets = [0]; D = []
     def un(f):
         t = time.time()
@@ -73,7 +74,7 @@ def vitesse(r=None):
         except Exception as e: s, n = repr(e)[:60], 0
         d = time.time() - t; D.append((d, f, s, n)); fait[0] += 1; octets[0] += n
         if fait[0] % 52 == 0: log(f'  {fait[0]}/{len(F)} fichiers en {time.time() - t0:.0f} s, {octets[0] / 1e6:.0f} Mo ({octets[0] / 1e6 / (time.time() - t0):.1f} Mo/s)')
-    with ThreadPoolExecutor(12) as ex: list(ex.map(un, F))
+    with ThreadPoolExecutor(fils) as ex: list(ex.map(un, F))
     T = time.time() - t0; D.sort(key=lambda x: -x[0]); err = {}
     for d, f, s, n in D:
         if s != 200: err[str(s)] = err.get(str(s), 0) + 1
@@ -109,4 +110,6 @@ def attente():
     log('  pas encore publié : fin de l’attente')
 
 log('Sonde ICON-EU', f'{dt.datetime.now(UTC):%Y-%m-%d %H:%M}', 'UTC')
-for a in (sys.argv[1:] or ['heures', 'vitesse', 'om']): dict(heures=heures, vitesse=vitesse, om=om, attente=attente)[a]()
+for a in (sys.argv[1:] or ['heures', 'vitesse', 'om']):
+    if a.startswith('vitesse:'): vitesse(fils=int(a.split(':')[1]))
+    else: dict(heures=heures, vitesse=vitesse, om=om, attente=attente)[a]()
