@@ -1,0 +1,85 @@
+[   0.4 s] étendue N : https://noaadata.apps.nsidc.org/NOAA/G02135/north/daily/data/N_seaice_extent_daily_v4.0.csv
+[   0.7 s]   15935 jours, du 1978-10-26 au 2026-12-18
+[   0.9 s] N : 2026-12-18 v=11.164 d=73800 a=-1.726 rang=[1, 47] record 2025
+[   1.1 s] régions N : https://noaadata.apps.nsidc.org/NOAA/G02135/seaice_analysis/N_Sea_Ice_Index_Regional_Daily_Data_G02135_v4.0.xlsx
+[   1.2 s]   feuilles : Baffin-Area-km^2 | Baffin-Extent-km^2 | Barents-Area-km^2 | Barents-Extent-km^2 | Beaufort-Area-km^2 | Beaufort-Extent-km^2 | Bering-Area-km^2 | Bering-Extent-km^2 | CanadianArchipelago-Area-km^2 | CanadianArchipelago-Extent-km^2 | Central-Arctic-Area-km^2 | Central-Arctic-Extent-km^2 | Chukchi-Area-km^2 | Chukchi-Extent-km^2 | East-Siberian-Area-km^2 | East-Siberian-Extent-km^2 | Greenland-Area-km^2 | Greenland-Extent-km^2 | Hudson-Area-km^2 | Hudson-Extent-km^2 | Kara-Area-km^2 | Kara-Extent-km^2 | Laptev-Area-km^2 | Laptev-Extent-km^2 | Okhotsk-Area-km^2 | Okhotsk-Extent-km^2 | St-Lawrence-Area-km^2 | St-Lawrence-Extent-km^2 | Documentation
+[   1.2 s]   notice : North Regional Sea Ice Daily
+[   1.2 s]   notice : National Snow and Ice Data Center
+[   1.2 s]   notice : https://nsidc.org
+[   1.2 s]   notice : The Excel workbook contains average daily sea ice extent from 1978 to present,
+[   1.2 s]   notice : using 5-day trailing averages, in square kilometers, by region of the Arctic
+[   1.2 s]   notice : Ocean.
+[   1.2 s]   notice : Data are from the NSIDC Sea Ice Index (https://nsidc.org/data/seaice_index),
+[   1.2 s]   notice : using data from the Defense Meteorological Satellite Program (DMSP) and the JAXA
+[   1.2 s]   notice : Advanced Microwave Scanning Radiometer 2 (AMSR2) passive microwave remote
+[   1.2 s]   notice : sensing instruments. The Sea Ice Index is based on the NASA-produced Sea Ice
+[   1.2 s]   notice : Concentrations from Nimbus-7 SMMR and DMSP SSM/I Passive Microwave Data
+[   1.2 s]   notice : (https://nsidc.org/data/nsidc-0051), and AMSR2 Daily Polar Gridded Sea Ice
+[   1.2 s]   notice : Concentrations (https://nsidc.org/data/nsidc-0803/versions/1).
+[   1.2 s]   notice : For more information, see the Sea Ice Index user guide (https://nsidc.org/data/g02135).
+[   1.2 s]   notice : For questions or assistance, contact NSIDC User Services at nsidc@nsidc.org.
+[   1.2 s]   notice : Citation
+[   1.2 s]   notice : As a condition of using these data, you must cite the use of this data set. See
+[   1.2 s]   notice : the Sea Ice Index product landing page (https://nsidc.org/data/g02135) for
+[   1.2 s]   notice : citation format.
+[   1.2 s]   notice : For figures or illustrations made with the data, the credit in the caption
+[   1.2 s]   notice : should read "Credit: Sea Ice Index, National Snow and Ice Data Center."
+[   1.3 s]   aperçu Barents-Extent-km^2 : [['month', 'day', 1978, 1979, 1980, 1981], ['January', 1, None, 1076583.172, 813813.263, 914965.143], [None, 2, None, 1086276.958, 833183.993, 893627.841], [None, 3, None, 1102333.627, 834397.924, 919508.201]]
+[   3.4 s]   régions lues : barents (→2026-12-18), hudson (→2026-12-18), bering (→2026-12-18), okhotsk (→2026-12-18), groenland (→2026-12-18), baffin (→2026-12-18), kara (→2026-12-18), laptev (→2026-12-18), sibest (→2026-12-18), tchouktches (→2026-12-18), beaufort (→2026-12-18), archipel (→2026-12-18), central (→2026-12-18), stlaurent (→2026-12-18)
+[   3.4 s]   max N : dernier 2026-03-15 14.286, rang 1/48, record bas 2026 14.286
+[   3.4 s]   min N : dernier 2026-09-12 4.598, rang 11/48, record bas 2012 3.387
+[   3.5 s]   bord médian N mois 12 : 18 lignes (median_extent_N_12_1981-2010_polyline_v4.0.zip)
+[   8.4 s]   cartes N : 44 Ko et 87 Ko
+[  20.0 s]   carte pour le zoom N : 194 Ko
+[  21.6 s]   carte sans repères N : 78 Ko
+[  35.3 s]   animation N : 30 images, 223 Ko
+[  72.2 s]   carte WebGL N : 30 jours, N_glace.webp 810 Ko, N_terre_z.webp 502 Ko, N_terre.webp 221 Ko, N_relief.webp 33 Ko, bord 504 points (37 s)
+[  73.2 s]   OSI SAF https://osisaf-hl.met.no/archive/osisaf/sea-ice-index : v2p2, v3p0
+[  73.3 s]   OSI SAF dossier https://osisaf-hl.met.no/archive/osisaf/sea-ice-index/v3p0 : maps | sea-ice-index | timeseries
+[  73.5 s]   OSI SAF dossier https://osisaf-hl.met.no/archive/osisaf/sea-ice-index/v3p0/timeseries : ANTARCTIC_OMI_SI_extent_19790115_PYYYYMMDD_R19792025.nc | ARCTIC_OMI_SI_extent_19790115_PYYYYMMDD_R19792025.nc | baffin | baltic | barents | beaufort | bell | bering | bohai | canarch | centralarc | chukchi | drml | ess | glb | greenland | hudson | indi | japan | kara | laptev | lawrence | nh | okhotsk | ross | sh | sval | v3p0 | wedd | wpac
+[  73.7 s]   OSI SAF fichiers https://osisaf-hl.met.no/archive/osisaf/sea-ice-index/v3p0/timeseries/nh : de | dk | en | fr | ice_area_nh_sii-v3p0_daily.nc | ice_area_nh_sii-v3p0_daily.txt | ice_area_nh_sii-v3p0_monthly.nc | ice_area_nh_sii-v3p0_monthly.txt | ice_area_nh_sii-v3p0_yearly.nc | ice_extent_nh_sii-v3p0_daily.nc | ice_extent_nh_sii-v3p0_daily.txt | ice_extent_nh_sii-v3p0_monthly.nc | ice_extent_nh_sii-v3p0_monthly.txt | ice_extent_nh_sii-v3p0_yearly.nc | no | timeseries
+[  73.7 s] OSI SAF N : https://osisaf-hl.met.no/archive/osisaf/sea-ice-index/v3p0/timeseries/nh/ice_extent_nh_sii-v3p0_daily.txt
+[  74.3 s]   OSI SAF en-tête : # Format: FracYear YYYY MM DD SIE_mean[km^2] SIE_source
+[  74.3 s]   OSI SAF en-tête : # Area: Northern Hemisphere
+[  74.3 s]   OSI SAF en-tête : # Quantity: Sea Ice Extent
+[  74.3 s]   OSI SAF en-tête : # Product: EUMETSAT OSI SAF Sea Ice Index v3.0
+[  74.3 s]   OSI SAF en-tête : # References: Product User Manual v2 (2025), Algorithm Theoretical Basis Document v1.1 (2025), Validation Report v1 (2025), https://osi-saf.eumetsat.int/products/osi-420
+[  74.3 s]   OSI SAF en-tête : # Source: EUMETSAT OSI SAF Sea Ice Concentration Climate Data Records OSI-450-a1/OSI-430-a/OSI-438 (doi: 10.15770/EUM_SAF_OSI_0023, 10.15770/EUM_SAF_OSI_2014, 10.15770/EUM_SAF_OSI_0024)
+[  74.3 s]   OSI SAF dernière ligne : 2026.9616 2026 12 18 11369698 OSI438AFT
+[  74.3 s]   OSI SAF N : 17436 jours, du 1978-10-25 au 2026-12-18 ; derniers : 2026-12-16 11.278, 2026-12-17 11.321, 2026-12-18 11.370
+[  74.3 s]   OSI SAF N : 2026-12-18 11.370 contre NSIDC 11.344
+[  74.6 s] étendue S : https://noaadata.apps.nsidc.org/NOAA/G02135/south/daily/data/S_seaice_extent_daily_v4.0.csv
+[  74.9 s]   15935 jours, du 1978-10-26 au 2026-12-18
+[  75.1 s] S : 2026-12-18 v=8.709 d=-302600 a=-1.724 rang=[3, 47] record 2016
+[  75.1 s] régions S : https://noaadata.apps.nsidc.org/NOAA/G02135/seaice_analysis/S_Sea_Ice_Index_Regional_Daily_Data_G02135_v4.0.xlsx
+[  75.2 s]   feuilles : Bell-Amundsen-Area-km^2 | Bell-Amundsen-Extent-km^2 | Indian-Area-km^2 | Indian-Extent-km^2 | Pacific-Area-km^2 | Pacific-Extent-km^2 | Ross-Area-km^2 | Ross-Extent-km^2 | Weddell-Area-km^2 | Weddell-Extent-km^2 | Documentation
+[  75.2 s]   aperçu Weddell-Extent-km^2 : [['month', 'day', 1978, 1979, 1980, 1981], ['January', 1, None, 2973133.799, 2600882.694, 2411552.289], [None, 2, None, 2906838.628, 2565799.176, 2271480.892], [None, 3, None, 2846975.618, 2516552.86, 2121746.051]]
+[  75.9 s]   régions lues : weddell (→2026-12-18), ross (→2026-12-18), bellingshausen (→2026-12-18), indien (→2026-12-18), pacifique (→2026-12-18)
+[  75.9 s]   max S : dernier 2026-09-14 17.585, rang 3/48, record bas 2023 17.065
+[  75.9 s]   min S : dernier 2026-02-26 2.584, rang 16/47, record bas 2023 1.854
+[  76.0 s]   bord médian S mois 12 : 15 lignes (median_extent_S_12_1981-2010_polyline_v4.0.zip)
+[  78.6 s]   cartes S : 34 Ko et 65 Ko
+[  90.2 s]   carte pour le zoom S : 132 Ko
+[  91.8 s]   carte sans repères S : 41 Ko
+[ 104.1 s]   animation S : 30 images, 179 Ko
+[ 137.2 s]   carte WebGL S : 30 jours, S_glace.webp 648 Ko, S_terre_z.webp 54 Ko, S_terre.webp 29 Ko, S_relief.webp 11 Ko, bord 1012 points (33 s)
+[ 137.2 s]   OSI SAF https://osisaf-hl.met.no/archive/osisaf/sea-ice-index : v2p2, v3p0
+[ 137.2 s]   OSI SAF dossier https://osisaf-hl.met.no/archive/osisaf/sea-ice-index/v3p0 : maps | sea-ice-index | timeseries
+[ 137.2 s]   OSI SAF dossier https://osisaf-hl.met.no/archive/osisaf/sea-ice-index/v3p0/timeseries : ANTARCTIC_OMI_SI_extent_19790115_PYYYYMMDD_R19792025.nc | ARCTIC_OMI_SI_extent_19790115_PYYYYMMDD_R19792025.nc | baffin | baltic | barents | beaufort | bell | bering | bohai | canarch | centralarc | chukchi | drml | ess | glb | greenland | hudson | indi | japan | kara | laptev | lawrence | nh | okhotsk | ross | sh | sval | v3p0 | wedd | wpac
+[ 137.8 s]   OSI SAF fichiers https://osisaf-hl.met.no/archive/osisaf/sea-ice-index/v3p0/timeseries/sh : de | dk | en | fr | ice_area_sh_sii-v3p0_daily.nc | ice_area_sh_sii-v3p0_daily.txt | ice_area_sh_sii-v3p0_monthly.nc | ice_area_sh_sii-v3p0_monthly.txt | ice_area_sh_sii-v3p0_yearly.nc | ice_extent_sh_sii-v3p0_daily.nc | ice_extent_sh_sii-v3p0_daily.txt | ice_extent_sh_sii-v3p0_monthly.nc | ice_extent_sh_sii-v3p0_monthly.txt | ice_extent_sh_sii-v3p0_yearly.nc | no | timeseries
+[ 137.8 s] OSI SAF S : https://osisaf-hl.met.no/archive/osisaf/sea-ice-index/v3p0/timeseries/sh/ice_extent_sh_sii-v3p0_daily.txt
+[ 138.6 s]   OSI SAF en-tête : # Format: FracYear YYYY MM DD SIE_mean[km^2] SIE_source
+[ 138.6 s]   OSI SAF en-tête : # Area: Southern Hemisphere
+[ 138.6 s]   OSI SAF en-tête : # Quantity: Sea Ice Extent
+[ 138.6 s]   OSI SAF en-tête : # Product: EUMETSAT OSI SAF Sea Ice Index v3.0
+[ 138.6 s]   OSI SAF en-tête : # References: Product User Manual v2 (2025), Algorithm Theoretical Basis Document v1.1 (2025), Validation Report v1 (2025), https://osi-saf.eumetsat.int/products/osi-420
+[ 138.6 s]   OSI SAF en-tête : # Source: EUMETSAT OSI SAF Sea Ice Concentration Climate Data Records OSI-450-a1/OSI-430-a/OSI-438 (doi: 10.15770/EUM_SAF_OSI_0023, 10.15770/EUM_SAF_OSI_2014, 10.15770/EUM_SAF_OSI_0024)
+[ 138.6 s]   OSI SAF dernière ligne : 2026.9616 2026 12 18 8761887 OSI438AFT
+[ 138.6 s]   OSI SAF S : 17436 jours, du 1978-10-25 au 2026-12-18 ; derniers : 2026-12-16 9.364, 2026-12-17 9.077, 2026-12-18 8.762
+[ 138.6 s]   OSI SAF S : 2026-12-18 8.762 contre NSIDC 8.145
+[ 138.6 s] total : 19.873 (moyenne 23.323), rang 2/47
+[ 150.6 s]   épaisseur N : semaine finie le 2026-12-16, 40 Ko / 95 Ko
+[1040.0 s]   épaisseur N : 114 fichiers lus pour la courbe, 115 en cache (901 s)
+[1047.8 s]   épaisseur S : semaine finie le 2026-10-15, 32 Ko / 62 Ko
+[1435.6 s]   épaisseur S : 138 fichiers lus pour la courbe, 139 en cache (396 s)
+[1435.7 s] jour.json écrit (801 Ko), pôles : N, S
