@@ -14,7 +14,8 @@ from concurrent.futures import ThreadPoolExecutor
 from scipy import ndimage
 
 H = sys.argv[1] if len(sys.argv) > 1 else 'N'
-TOUT = len(sys.argv) > 2 and sys.argv[2] == 'tout'
+TOUT = len(sys.argv) > 2 and (sys.argv[2] == 'tout' or '-' in sys.argv[2])
+PLAGE = range(int(sys.argv[2].split('-')[0]), int(sys.argv[2].split('-')[1]) + 1) if len(sys.argv) > 2 and '-' in sys.argv[2] else range(1, 13)
 MOIS = 12 if TOUT or len(sys.argv) <= 2 else int(sys.argv[2])
 BASE = 'https://noaadata.apps.nsidc.org/NOAA/G02135'
 HEMI = {'N': 'north', 'S': 'south'}
@@ -23,7 +24,7 @@ ANS = range(1981, 2011)
 T0 = time.time(); SES = requests.Session()
 def log(*a): print(f'[{time.time() - T0:6.0f} s]', *a, flush=True)
 
-def get(url, essais=5):
+def get(url, essais=7):
     err = None
     for i in range(essais):
         try:
@@ -32,7 +33,7 @@ def get(url, essais=5):
             err = f'HTTP {r.status_code}'
             if r.status_code == 404: break
         except Exception as e: err = repr(e)[:150]
-        time.sleep(3 * (i + 1))
+        time.sleep(4 * (i + 1))
     raise RuntimeError(f'{url} : {err}')
 
 LIST = {}
@@ -65,7 +66,9 @@ def jour_an(an, mois, j):
         try: d = dt.date(an, mois, j) + dt.timedelta(dj)
         except ValueError: continue
         u = fichier(d)
-        if u: return lit(u)
+        if u:
+            try: return lit(u)
+            except Exception as e: log('  carte illisible, année laissée de côté pour ce jour :', str(e)[:120]); return None   # 29 ans au lieu de 30 : la médiane tient
     return None
 
 def b64(m): return base64.b64encode(zlib.compress(np.packbits(m.astype(np.uint8)).tobytes(), 9)).decode()
@@ -80,7 +83,8 @@ def masques_mois(mois):
     with ThreadPoolExecutor(8) as ex: list(ex.map(lambda k: liste(*k), [(a, m) for a in ANS for m in {mois, (mois % 12) + 1, ((mois - 2) % 12) + 1}]))
     nj = (dt.date(2001 + (mois == 12), mois % 12 + 1, 1) - dt.date(2001, mois, 1)).days; out = {}; ter = []
     for j in range(1, nj + 1):
-        with ThreadPoolExecutor(10) as ex: C = [c for c in ex.map(lambda an: jour_an(an, mois, j), ANS) if c is not None]
+        with ThreadPoolExecutor(6) as ex: C = [c for c in ex.map(lambda an: jour_an(an, mois, j), ANS) if c is not None]
+        if len(C) < 20: raise RuntimeError(f'{mois:02d}-{j:02d} : seulement {len(C)} années lisibles')
         G = [glace(c) for c in C]; frq = np.mean([g for g, _ in G], 0); t_ = np.mean([t for _, t in G], 0) > .5; ter.append(t_)
         out[j] = (frq, t_); 
     log(f'mois {mois:02d} : {nj} jours, {len(C)} années le dernier jour')
@@ -127,7 +131,7 @@ log(f'bord habituel jour par jour : pôle {H}, {"toute l’année" if TOUT else 
 geo = georef(fichier(dt.date(2000, 1, 15)) or fichier(dt.date(2000, 1, 16)))
 log('géoréférencement de la grille :', geo)
 BORDS = {}
-for mois in (range(1, 13) if TOUT else [MOIS]):
+for mois in (PLAGE if TOUT else [MOIS]):
     M = masques_mois(mois)
     try:
         NSp = nsidc_mois(mois, geo); mm = np.mean([f for f, _ in M.values()], 0); t0_ = M[1][1]

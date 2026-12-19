@@ -325,7 +325,16 @@ void main(){
     [50, 60, 70, 80].forEach(la => L.push(seg(Array.from({ length: 181 }, (_, i) => proj(h, -180 + i * 2, sg * la)))));
     for (let lo = -180; lo < 180; lo += 30) L.push(seg(Array.from({ length: 51 }, (_, i) => proj(h, lo, sg * (40 + i * .99)))));
     return L.join(''); })());
-  const BORD = new WeakMap(); const bordD = P => { if (BORD.has(P)) return BORD.get(P); const d = (P.bord || []).map(b => { let x = ''; for (let i = 0; i < b.length; i += 2) x += (i ? 'L' : 'M') + b[i] + ' ' + b[i + 1]; return x; }).join(''); BORD.set(P, d); return d; };
+  // bord habituel : celui du jour affiché (P.bords, un par jour de l'animation, médiane 1981-2010 des cartes quotidiennes ; 19/12), sinon P.bord
+  const BORD = new WeakMap(); const bordD = (P, k) => { let m = BORD.get(P); if (!m) BORD.set(P, m = new Map()); const c = k != null && P.bords && P.bords[k] ? k : -1;
+    if (m.has(c)) return m.get(c); const d = ((c >= 0 ? P.bords[c] : P.bord) || []).map(b => { let x = ''; for (let i = 0; i < b.length; i += 2) x += (i ? 'L' : 'M') + b[i] + ' ' + b[i + 1]; return x; }).join(''); m.set(c, d); return d; };
+  // trait jaune qui suit l'animation : ne se redessine que quand le jour arrondi change (pas à chaque image)
+  function BordJ({ P, H, mob }) {
+    const kOf = () => P.bords && H && P.gl ? Math.round(H.t) : null, [k, setK] = useState(kOf);
+    useEffect(() => { setK(kOf()); if (!H || !P.bords) return; let k0 = kOf(); return H.sub(t => { const n = Math.round(t); if (n !== k0) { k0 = n; setK(n); } }); }, [P, H]);
+    const d = bordD(P, k);
+    return html`<path d=${d} stroke="rgba(10,26,53,.55)" stroke-width=${mob ? 5 : 5.5} vector-effect="non-scaling-stroke"/><path d=${d} stroke="#F5B841" stroke-width=${mob ? 2 : 2.3} vector-effect="non-scaling-stroke"/>`;
+  }
 
   // la carte du pôle, à la vue V du geste : glace dessinée par WebGL (CarteGlace) — ou, données anciennes ou WebGL absent, l'image du calcul —,
   // trait du bord habituel et parallèles en vectoriel (nets à tous les zooms), mers cliquables par-dessus, étiquettes sans chevauchement ;
@@ -363,7 +372,7 @@ void main(){
           <mask id=${'bqk' + P.id} maskUnits="userSpaceOnUse" x="0" y="0" width="1" height="1"><rect width="1" height="1" fill=${`url(#bqm${P.id})`}/></mask></defs>
         <g transform=${`translate(${l.toFixed(2)} ${t.toFixed(2)}) scale(${S.toFixed(3)})`} mask=${`url(#bqk${P.id})`} fill="none" stroke-linecap="round" stroke-linejoin="round">
           ${rep && html`<path d=${graticule(P.id)} stroke="rgba(255,255,255,.13)" stroke-width="1" vector-effect="non-scaling-stroke"/>`}
-          ${P.bord && bord && html`<path d=${bordD(P)} stroke="rgba(10,26,53,.55)" stroke-width=${mob ? 5 : 5.5} vector-effect="non-scaling-stroke"/><path d=${bordD(P)} stroke="#F5B841" stroke-width=${mob ? 2 : 2.3} vector-effect="non-scaling-stroke"/>`}
+          ${P.bord && bord && html`<${BordJ} P=${P} H=${avecGl ? H : null} mob=${mob}/>`}
         </g></svg>`}
       ${labs.map(e => e.k === 't' ? html`<span class="bq3-lab bq3-t" style=${`left:${e.x.toFixed(0)}px;top:${(e.y - 11).toFixed(0)}px${tr(e.ancre)}`}>${e.t}</span>`
         : html`<span class=${'bq3-lab' + (sel === e.m.id ? ' bq3-on' : '')} style=${`left:${e.x.toFixed(0)}px;top:${(e.y - (sel === e.m.id ? 13 : 12)).toFixed(0)}px${tr(e.ancre)}`}>${e.court ? court(e.m.nom) : e.m.nom}${txt(e.m) && html` <em style=${`color:${ok(e.m.pct) && e.m.pct <= -10 ? '#FF9B85' : ok(e.m.pct) && e.m.pct >= 10 ? '#9CC8FF' : '#E6EAF0'}`}>${txt(e.m)}</em>`}</span>`)}
@@ -464,9 +473,9 @@ void main(){
     const epSem = EP ? `semaine du ${dC(EP.debut)} au ${dC(EP.fin)}` : '';
     const epHors = EP && EP.hors ? ` · hors saison : ${id === 'N' ? 'mesurée d’octobre à avril' : 'mesurée d’avril à octobre'}, dernière mesure` : '';
     const legEp = EP ? html`<span class="bq3-ep">épaisseur<span><span class="bq3-epb">${EP.couleurs.map(c => html`<i style=${`background:${c}`}></i>`)}</span><span class="bq3-epl" aria-hidden="true">${EP.classes.map(v => html`<span>${fr(v)}</span>`)}</span></span>m</span><span>${epSem}${epHors}</span>` : null;
-    const MB = P ? MOIS[(P.bord_mois || +(P.carte_date || P.date || '2000-01').slice(5, 7)) - 1] : '';
-    const btBord = (cls = '') => html`<button type="button" class=${'bq3-bb ' + cls} aria-pressed=${bord} title=${bord ? 'Masquer le bord habituel' : 'Afficher le bord habituel'} onClick=${() => setBord(!bord)}><i class="bq3-g2"></i>bord habituel en ${MB} (médiane 1981-2010)<span class="bq3-sw2"><i></i></span></button>`;
-    const legende = html`<span><i class="bq3-g1"></i>glace : 15 → 100 % de la surface</span>${P && P.bord_mois !== null && (P.bord ? btBord() : html`<span><i class="bq3-g2"></i>bord habituel en ${MB} (médiane 1981-2010)</span>`)}${mers.length > 0 && rep && html`<span><span class="bq3-g3">${[-60, -30, -15, 0, 15, 30].map(p => html`<i style=${`background:${coulPct(p)}`}></i>`)}</span>mers : moins ← → plus de glace que d’habitude</span>`}`;
+    const MB = P ? (P.bords || P.bord_jour ? 'du jour' : 'en ' + MOIS[(P.bord_mois || +(P.carte_date || P.date || '2000-01').slice(5, 7)) - 1]) : '';   // « du jour » : bord de chaque jour (19/12)
+    const btBord = (cls = '') => html`<button type="button" class=${'bq3-bb ' + cls} aria-pressed=${bord} title=${bord ? 'Masquer le bord habituel' : 'Afficher le bord habituel'} onClick=${() => setBord(!bord)}><i class="bq3-g2"></i>bord habituel ${MB} (médiane 1981-2010)<span class="bq3-sw2"><i></i></span></button>`;
+    const legende = html`<span><i class="bq3-g1"></i>glace : 15 → 100 % de la surface</span>${P && P.bord_mois !== null && (P.bord ? btBord() : html`<span><i class="bq3-g2"></i>bord habituel ${MB} (médiane 1981-2010)</span>`)}${mers.length > 0 && rep && html`<span><span class="bq3-g3">${[-60, -30, -15, 0, 15, 30].map(p => html`<i style=${`background:${coulPct(p)}`}></i>`)}</span>mers : moins ← → plus de glace que d’habitude</span>`}`;
     const nonDispo = msg => html`<div class="bq-fi"><p class="bq-lab">${J ? POLE[id].nom : 'Banquise'}</p><div class="bq-big"><b style="font-size:26px">Données indisponibles</b></div><div class="bq-na">${msg}</div><p class="bq-src">Source : Sea Ice Index, National Snow and Ice Data Center (NSIDC).</p></div>`;
     const fiche = !J ? nonDispo('Les données de la banquise ne se chargent pas : la source (NSIDC) ou notre calcul est en panne. Nouvel essai dans un moment.')
       : !P ? nonDispo(`Le NSIDC n’a pas fourni l’étendue de ${POLE[id].le} lors du dernier calcul (${J.maj ? `${paris(Date.parse(J.maj)).d} ${paris(Date.parse(J.maj)).m} à ${paris(Date.parse(J.maj)).h}${NB}h` : 'heure inconnue'}). Nouvel essai au prochain calcul.`)
@@ -474,7 +483,7 @@ void main(){
     // bouton « calques » rangé avec les outils de zoom : masque ou affiche les repères (barré quand ils sont masqués)
     const btRep = E.BtNoms({ on: rep, tog: () => setRep(!rep), cls: 'bq3-ens', detail: 'les noms des mers et les repères' });
     // bouton « Bord habituel » rangé à côté (Étendue seulement, quand le trait existe) : même état que l'interrupteur de la légende
-    const btBB = avecBB && html`<button type="button" class="bq3-ens emb-bd" aria-pressed=${bord} title=${`${bord ? 'Masquer' : 'Afficher'} le trait jaune du bord habituel en ${MB} (médiane 1981-2010)`} onClick=${() => setBord(!bord)}><i aria-hidden="true"></i><span>Bord habituel</span></button>`;
+    const btBB = avecBB && html`<button type="button" class="bq3-ens emb-bd" aria-pressed=${bord} title=${`${bord ? 'Masquer' : 'Afficher'} le trait jaune du bord habituel ${MB} (médiane 1981-2010)`} onClick=${() => setBord(!bord)}><i aria-hidden="true"></i><span>Bord habituel</span></button>`;
     const vide = msg => html`<div class="bq3-vide" style=${`padding-right:${droite + 30}px;padding-top:${boite ? boite.b : 64}px;padding-bottom:${Hm - bas}px`}>${msg}</div>`;
     const carte = !P ? vide('Carte indisponible : pas de données pour le moment.') : !P.carte && !P.gl ? vide('Carte du jour indisponible : l’image de la glace n’a pas pu être lue au dernier calcul.')
       : html`<${Geste} key=${'g' + id + Hm + Wv} v0=${{ s: 1, x: 0, y: 0 }} borne=${borne} mob=${mob} outils=${outils} extra=${[btRep, btBB]}
