@@ -53,8 +53,18 @@ def type_de(p):
 
 # ---------- contrôle du contenu (comme la garde du site et outils/essai_site.sh) ----------
 INDISPENSABLES = ('index.html', 'app.js', 'preact.js', 'carte.js', 'site.css', 'd/previsions.json')
+# paquets binaires des cartes animées (outils/assemble.py de la branche essai, lus par site/carte.js) : « EMB1 », longueur de l'en-tête (4 octets,
+# petit-boutiste), en-tête JSON {"v", "h": [[heure, longueur], …]}, puis les images WebP bout à bout ; sain = en-tête lisible et taille exacte.
+# Type application/octet-stream (extension .bin, voir TYPES) : Cloudflare ne le recompresse pas (les WebP le sont déjà) ; cache comme les autres données d/ (5 min).
+PAQUET = re.compile(r'^d/(?:nuages|pluie|temp|vent)-\d\d\.bin$')
+def paquet_sain(b):
+    if len(b) < 8 or b[:4] != b'EMB1': return False
+    n = int.from_bytes(b[4:8], 'little')
+    try: e = json.loads(b[8:8 + n]); return 8 + n + sum(int(x[1]) for x in e['h']) == len(b)
+    except (ValueError, KeyError, TypeError, IndexError): return False
 def sain(p, b):
     if not b: return False
+    if PAQUET.match(p): return paquet_sain(b)
     if p.endswith('.json'):
         try: json.loads(b); return True
         except ValueError: return False
