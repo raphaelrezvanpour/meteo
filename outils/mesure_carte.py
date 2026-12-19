@@ -32,6 +32,9 @@ def cpu_chrome():
 with sync_playwright() as p:
     nav = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
     ctx = nav.new_context(viewport={'width': 1440, 'height': 900}, locale='fr-FR', timezone_id='Europe/Paris', service_workers='block')
+    # compte les dessins WebGL (appels drawArrays/drawElements) et les canevas qui les font : savoir si la carte redessine sans arrêt
+    ctx.add_init_script("""(() => { window.__gl = {}; for (const C of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) { if (!C) continue;
+      for (const f of ['drawArrays', 'drawElements']) { const o = C.prototype[f]; C.prototype[f] = function (...a) { const k = this.canvas.width + 'x' + this.canvas.height; window.__gl[k] = (window.__gl[k] || 0) + 1; return o.apply(this, a); }; } } })();""")
     pg = ctx.new_page()
     cdp = ctx.new_cdp_session(pg)
     req = {}
@@ -47,6 +50,7 @@ with sync_playwright() as p:
     except Exception as e: print('carte ?', e)
 
     def phase(nom, duree=20):
+        g0 = pg.evaluate('({...window.__gl})')
         m0 = {m['name']: m['value'] for m in cdp.send('Performance.getMetrics')['metrics']}; c0 = cpu_chrome(); i0 = pg.evaluate('window.__img'); t0 = time.time()
         n0 = len(req); o0 = sum(r['o'] for r in req.values())
         pg.wait_for_timeout(duree * 1000)
@@ -54,6 +58,8 @@ with sync_playwright() as p:
         canv = None
         try: canv = pg.evaluate("[...document.querySelectorAll('canvas')].filter(c => c.width * c.height > 1e5).map(c => c.width + 'x' + c.height).join(', ')")
         except Exception: pass
+        g1 = pg.evaluate('({...window.__gl})')
+        print(f"\n== {nom} : dessins WebGL par seconde, par canevas : " + ', '.join(f"{k} {(g1[k] - g0.get(k, 0)) / dt:.0f}" for k in g1) )
         d = lambda k: (m1.get(k, 0) - m0.get(k, 0)) / dt
         print(f"\n== {nom} ({dt:.0f} s)")
         print(f"  images/s dessinées (rAF) : {(i1 - i0) / dt:.0f} ; canevas : {canv}")
