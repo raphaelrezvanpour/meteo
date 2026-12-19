@@ -283,7 +283,7 @@ const H = h => { if (!NAVA.chemin) return '#' + h; const c = CHEM(h); if (!c) re
    Exemption CNIL des mesures d'audience : finalité audience seule, données propres (jamais transmises ni croisées : ni Google, ni Meta), identifiant
    anonyme tiré au hasard dans le stockage local (même appareil seulement, renouvelé après 13 mois), adresse IP jamais enregistrée (le serveur ne garde
    que pays, ville approximative et opérateur, d'après l'IP : en-têtes de l'hébergeur ou GeoJS côté serveur), conservation 13 mois, opposition possible (?suivi=non, bouton de la page
-   Confidentialité). Envoi groupé vers /api/suivi (serveur Lovable, même adresse que le site) : toutes les 20 s s'il y a du nouveau, un signe de vie par
+   Confidentialité). Envoi groupé vers /api/suivi (serveur Lovable, même adresse que le site) : toutes les 60 s s'il y a du nouveau (20 s avant le 19/12 : moins d'écritures en base avec beaucoup de visiteurs), un signe de vie par
    minute tant que la page est visible (le « en direct » de la page Visiteurs), et navigator.sendBeacon quand la page est cachée ou fermée.
    Rien n'est envoyé pour les robots (agent, webdriver, navigateur sans langue ni écran ; un navigateur sans JavaScript n'envoie jamais rien),
    ni pour Raph : ?moi=1 une fois sur chaque appareil (ou connexion à la page /visiteurs) ; ?moi=0 pour annuler.
@@ -376,7 +376,7 @@ const SUIVI_FAB = (W, o = {}) => {
   const g = () => { const t = now(); if (t - geste > 1000) { geste = t; if (t - s.d > 5e3) { if (t - s.d >= 30 * 6e4) ouvre(P ? P.ch : (L.pathname || '/')); else { s.d = t; garde(); } } } }; for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll', 'mousemove']) W.addEventListener(ev, g, { passive: true, capture: true });
   D.addEventListener('visibilitychange', () => { compte(); if (D.visibilityState === 'hidden') envoie(true); else { dern = now(); geste = now(); if (P && now() - s.d >= 30 * 6e4) { const ti = P.ti; ouvre(P.ch); S.titre(ti); } } });
   W.addEventListener('pagehide', () => { ferme(); envoie(true); }); W.addEventListener('pageshow', e => { if (e.persisted && !P) { ouvre(L.pathname || '/'); S.titre(D.title); } });
-  const it = W.setInterval(() => { compte(); if (D.visibilityState !== 'visible') return; const t = now(); if ((mod && t - envoiDern > 20e3) || (t - envoiDern > 60e3 && t - geste < 5 * 6e4)) envoie(false); }, 1000);
+  const it = W.setInterval(() => { compte(); if (D.visibilityState !== 'visible') return; const t = now(); if ((mod && t - envoiDern > 60e3) || (t - envoiDern > 60e3 && t - geste < 5 * 6e4)) envoie(false); }, 1000);
   /* même écran, adresse réécrite (replaceState : « /#carte » devenu « /carte », adresse d'un lieu résolue, port des marées) : la page en cours prend
      la nouvelle adresse, sans en ouvrir une autre ; la ville de l'accueil ne s'attache qu'à « / » */
   const adresse = (ch, h) => { if (!P) return; const c = String(ch || '/').slice(0, 200), k = c + String(h || '').slice(0, 100); if (P.k === k) return;
@@ -6247,7 +6247,7 @@ const JUR = {
       html`Téléphone : <a href=${TEL_ED[1]}>${TEL_ED[0]}</a>. E-mail : ${MAIL}.`, 'Directeur de la publication : Raphaël Rezvanpour.']],
     ['Contact', [html`Par e-mail : ${MAIL}, ou par courrier à l’adresse du siège (${SIEGE}). Voir aussi la page <a href="#contact">Contact</a>.`, html`Pour signaler un contenu ou une activité illicite : la même adresse e-mail, ou un courrier recommandé avec accusé de réception à l’adresse du siège.`]],
     ['Hébergement', ['Le site embelliemeteo.com est hébergé par Lovable Labs Incorporated, 1 Lincoln St, Boston, MA 02111, États-Unis (lovable.dev). Représentant dans l’Union européenne : Lovable Labs AB, Regeringsgatan 25, 111 53 Stockholm, Suède.',
-      'Les données météo et une partie des fichiers du site sont servies par GitHub Pages, service de GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis (github.com).']],
+      'Les fichiers du site et les données météo sont servis par Cloudflare R2, service de Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, États-Unis (cloudflare.com). Une copie de secours est servie par GitHub Pages, service de GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis (github.com).']],
     ['Prévisions et responsabilité', [html`Les prévisions d’Embellie sont calculées automatiquement à partir des données publiques de Météo-France et d’autres services météorologiques (voir <a href="#sources">Sources et crédits</a>). Elles sont données à titre indicatif et peuvent se tromper. En cas de phénomène dangereux, seules font foi la <a href="https://vigilance.meteofrance.fr" target="_blank" rel="noopener">vigilance de Météo-France</a> et les consignes des autorités.`,
       'Happy Tribe ne peut être tenu responsable d’une décision prise sur la seule foi de ces prévisions.']],
     ['Accessibilité', ['Le site est accessible 24 h sur 24, 7 jours sur 7, sauf interruption, programmée ou non, pour maintenance ou en cas de force majeure. Happy Tribe fait son maximum pour rétablir l’accès et ne peut être tenu responsable d’une indisponibilité, ni d’un retard dans la mise à jour des données.']],
@@ -6346,7 +6346,7 @@ const JUR = {
       ['•', html`<b>Sur ton téléphone</b>, en plus des réglages décrits plus haut, l’appli garde le jeton de notification, le nombre d’ouvertures (pour la demande d’avis) et le nombre de publicités vues dans la journée (pour ne pas en montrer trop). Désinstaller l’appli efface tout.`],
       ['•', html`<b>Mise à jour</b> : l’appli lit sur embelliemeteo.com un petit fichier qui indique la version la plus récente, pour te proposer de la mettre à jour. Rien n’est envoyé pour cela.`]]],
     ['Services contactés par ton navigateur', ['Comme pour toute page web, ces services reçoivent ton adresse IP pour te servir leurs fichiers :',
-      '• les hébergeurs du site, GitHub Pages (GitHub, Inc.) et Lovable (Lovable Labs), qui peuvent garder des journaux techniques ; sur la page Fiabilité, les chiffres sont aussi lus chez GitHub (raw.githubusercontent.com) ;',
+      '• les hébergeurs du site, Lovable (Lovable Labs), Cloudflare (Cloudflare, Inc.) et, pour la copie de secours, GitHub Pages (GitHub, Inc.), qui peuvent garder des journaux techniques ; sur la page Fiabilité, les chiffres sont aussi lus chez GitHub (raw.githubusercontent.com) ;',
       '• Google Fonts (Google), pour les polices de caractères ;', '• Unsplash, pour les photos ;', '• GeoJS, pour la position approximative de la première visite (et, depuis notre serveur, pour la ville approximative de la mesure d’audience) ;',
       '• Meta (connect.facebook.net et facebook.com), seulement sur embelliemeteo.com, dès ton arrivée, sauf si tu as refusé le traceur ;',
       '• Google Analytics (googletagmanager.com et google-analytics.com), seulement sur embelliemeteo.com, dès ton arrivée (voir plus haut).']],
