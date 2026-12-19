@@ -1,0 +1,71 @@
+crues : début 2026-12-19T19:16:27.105384+00:00 
+  sonde be_wal_ts : 200 107588 o en 11.4 s ; application/json;charset=UTF-8 ; https://hydrometrie.wallonie.be/services/KiWIS/KiWIS?request=getTimeseriesValues&format=json&datasource=0&timeseriesgroup_id=7255522&period=PT6H&metadata=true&md_returnfields=station_no%2Cstation_name
+  sonde be_vl_ts : 200 268630 o en 11.1 s ; application/json;charset=UTF-8 ; https://download.waterinfo.be/tsmdownload/KiWIS/KiWIS?request=getTimeseriesValues&format=json&datasource=1&timeseriesgroup_id=192785&period=PT6H&metadata=true&md_returnfields=station_no%2Cstation_name
+  sonde qc_geomet : 200 2546 o en 0.2 s ; application/json ; https://api.weather.gc.ca/collections/hydrometric-realtime/items?f=json&PROV_TERR_STATE_LOC=QC&limit=3
+sondes : ok (23 s)
+départements : ok (23 s)
+  vigicrues : https://www.vigicrues.gouv.fr/services/1/InfoVigiCru.geojson 348 objets ; propriétés : [('gid', 0), ('CdEntCru', 'CO3'), ('TypEntCru', '8'), ('LbEntCru', 'Tavignano aval'), ('AcroEntCru', 'CO3'), ('CdDiEnt_1', 'FRL'), ('DhCEntCru', '2020/09/15 09:00:00.000'), ('DhMEntCru', '2020/09/15 09:00:00.000'), ('StEntCru', 'Validé'), ('CdTCC', 'TCC22'), ('CdEntSup_1', '26'), ('TypEnSup_1', '5')] ; géométrie : MultiLineString
+  vigicrues : premier tronçon en couleur : {'gid': 0, 'CdEntCru': 'CO3', 'TypEntCru': '8', 'LbEntCru': 'Tavignano aval', 'AcroEntCru': 'CO3', 'CdDiEnt_1': 'FRL', 'DhCEntCru': '2020/09/15 09:00:00.000', 'DhMEntCru': '2020/09/15 09:00:00.000', 'StEntCru': 'Validé', 'CdTCC': 'TCC22', 'CdEntSup_1': '26', 'TypEnSup_1': '5', 'CdInt': '1522', 'NivInfViCr': 2}
+vigilance crues : ok (25 s)
+réseau : stations : ok (25 s)
+  observations : 11 fenêtres de 3 h lues sur 12 (0 en échec), 394783 hauteurs, 459404 débits, 64 fenêtres complètes en cache
+réseau : mesures : ok (409 s)
+  seine-paris : h 0.92 m (-0.02 en 24 h), q 198.2 m³/s, habituel 420.5 → moins d’eau que d’habitude
+  marne-gournay : h 1.32 m (0.03 en 24 h), q 48.5 m³/s, habituel 140.2 → très peu d’eau pour la saison
+  oise-compiegne : h 4.09 m (-0.02 en 24 h), q None m³/s, habituel None → None
+  somme-abbeville : h -0.42 m (-0.04 en 24 h), q 28.7 m³/s, habituel None → None
+  meuse-charleville : h 2.61 m (-0.0 en 24 h), q None m³/s, habituel None → None
+  moselle-metz : h 2.35 m (0.03 en 24 h), q None m³/s, habituel None → None
+  rhin-strasbourg : h 1.93 m (-0.29 en 24 h), q 1130.0 m³/s, habituel 831.2 → comme d’habitude
+  doubs-besancon : h 2.45 m (-0.16 en 24 h), q 103.5 m³/s, habituel 135.9 → comme d’habitude
+  saone-macon : h 1.77 m (0.02 en 24 h), q 285.0 m³/s, habituel 529.4 → moins d’eau que d’habitude
+  rhone-lyon : h 0.51 m (-0.08 en 24 h), q None m³/s, habituel 618.9 → None
+  isere-grenoble : h -0.87 m (-0.36 en 24 h), q 100.5 m³/s, habituel 148.8 → moins d’eau que d’habitude
+  rhone-beaucaire : h 1.64 m (-0.09 en 24 h), q None m³/s, habituel None → None
+  aude-carcassonne : h 0.12 m (-0.01 en 24 h), q 4.0 m³/s, habituel 11.4 → très peu d’eau pour la saison
+  garonne-toulouse : h 0.48 m (-0.01 en 24 h), q None m³/s, habituel None → None
+  tarn-albi : h -0.11 m (0.34 en 24 h), q 94.8 m³/s, habituel 86.7 → comme d’habitude
+  lot-cahors : h 1.58 m (0.04 en 24 h), q 70.7 m³/s, habituel 140.5 → moins d’eau que d’habitude
+  garonne-marmande : h -0.45 m (0.35 en 24 h), q 200.1 m³/s, habituel 571.4 → moins d’eau que d’habitude
+  dordogne-bergerac : h 0.98 m (0.02 en 24 h), q 252.8 m³/s, habituel 368.0 → moins d’eau que d’habitude
+  adour-dax : h -1.0 m (0.12 en 24 h), q 31.3 m³/s, habituel 86.6 → moins d’eau que d’habitude
+  charente-saintes : h 2.44 m (0.08 en 24 h), q 38.0 m³/s, habituel 64.9 → moins d’eau que d’habitude
+  vienne-chatellerault : h 0.26 m (0.15 en 24 h), q 60.7 m³/s, habituel None → None
+  allier-moulins : h -0.36 m (0.0 en 24 h), q 54.1 m³/s, habituel 157.8 → très peu d’eau pour la saison
+  loire-orleans : h -0.43 m (-0.03 en 24 h), q 163.8 m³/s, habituel 407.5 → moins d’eau que d’habitude
+  loire-tours : h 1.15 m (-0.03 en 24 h), q 203.4 m³/s, habituel 400.6 → moins d’eau que d’habitude
+  loire-saumur : h -0.03 m (0.04 en 24 h), q 307.3 m³/s, habituel 736.3 → moins d’eau que d’habitude
+  vilaine-rennes : h 0.29 m (0.05 en 24 h), q 1.5 m³/s, habituel 8.5 → très peu d’eau pour la saison
+  orne-caen : h 0.84 m (-0.01 en 24 h), q None m³/s, habituel None → None
+rivières : ok (576 s)
+  rattachement : 1429 stations sur un tronçon Vigicrues
+rattachement aux tronçons : ok (577 s)
+  vigicrues : 0 fiches de stations lues (0 échecs réseau) ; en cache : 412 stations Vigicrues, 85 stations de prévision, 3216 stations vues
+vigicrues : fiches des stations : ok (577 s)
+  prévisions : exemple M612001010 H {'CdStationHydro': 'M612001010', 'LbStationHydro': 'Ancenis', 'Link': 'services/station.json?CdStationHydro=M612001010', 'GrdSimul': 'H', 'DtProdSimul': '2026-12-19T11:03:33+00:00', 'CommentSimul': 'Date de production de la prévision 19/12/2026 12:03 - La prévision comporte des incertitudes. Les niveaux attendus ont une probabilité de 80% de se trouver dans la fourchette du graphique ci-dessous.', 'Prevs': [{'DtPrev': '2026-12-19T19:00:00+00:00', 'ResMinPrev': -1.7, 'ResMoyPrev': -1.66, 'ResMaxPrev': -1.63}, {'DtPrev': '2026-12-19T19:10:00+00:00', 'ResMinPrev': -1.7, 'ResMoyPrev': -1.67, 'ResM
+  prévisions : 170 demandes, 1 stations avec une prévision publiée
+vigicrues : prévisions : ok (605 s)
+  suisse : 232 stations OFEV avec une mesure (0 en danger 2 ou plus) — OFEV (LINDAS)
+suisse : ok (606 s)
+suisse : séries : ok (606 s)
+nappes : ok (619 s)
+  vigieau (data.gouv) : Carte des zones et arrêtés en vigueur - GeoJSON https://regleau.s3.gra.perf.cloud.ovh.net/geojson/zones_arretes_en_vigueur_95bdcca1badef03843dd7fbf67b3f1f76242e1ec68ce80fecad739bd0972154f.geojson modifié 2026-12-18T01:10:34+00:00
+  vigieau : exemple de zone : {'id': 9539273, 'idSandre': 2178, 'nom': 'Seine essonnienne – nappe du Champigny – zone interconnectée agglomération parisienne', 'code': '11_91_16', 'type': 'SUP', 'niveauGravite': 'vigilance', 'departement': {'code': '91', 'nom': 'Essonne'}, 'arreteRestriction': {'id': 38517, 'numero': '2026-457_seine91+16+32_esuo_vg_ph1', 'dateDebut': '2026-11-18', 'dateFin': '2026-12-31', 'dateSignature': '2026-11-09', 'fichier': 'https://regleau.s3.gra.perf.cloud.ovh.net/arrete-restriction/38517/be031452-290d-4dc6-9e40-dc1133bd678a/arrete-rtu_2026-457_vigilance_seine-essonnienne_20261109.pdf'}, 'restricti
+  restrictions : comptes {'zones': 859, 'expirees': 0, 'a_venir': 0, 'sans_date': 0, 'hors_categorie': 9, 'retenues': 850} ; départements, toutes catégories : 40 ; particuliers / eau potable : 40
+restrictions : ok (625 s)
+  tuiles : 120 carrés, 3422 stations
+tuiles : ok (628 s)
+carte vigilance.webp : ok (628 s)
+carte vigilance_hd.webp : ok (630 s)
+carte vigilance_nu.webp : ok (630 s)
+carte vigilance_nu_hd.webp : ok (631 s)
+carte nappes.webp : ok (631 s)
+carte nappes_hd.webp : ok (632 s)
+carte restrictions.webp : ok (632 s)
+carte restrictions_hd.webp : ok (633 s)
+  contrôle 09 : restriction crise, nappe tres_haut {'zones': 24, 'types': {'AEP:vigilance': 1, 'AEP:alerte renforcée': 1, 'SUP:alerte renforcée': 2, 'SUP:alerte': 3, 'SUP:vigilance': 4, 'SUP:crise': 8, 'SOU:crise': 1, 'SOU:alerte renforcée': 1, 'SOU:alerte': 1, 'AEP:crise': 1, 'AEP:alerte': 1}, 'fin': '2026-12-20', 'debut': '2026-11-30'}
+  contrôle 49 : restriction crise, nappe haut {'zones': 6, 'types': {'SOU:vigilance': 2, 'SOU:alerte renforcée': 2, 'SOU:alerte': 1, 'SOU:crise': 1}, 'fin': None, 'debut': '2026-12-11'}
+  contrôle 35 : restriction crise, nappe normal {'zones': 16, 'types': {'SOU:alerte renforcée': 6, 'SUP:alerte renforcée': 6, 'SOU:crise': 1, 'AEP:alerte renforcée': 1, 'SUP:crise': 1, 'AEP:crise': 1}, 'fin': '2027-01-16', 'debut': '2026-12-01'}
+  contrôle 75 : restriction vigilance, nappe non suivie {'zones': 3, 'types': {'SUP:vigilance': 1, 'SOU:vigilance': 1, 'AEP:vigilance': 1}, 'fin': '2026-12-31', 'debut': '2026-06-25'}
+titre du jour : Rivières sous surveillance : 2 tronçons en vigilance jaune
+crues : fini en 633 s
