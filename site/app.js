@@ -6139,20 +6139,20 @@ function Nouveautes({ acc, hash }) {
   const pd = e => { if (e.pointerType === 'mouse') return; gl.current = { x: e.clientX, y: e.clientY }; };
   const pu = e => { const g = gl.current; gl.current = null; if (!g) return; const dx = e.clientX - g.x, dy = e.clientY - g.y; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) va(ir.current + (dx < 0 ? 1 : -1)); };
   const fl = r => html`<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d=${r ? 'M9 5l7 7-7 7' : 'M15 5l-7 7 7 7'} fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  return html`<div class="nv-fond" onClick=${e => { if (e.target === e.currentTarget) ferme(); }}>
-    <div class="nv" role="dialog" aria-modal="true" aria-labelledby="nv-t" tabindex="-1" ref=${dlg}>
-      <div class="nv-h"><p class="nv-k">Quoi de neuf sur Embellie</p><button type="button" class="nv-x" aria-label="Fermer" onClick=${ferme}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
-      <div class="nv-v" onPointerDown=${pd} onPointerUp=${pu} onPointerCancel=${() => { gl.current = null; }}>
-        <div class="nv-pi" style=${`transform: translateX(${-100 * i}%)`}>
-          ${NV_DIAPOS.map((x, k) => html`<section class="nv-d" aria-hidden=${k !== i ? 'true' : undefined} aria-roledescription="diapositive" aria-label=${`${k + 1} sur ${N}`}>
-            <div class="nv-im"><img src=${'img/nouveautes/' + x.img + '.webp'} alt="" style=${`object-position: ${x.pos}`} draggable="false"/></div>
-            <div class="nv-tx"><h2 id=${k === i ? 'nv-t' : undefined}>${x.t}</h2><p>${x.p}</p>
-              <button type="button" class="nv-b" tabindex=${k === i ? 0 : -1} onClick=${() => voir(x)}>${x.b}</button></div></section>`)}
+  return html`<div class="qn-fond" onClick=${e => { if (e.target === e.currentTarget) ferme(); }}>
+    <div class="qn" role="dialog" aria-modal="true" aria-labelledby="nv-t" tabindex="-1" ref=${dlg}>
+      <div class="qn-h"><p class="qn-k">Quoi de neuf sur Embellie</p><button type="button" class="qn-x" aria-label="Fermer" onClick=${ferme}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+      <div class="qn-v" onPointerDown=${pd} onPointerUp=${pu} onPointerCancel=${() => { gl.current = null; }}>
+        <div class="qn-pi" style=${`transform: translateX(${-100 * i}%)`}>
+          ${NV_DIAPOS.map((x, k) => html`<section class="qn-d" aria-hidden=${k !== i ? 'true' : undefined} aria-roledescription="diapositive" aria-label=${`${k + 1} sur ${N}`}>
+            <div class="qn-im"><img src=${'img/nouveautes/' + x.img + '.webp'} alt="" style=${`object-position: ${x.pos}`} draggable="false"/></div>
+            <div class="qn-tx"><h2 id=${k === i ? 'nv-t' : undefined}>${x.t}</h2><p>${x.p}</p>
+              <button type="button" class="qn-b" tabindex=${k === i ? 0 : -1} onClick=${() => voir(x)}>${x.b}</button></div></section>`)}
         </div></div>
-      <div class="nv-n"><button type="button" class="nv-f" aria-label="Nouveauté précédente" disabled=${i === 0} onClick=${() => va(i - 1)}>${fl(false)}</button>
-        <div class="nv-pts">${NV_DIAPOS.map((x, k) => html`<button type="button" class=${'nv-pt' + (k === i ? ' on' : '')} aria-label=${`Nouveauté ${k + 1} sur ${N}`} aria-current=${k === i ? 'true' : undefined} onClick=${() => va(k)}><i aria-hidden="true"></i></button>`)}</div>
-        ${i < N - 1 ? html`<button type="button" class="nv-f" aria-label="Nouveauté suivante" onClick=${() => va(i + 1)}>${fl(true)}</button>` : html`<button type="button" class="nv-fin" onClick=${ferme}>Terminer</button>`}</div>
-      <p class="nv-aussi"><b>Et aussi :</b> Belgique, Suisse et Luxembourg, Montagne en relief net, page Volcans. Et une application mobile en préparation.</p>
+      <div class="qn-n"><button type="button" class="qn-f" aria-label="Nouveauté précédente" disabled=${i === 0} onClick=${() => va(i - 1)}>${fl(false)}</button>
+        <div class="qn-pts">${NV_DIAPOS.map((x, k) => html`<button type="button" class=${'qn-pt' + (k === i ? ' on' : '')} aria-label=${`Nouveauté ${k + 1} sur ${N}`} aria-current=${k === i ? 'true' : undefined} onClick=${() => va(k)}><i aria-hidden="true"></i></button>`)}</div>
+        ${i < N - 1 ? html`<button type="button" class="qn-f" aria-label="Nouveauté suivante" onClick=${() => va(i + 1)}>${fl(true)}</button>` : html`<button type="button" class="qn-fin" onClick=${ferme}>Terminer</button>`}</div>
+      <p class="qn-aussi"><b>Et aussi :</b> Belgique, Suisse et Luxembourg, Montagne en relief net, page Volcans. Et une application mobile en préparation.</p>
     </div></div>`;
 }
 function Avis() {
