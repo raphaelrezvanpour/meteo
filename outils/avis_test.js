@@ -13,7 +13,7 @@ const UA = { mobile: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) App
 
 // un appareil = un stockage local partagé entre les chargements ; un chargement = traceur + moteur de l'avis sur la même fenêtre simulée
 const appareil = () => ({ ls: new Map(), t: 0 });
-function charge(ap, { url = 'https://embelliemeteo.com/', ua = UA.mobile, webdriver = false, bloque = () => false, cache = () => false, sansTraceur = false } = {}) {
+function charge(ap, { url = 'https://embelliemeteo.com/', ua = UA.mobile, webdriver = false, bloque = () => false, cache = () => false, sansTraceur = false, defile } = {}) {
   const u = new URL(url), H = {}, DH = {}, inter = [], minut = [], on = (o, k, f) => { (o[k] = o[k] || []).push(f); };
   const W = {
     document: { visibilityState: 'visible', referrer: '', title: 'Embellie', addEventListener: (k, f) => on(DH, k, f) },
@@ -25,7 +25,7 @@ function charge(ap, { url = 'https://embelliemeteo.com/', ua = UA.mobile, webdri
     addEventListener: (k, f) => on(H, k, f) };
   const now = () => ap.t;
   const S = sansTraceur ? { etat: 'off' } : SUIVI_FAB(W, { now });
-  const A = AVIS_FAB(W, { now, suivi: S, bloque, cache });
+  const A = AVIS_FAB(W, { now, suivi: S, bloque, cache, ...(defile ? { defile } : {}) });
   // avance de s secondes ; gestes : un toucher toutes les « gestes » secondes (0 : aucun)
   const avance = (s, gestes = 5) => { for (let k = 0; k < s; k++) { ap.t += 1000; if (gestes && k % gestes === 0) (H.pointerdown || []).forEach(f => f({}));
     for (const m of minut.splice(0)) { if (m[0] <= ap.t) m[1](); else minut.push(m); } inter.forEach(f => f()); } };
@@ -37,6 +37,13 @@ function charge(ap, { url = 'https://embelliemeteo.com/', ua = UA.mobile, webdri
   return { S, A, W, avance, attend, cache: cache_, montre, quitte, page: ch => { S.page && S.page(ch); A.page(); } };
 }
 const lu = ap => JSON.parse(ap.ls.get('embellie-avis') || 'null');
+
+// 0. (19/12) pas de bulle tant que la page n'a pas défilé d'un écran ; elle vient dès que c'est fait (après 40 s actives) ; une 2e page suffit aussi
+{ const ap = appareil(); let bas = false; const n = charge(ap, { defile: () => bas });
+  eq(n.attend(90), null, 'pas défilé : rien même après 90 s'); bas = true; eq(n.attend(3), 1, 'défilé : bulle tout de suite'); }
+{ const ap = appareil(); let bas = true; const n = charge(ap, { defile: () => bas }); n.avance(5); bas = false;
+  eq(n.attend(45), 35, 'défilé puis remonté : compte quand même (bulle à 40 s)'); }
+{ const ap = appareil(); const n = charge(ap, { defile: () => false }); n.avance(15); n.page('ville'); eq(n.attend(3), 1, '2e page sans défiler : bulle'); }
 
 // 1. visiteur ordinaire (téléphone) : 40 s d'utilisation active, jamais avant
 { const ap = appareil(), n = charge(ap);

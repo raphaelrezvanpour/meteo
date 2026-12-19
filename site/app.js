@@ -400,7 +400,8 @@ const SUIVI = (() => { try { return SUIVI_FAB(window, { ap: NATIF ? 'appli-' + N
    Moteur d'apparition, sans affichage (composant Avis plus bas ; essai : node outils/avis_test.js). La bulle se montre :
    • sur embelliemeteo.com seulement (comme le traceur), jamais pour un robot (SUIVI_ROBOT) ni sur un appareil de Raph (?moi=1, voir SUIVI) ;
    • après 40 s d'utilisation active depuis le chargement (onglet visible et geste dans la minute : le temps « actif » du traceur SUIVI, ou le même
-     compte fait ici si le traceur est refusé), ou dès la 2e page vue ; jamais dans les 10 premières secondes ;
+     compte fait ici si le traceur est refusé) ET après avoir fait défiler la page d'au moins un écran (o.defile ; 19/12, Raph : à l'arrivée elle
+     cachait la frise heure par heure), ou dès la 2e page vue ; jamais dans les 10 premières secondes ;
    • jamais sur la page d'arrivée d'une pub (utm_* ou fbclid dans l'adresse au chargement) : à une autre page de la même visite, si ;
    • pas tant que le bandeau cookies, le message de Google, une feuille de détail ou un menu plein écran est ouvert (o.bloque) ; sur mobile, elle
      s'efface tant que la frise d'une carte est dans le bas de l'écran (o.cache) ;
@@ -413,6 +414,7 @@ const AVIS_FAB = (W, o = {}) => {
   const q = new URLSearchParams(L.search || ''), hote = o.hote != null ? o.hote : /(^|\.)embelliemeteo\.com$/.test(L.hostname || '');
   const pub = [...q.keys()].some(k => /^(utm_|fbclid$)/i.test(k)), moi = q.get('moi') === '1' || (q.get('moi') !== '0' && !!lit('moi'));
   const bloque = o.bloque || (() => false), cache = o.cache || (() => false), FN = new Set(), dit = () => FN.forEach(f => f());
+  const defile = o.defile || (() => typeof W.scrollY !== 'number' || W.scrollY > (W.innerHeight || 0) * .8); let aDefile = false;   // un écran défilé au moins une fois
   let e = lit('avis') || {}; const t0 = now();
   let fin = !hote || SUIVI_ROBOT(W) || moi || !!e.fin, pages = 1, vue = false, ouvert = false, vis = false;
   // temps actif depuis le chargement : celui du traceur s'il tourne ; sinon même règle ici (onglet visible, geste dans la minute)
@@ -424,7 +426,8 @@ const AVIS_FAB = (W, o = {}) => {
   const montre = () => vue && !fin && !ouvert && !bloque() && !cache();
   const maj = () => { const v = montre(); if (v !== vis) { vis = v; dit(); } };
   const tick = () => { const ta = fin || vue ? 0 : tempsActif(); if (fin || vue) return maj(); const t = now();
-    if (t - t0 < 10e3 || !(ta >= 40e3 || pages >= 2) || (pub && pages === 1) || bloque() || cache()) return;
+    if (!aDefile) aDefile = !!defile();
+    if (t - t0 < 10e3 || !((ta >= 40e3 && aDefile) || pages >= 2) || (pub && pages === 1) || bloque() || cache()) return;
     // visite : celle du traceur (sid) ; sans traceur, 30 min sans voir la bulle = nouvelle visite
     const sid = typeof S.ids === 'function' ? S.ids().sid : null, nouvelle = sid ? sid !== e.sid : !(e.d && t - e.d < 30 * 6e4);
     if (nouvelle) { if ((e.n || 0) >= 3 && !e.o) { e.fin = 'ignoree'; ecrit('avis', e); fin = true; return; } e.n = (e.n || 0) + 1; if (sid) e.sid = sid; }
@@ -3503,7 +3506,7 @@ function HeuresV({ S: S0, c, t, setT, grand }) {
         ${pts.map((p, i) => html`<circle cx=${p[0]} cy=${p[1]} r="3" fill="#fff" stroke="url(#vmtg)" stroke-width="2"/><text x=${p[0]} y=${p[1] - 9} text-anchor="middle" font-size="14" font-weight="700" fill="#13224A">${fr(S.t[ks[i]])}°</text>`)}</svg>`)}
       ${RW(LG(IC2.p, plN ? 'Pluie, neige (mm)' : 'Pluie (mm)', plN ? 'Pluie, neige' : 'Pluie'), html`<div class="vm-row vm-pl" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${pl.map(([r, ne]) => html`<span>${r >= .1 && html`<b class=${ne ? 'ne' : ''}>${fr(Math.round(r * 10) / 10)}</b>`}<i class=${ne ? 'ne' : ''} style=${`height:${r >= .1 ? Math.max(3, Math.round(4 + 24 * Math.min(1, r / rmax))) : 2}px;${r >= .1 ? '' : 'background:#E3E8EF'}`}/></span>`)}</div>`)}
       ${(x => x && RW(LG(null, 'Risque de pluie', 'Risque'), x))(pp && ks.some(k => PR[k] != null && PR[k] >= 10 && Math.round(PR[k] / 10) * 10 <= 80) && html`<div class="vm-row vm-pp" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => { const p = PR[k]; return html`<span>${p == null || p < 10 || Math.round(p / 10) * 10 > 80 ? '' : html`<b class=${p >= 60 ? 'p3' : p >= 30 ? 'p2' : 'p1'}>${Math.round(p / 10) * 10}${NB}%</b>`}</span>`; })}</div>`)}
-      ${RW(LG(IC2.v, 'Vent et rafales', 'Vent'), html`<div class="vm-row vm-vt" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => html`<span><span class="nw"><${Fl} a=${S.a[k]}/>${S.w[k]}</span>${S.g[k] >= 40 ? html`<b class=${S.g[k] >= 70 ? 'g2' : ''}><i class="rafl">raf.</i>${S.g[k]}</b>` : html`<small><i class="rafl">raf.</i>${S.g[k]}</small>`}</span>`)}</div>`)}</div>
+      ${RW(LG(IC2.v, 'Vent et rafales', 'Vent'), html`<div class="vm-row vm-vt" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => html`<span><span class="nw"><${Fl} a=${S.a[k]}/>${S.w[k]}</span>${S.g[k] >= 50 ? html`<b class=${S.g[k] >= 70 ? 'g2' : ''}><i class="rafl">raf.</i>${S.g[k]}</b>` : html`<small><i class="rafl">raf.</i>${S.g[k]}</small>`}</span>`)}</div>`)}</div>
       ${HPV2 && HPLUS && hp ? html`<${HpPlus2} S=${S} c=${c} ks=${ks} CW=${CW} LW=${LW} grand=${grand} SEL=${HPM === 2 ? fch : null}/>` : XL && html`<div class="vm-plus" id="vm-plus">${XL.map(l => html`<div class="vm-xl"><span class="vm-xn">${l.n}<small>${l.u}</small></span></div><div class=${'vm-row vm-x' + (l.k ? ' ' + l.k : '')} style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${l.c}</div>`)}</div>`}
     </div></div></div>
     ${HPM === 2 && HPLUS && hp && html`<div class="hp-ch" role="group" aria-label="Données à afficher">${FAMS.map(([k, t]) => html`<button type="button" class="hp-c" aria-pressed=${!!fch[k]} onClick=${() => choix(k)}>${fch[k] && html`<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 5.2 4.2 7.4 8 2.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`}${t}</button>`)}</div>`}
@@ -3905,7 +3908,7 @@ function resume7(d, L, pv, z, isoV = true, Lp, Ln) {
     if (rq.length && Pq[0] === 'n' && /en fin de nuit/.test(quand7(Pq))) { pN = true; eN = `une averse n’est pas exclue ${quand7(Pq)}`; eR = `, ${Pq.length === 1 ? 'puis' : 'sinon'} ${ciel}`; }
     eau = eN ? eN + eR : rq.length ? `${ciel}, une averse n’est pas exclue ${quand7(Pq)}` : g.ra ? `${ciel}, une averse n’est pas exclue` : kJ >= 3 && !d.br ? ciel.replace(/^journée grise$/, 'journée grise mais sèche').replace(/^ciel très nuageux$/, 'ciel très nuageux mais sec') : ciel;
   }
-  // le vent : vent moyen le plus fort de la journée (créneaux du tableau) et sa direction ; rafales dès 50 km/h (le tableau les met en gras dès 40)
+  // le vent : vent moyen le plus fort de la journée (créneaux du tableau) et sa direction ; rafales dès 50 km/h (le tableau les met en couleur dès 50 aussi, en rouge dès 70 ; 40 avant le 19/12)
   const ow = L.reduce((a, o) => o.w > a.w ? o : a, L[0]), wx = ow ? ow.w : 0, gx = Math.max(0, ...L.map(o => o.gu)), dir = ow && ow.a != null && wx >= 15 ? ' ' + DE7[Math.round(ow.a / 45) % 8] : '';
   const vent = (gx >= 90 ? 'vent violent' : gx >= 70 || wx >= 50 ? 'vent fort' : wx >= 30 ? 'vent assez fort' : wx >= 15 ? 'vent modéré' : 'vent faible') + dir + (gx >= 50 ? `, rafales jusqu’à ${gx}${NB}km/h` : '');
   const ventNotable = gx >= 50 || wx >= 30;
@@ -4825,7 +4828,7 @@ const Tab7 = ({ L, nu, z, tr, k, al, mt, mo, bd, jn, nm }) => { const N = L.leng
       return C(i, y ? html`<b style=${`color:${ct}`}>${mm7(o)}</b><i style=${`height:${Math.round(4 + 26 * Math.min(1, Math.sqrt(iv / 3)))}px;background:${cb};opacity:${opq7(o)}`}/>${q != null && html`<small><span class="vh">risque </span>${q}${NB}%</small>`}${o.ln != null && !LPN1 && html`<span class="t7ln" title=${`Neige dès ${NBm(o.ln)} m`}>${FLK7}<span class="vh">neige dès </span>${NBm(o.ln)}<span class="vh"> m</span></span>`}`
         : rq7s(o) != null ? html`<span class="t7pq">${GT7}<span class="vh">pas de pluie prévue, risque </span>${rq7s(o)}${NB}%</span>` : html`<span class="vh">sec</span>`); })}
       ${sec && html`<span class="t7sec" aria-hidden="true">Pas de pluie</span>`}`)}
-    ${R('t7fv', html`Vent <small>km/h</small>`, L.map((o, i) => C(i, html`<span class="nw">${o.a != null && html`<${Fl} a=${o.a}/>`}<b>${o.w}</b></span>${o.gu >= 40 ? html`<b class=${'t7rb' + (o.gu >= 70 ? ' g2' : '')}><i class="rafl">raf.</i>${o.gu}</b>` : html`<small class="t7rf">raf. ${o.gu}</small>`}`)), 1)}
+    ${R('t7fv', html`Vent <small>km/h</small>`, L.map((o, i) => C(i, html`<span class="nw">${o.a != null && html`<${Fl} a=${o.a}/>`}<b>${o.w}</b></span>${o.gu >= 50 ? html`<b class=${'t7rb' + (o.gu >= 70 ? ' g2' : '')}><i class="rafl">raf.</i>${o.gu}</b>` : html`<small class="t7rf">raf. ${o.gu}</small>`}`)), 1)}
     ${NL && R('t7fg t7fn', html`Neige dès <small>m</small>`, NL.map((x, i) => C(i, nlC7(x), (x.k === 'n' ? ' t7ns' : x.k === 'm' ? ' t7nm' : '') + (x.a ? ' t7na' : '') + (x.e ? ' t7ne' : ''))), 1)}
     ${iso && R('t7fg', html`Iso 0 <small>m</small>`, L.map((o, i) => C(i, html`<${Iso7} o=${o} z=${z}/>`)), 1)}
     ${R('t7fg t7fz', html`Pression <small>hPa</small>`, L.map((o, i) => C(i, o.pm == null ? '–' : Math.round(o.pm))), 1)}</div>
@@ -4841,7 +4844,7 @@ const LEG7 = html`<details class="t7leg t7lg"><summary>Comment lire ce tableau ?
   <li>${LEG7SW('#4E8FEA')}${LEG7SW('#B7A2FF')}<b>Barres</b> : pluie (bleu) ou neige (lavande) sur le créneau, en mm d’eau, plus pâles quand elle est peu probable ; risque en % quand il est incertain.</li>
   <li><b>Petite goutte</b> : risque de pluie alors que rien n’est prévu (dès 50${NB}%, écrit dans la ligne pluie).</li>
   ${LPN1 ? html`<li><b>Neige dès</b> (régions de montagne) : altitude à partir de laquelle il tombe surtout de la neige, écrite à chaque créneau où il tombe quelque chose ; <b>case lavande avec un flocon</b> : il neige au niveau du lieu (plus pâle : pluie et neige mêlées).</li>` : html`<li><b>Flocon</b> (régions de montagne) : « neige dès », en mètres, altitude à partir de laquelle il tombe surtout de la neige ; pluie et neige mêlées sur environ 250${NB}m en dessous, pluie plus bas (d’après AROME tant qu’il la donne, environ deux jours, puis estimée 300 à 375${NB}m sous l’iso 0).</li>`}
-  <li><b>Vent</b> : moyen et rafales en km/h (flèche : vers où il souffle), en couleur dès 40${NB}km/h de rafales.</li>
+  <li><b>Vent</b> : moyen et rafales en km/h (flèche : vers où il souffle), rafales en orange dès 50${NB}km/h, en rouge dès 70.</li>
   <li><b>Iso 0</b> : altitude où l’air passe sous 0${NB}°C, montrée seulement quand elle passe à moins de 1${NB}500${NB}m au-dessus du lieu ; « inversion » dessous : il fait plus doux en altitude qu’au lieu (air froid piégé au sol), qu’il gèle ou non au lieu.</li>
   <li><b>Pression</b> : au niveau de la mer (hPa).</li>
   ${NUV === 'a' && html`<li>${LEG7SW('#7D8696')}${LEG7SW('#AEBCD3')}<b>Nuages</b> : part du ciel couverte ; foncé, les nuages qui cachent le soleil (bas et moyens), clair, le voile d’altitude qui le laisse passer.</li>`}${NUV === 'b' && html`<li><b>Nuages hauts, moyens, bas</b> : part du ciel couverte par chaque étage, en % ; plus la case est foncée, plus l’étage est couvert. Les nuages hauts (voiles d’altitude) laissent passer le soleil.</li>`}
