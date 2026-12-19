@@ -760,7 +760,7 @@ def complements():
     try:
         # 18/12 : +29 085 points = mémoire épuisée dans l'étape « melange » (runner arrêté, code 143, collectes arrêtées de suite) : coupé tant que la
         # collecte n'est pas allégée (HAMEAUX=1 pour les remettre) ; les lieux-dits restent cherchables, leur prévision propre manque d'ici là
-        if os.environ.get('HAMEAUX') == '1' and os.path.exists(f'{d}/hameaux.json'): h = json.load(open(f'{d}/hameaux.json')).get('c', []); co += h; print('villages et lieux-dits avec leur ligne :', len(h), flush=True)
+        if os.environ.get('HAMEAUX', '1') == '1' and os.path.exists(f'{d}/hameaux.json'): h = json.load(open(f'{d}/hameaux.json')).get('c', []); co += h; print('villages et lieux-dits avec leur ligne :', len(h), flush=True)
         elif os.path.exists(f'{d}/hameaux.json'): print('villages et lieux-dits : lignes propres coupées (mémoire), HAMEAUX=1 pour les remettre', flush=True)
     except Exception as e: print('villages et lieux-dits illisibles :', repr(e)[:150], flush=True)
     return co, so
