@@ -913,6 +913,15 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       if (j !== rienJ || fini || p0 !== S.p) return;
       e.innerHTML = `<strong>Pas d’orage prévu à cette heure</strong>${k != null ? `<span>Prochain risque : <button type="button" data-h="${k}">${quand(k)}</button></span>` : `<span>Aucun risque d’orage d’ici ${quand(TMAX())}</span>`}`; e.hidden = false; }
     // lecture au point : valeurs de la carte affichée sous le curseur ou le doigt (grille de 0,25°), à l'heure la plus proche ; suit l'échéance
+    // température au point : lue dans le champ fin (fin_t2m_hXX.webp, ~4 km, ramené au relief réel hors AROME) au lieu de la grille de 0,25°, pour que la
+    // bulle dise la couleur sous le doigt (19/12, Raph). Image sans perte en niveaux de gris, gardée décodée par échéance.
+    const FINPX = {}, finPx = h => FINPX[h] || (FINPX[h] = fetch(`${BASE}fin_t2m_h${pad(h)}.webp${VQ}`).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+      .then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).then(im => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+        const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, im.width, im.height).data, g = new Uint8Array(im.width * im.height);
+        for (let i = 0; i < g.length; i++) g[i] = d[4 * i]; return { g, w: im.width, h: im.height }; }).catch(e => { delete FINPX[h]; throw e; }));
+    const tFin = async (h, pt) => { const fc = IX.fin && IX.fin.cartes && IX.fin.cartes.t2m; if (!fc || !IX.H) return null; const F = await finPx(h), [f, o] = fc, cx = pt.x * F.w / IX.W - .5, cy = pt.y * F.h / IX.H - .5;
+      if (!(cx >= 0 && cy >= 0 && cx <= F.w - 1 && cy <= F.h - 1)) return null; const x0 = Math.min(F.w - 2, Math.floor(cx)), y0 = Math.min(F.h - 2, Math.floor(cy)), a = cx - x0, e = cy - y0, q = (xx, yy) => F.g[yy * F.w + xx];
+      return ((q(x0, y0) * (1 - a) + q(x0 + 1, y0) * a) * (1 - e) + (q(x0, y0 + 1) * (1 - a) + q(x0 + 1, y0 + 1) * a) * e + .5) / f + o; };
     const valeurs = h => { const vn = PARS[S.p].val || S.p, q = vn + h; return VAL[q] || (VAL[q] = fetch(`${BASE}val_${vn}_h${pad(h)}.bin${VQ}`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => new Int16Array(b)).catch(e => { delete VAL[q]; throw e; })); };
     // « Pluie verglaçante possible » : seule la 4e couche de val_precip sert (pluie sur sol gelé) ; on ne demande que ce quart du fichier (11 Ko au lieu de 43 Ko
     // à chaque heure de la lecture). Si le serveur ne sait pas servir un morceau (ou si le fichier complet est déjà là), le fichier entier, comme avant.
@@ -927,13 +936,14 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     async function point() {
       const pt = S.pt, h = clePt(S.t), p0 = S.p, t = S.t; hPt = h; let V;
       try { if (cuOn()) { const [x, y] = await Promise.all([valT(t), valT(S.t0)]); V = x.map((v, i) => Math.max(0, v - y[i])); } else V = await valeurs(PRE(t + PASM() / 2)); } catch { return; }
+      let vF = null; if (S.p === 't2m' && !cuOn()) try { vF = await tFin(PRE(t + PASM() / 2), pt); } catch { }
       if (fini || pt !== S.pt || h !== clePt(S.t) || p0 !== S.p) return;
       const [lo0, lo1, , la1] = IX.fenetre, sc = IX.W / (lo1 - lo0), { pas, nlat, nlon } = IX.valeurs, b = $('pt');
       const lon = lo0 + pt.x / sc, lat = Math.atan(Math.sinh((my(la1) - pt.y / sc) * Math.PI / 180)) * 180 / Math.PI, fj = (la1 - lat) / pas, fi = (lon - lo0) / pas;
       if (fj < 0 || fi < 0 || fj > nlat - 1 || fi > nlon - 1) { b.hidden = true; return; }
       const j = Math.min(nlat - 2, Math.floor(fj)), i = Math.min(nlon - 2, Math.floor(fi)), u = fj - j, w = fi - i;
       const v = c => { const o = c * nlat * nlon, q = (jj, ii) => V[o + jj * nlon + ii]; return (q(j, i) * (1 - u) + q(j + 1, i) * u) * (1 - w) + (q(j, i + 1) * (1 - u) + q(j + 1, i + 1) * u) * w; };
-      const Lg = PARS[S.p].v(Array.from({ length: Math.round(V.length / (nlat * nlon)) }, (_, c) => v(c))), pe = periode(S.p);   // cumuls et neige : la période en tête (« De mer. 21 h à sam. 7 h »)
+      const Lg = PARS[S.p].v(Array.from({ length: Math.round(V.length / (nlat * nlon)) }, (_, c) => c === 0 && vF != null ? vF * 10 : v(c))), pe = periode(S.p);   // cumuls et neige : la période en tête (« De mer. 21 h à sam. 7 h »)
       b.hidden = false; b.classList.toggle('mo-ptc', !!PARS[S.p].depuis); b.innerHTML = (pe ? `<p class="mo-ph">${pe}</p>` : '') + Lg.map(([n, t], i) => `<div${i ? n ? '' : ' class="mo-ps"' : ' class="on"'}><span>${n}</span><b>${t}</b></div>`).join('');
       const svg = $('haut'), Mx = svg.getScreenCTM(), s = svg.createSVGPoint(); s.x = pt.x; s.y = pt.y; const e = s.matrixTransform(Mx), m = $('map').getBoundingClientRect();   // position recalculée depuis la carte : juste même après un défilement
       let X = e.x - m.left + 14, Y = e.y - m.top + 14; if (X + 190 > m.width) X -= 204; if (Y + 90 > m.height) Y -= 104; b.style.left = X + 'px'; b.style.top = Y + 'px';
