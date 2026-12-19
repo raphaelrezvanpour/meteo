@@ -6,8 +6,9 @@ mod = sys.argv[1] if len(sys.argv) > 1 else 'GFS'
 def slide(pg, h):
     pg.evaluate("""h => { const s = document.querySelector('input[type=range]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(s, h); s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }""", h)
 def cap(pg, nom):
-    pg.wait_for_timeout(9000); b = pg.screenshot(type='jpeg', quality=72, clip={'x': 330, 'y': 70, 'width': 970, 'height': 760}, timeout=60000)
-    print(f'CAPTURE {nom} ' + base64.b64encode(b).decode())
+    pg.wait_for_timeout(9000); b = pg.screenshot(type='jpeg', quality=60, clip={'x': 330, 'y': 70, 'width': 970, 'height': 760}, timeout=60000)
+    s = base64.b64encode(b).decode()
+    for k in range(0, len(s), 3000): print(f'CAP {nom} {k // 3000:04d} {s[k:k + 3000]}', flush=True)
 with sync_playwright() as p:
     nav = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
     ctx = nav.new_context(viewport={'width': 1300, 'height': 850}, locale='fr-FR', timezone_id='Europe/Paris', service_workers='block'); pg = ctx.new_page(); E = []
