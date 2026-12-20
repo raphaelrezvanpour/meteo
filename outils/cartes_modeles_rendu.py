@@ -322,8 +322,14 @@ for f in sorted((x for x in os.listdir(SRC) if x.startswith('h') and x.endswith(
             for k in [k for k in CMIH if k < h - 30]: CMIH.pop(k); CMVH.pop(k, None)
         else: fincl('neigefr', h, fr); frv = None   # cartes nettes : seulement les valeurs (fin_neigefr), coloriées par la page
     if 'sd' in d:
-        sdc = np.clip(np.nan_to_num(f32('sd')), 0, None); CARTES.add('neigesol'); fincl('neigesol', h, sdc)
-        valeurs('neigesol', h, [(sdc, H2, 10), (fr if fr is not None and fr.shape == sdc.shape else np.zeros_like(sdc), H2, 10)] if not (NREL and fr is not None and frv is not None) else [(point(sdc, H2), None, 10), (frv, None, 10)])
+        sdc = np.clip(np.nan_to_num(f32('sd')), 0, None); CARTES.add('neigesol'); sdv = None
+        # 20/12 (Raph) : neige au sol ramenée au relief réel (modèles à maille grossière, NREL) : l'épaisseur du modèle vaut pour le relief lissé de sa case ;
+        # facteur 1 + (relief réel − relief du modèle) / 600 m, entre 0 et 3 : fonds de vallée 600 m sous la case sans neige, sommets jusqu'à 3 fois plus
+        if NREL and ZIm is not None:
+            fz = lambda a, b: np.clip(1 + (a - b) / 600, 0, 3)
+            fincl_img('neigesol', h, ech(comble(sdc, H2), 2) * fz(ZI2, ZIm2)); sdv = point(sdc, H2) * fz(ZV, ZVm)
+        else: fincl('neigesol', h, sdc)
+        valeurs('neigesol', h, [(sdc, H2, 10) if sdv is None else (sdv, None, 10), (fr if fr is not None and fr.shape == sdc.shape else np.zeros_like(sdc), H2, 10) if not (NREL and fr is not None and frv is not None) else (frv, None, 10)])
     elif 'neigesol' in CARTES: J['manque'].append('neigesol')
     if fr is not None:
         if NREL and frv is not None: valeurs('neigefr', h, [(frv, None, 10), (point(np.clip(np.nan_to_num(f32('sd')), 0, None), H1) if 'sd' in d and d['sd'].shape == fr.shape else np.zeros_like(frv), None, 10)])
