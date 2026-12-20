@@ -116,7 +116,7 @@ const lib = E => LIB || (LIB = (() => {
 .sx-dg{margin-top:22px;display:flex;flex-direction:column;align-items:flex-start;gap:6px}.sx-dg button{border:0;background:none;padding:6px 4px;font-size:15px;font-weight:600;color:#C0392B}
 .sx-dg .sx-mu{color:#5B6883;font-weight:500;font-size:14px;text-decoration:underline}
 .sx-conf{margin-top:10px;padding:14px;border-radius:14px;background:#FFF5F4;border:1px solid #F3C7C2}.sx-conf p{font-size:14px;line-height:1.45;margin-bottom:10px}
-.sx-conf .sx-cta{background:#C0392B}
+.sx-dg .sx-conf .sx-cta{width:100%;min-height:50px;padding:0 16px;border-radius:14px;background:#C0392B;color:#fff;font-size:15px;font-weight:700}
 .sx-att{display:flex;align-items:center;gap:10px;margin-top:20px;color:#4A5875}.sx-att i{width:18px;height:18px;border-radius:999px;border:2.5px solid #C9D6F0;border-top-color:#1F5FD6;animation:sxr .9s linear infinite}
 @keyframes sxr{to{transform:rotate(360deg)}}
 .sx-rsm{display:flex;align-items:center;gap:12px;margin-top:18px;padding:14px;border-radius:16px;background:#F7F9FC;border:1px solid #E6EAF1}
