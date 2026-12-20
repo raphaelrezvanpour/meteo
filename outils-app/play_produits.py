@@ -74,7 +74,7 @@ for k, c in ABOS.items():
         print('déjà actif', pid)
 
 # ---------- une seule fois (nouvelle API des produits ponctuels) ----------
-r = S.get(f'{API}/onetimeproducts', params={'pageSize': 100}); ok(r, 'liste produits')
+r = S.get(f'{API}/oneTimeProducts', params={'pageSize': 100}); ok(r, 'liste produits')
 existants = {p['productId']: p for p in J(r).get('oneTimeProducts', [])} if r.ok else {}
 for k, c in UNE.items():
     pid = PREF + k
@@ -89,7 +89,7 @@ for k, c in UNE.items():
                                'description': f'Soutien à Embellie pour {d}, une seule fois : plus aucune pub, rien ne se renouvelle.'}],
                  'purchaseOptions': [{'purchaseOptionId': 'achat', 'buyOption': {'legacyCompatible': True, 'multiQuantityEnabled': False},
                                       'regionalPricingAndAvailabilityConfigs': regions}]}
-        r = S.patch(f'{API}/onetimeproducts/{pid}', params={'allowMissing': 'true', 'regionsVersion.version': rv,
+        r = S.patch(f'{API}/oneTimeProducts/{pid}', params={'allowMissing': 'true', 'regionsVersion.version': rv,
                     'updateMask': 'listings,purchaseOptions'}, json=corps)
         if not ok(r, 'création ' + pid): erreurs += 1; continue
         print('créé', pid)
@@ -97,7 +97,7 @@ for k, c in UNE.items():
     po = (existants[pid].get('purchaseOptions') or [{}])[0]
     if po.get('state') == 'ACTIVE':
         print('déjà actif', pid); continue
-    r = S.post(f'{API}/onetimeproducts/{pid}/purchaseOptions:batchUpdateStates', json={'requests': [
+    r = S.post(f'{API}/oneTimeProducts/{pid}/purchaseOptions:batchUpdateStates', json={'requests': [
         {'activatePurchaseOptionRequest': {'packageName': PKG, 'productId': pid, 'purchaseOptionId': 'achat'}}]})
     if ok(r, 'activation ' + pid): print('activé', pid)
     else: erreurs += 1
