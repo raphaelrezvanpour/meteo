@@ -58,6 +58,8 @@ def calme(now): h = loc(now).hour; return h >= NUIT[0] or h < NUIT[1]
 # ---------- décodage (mêmes formules que site/app.js, DEC) ----------
 DEC = {'t': lambda b: b / 3 - 40, 'r': lambda b: (math.exp(b / 255 * math.log(501)) - 1) / 10, 'tp': lambda b: (math.exp(b / 255 * math.log(2001)) - 1) / 10, 'g': lambda b: b}
 DEC['n'] = DEC['gl'] = DEC['r']
+INCONNU = 255   # octet « sans donnée » des images c/<dép>.webp (20/12 : lu comme 255 km/h de rafales, alertes absurdes envoyées à 20 h)
+RAF_MAX, NEIGE_MAX, T_BORNES = 200, 100, (-40, 45)   # au-delà : valeur impossible, pas d'alerte (km/h, cm sur l'épisode, °C)
 def CMM(t):   # cm de neige par mm d'eau selon la température (site : CMM)
     X, Y = [-15, -8, -3, 0, 1], [1.5, 1.25, 1, .75, .6]
     if t is None: return .75
@@ -142,19 +144,31 @@ class Meteo:
                 self.images[dep] = np.asarray(Image.open(io.BytesIO(b)).convert('RGB'))[:, :, 0] if b else None
             im = self.images[dep]
             if im is None or row >= im.shape[0]: return None
+            if not self.signature_ok(dep, im): return None
             px, p, cm = im[row].astype(float), 0, P['communes']
             o = {'j': {}}
             for k in cm['cles']:
-                if k in ('r', 'n', 'g', 't'): o[k] = [DEC[k](b) for b in px[p:p + NH]]
+                if k in ('r', 'n', 'g', 't'): o[k] = [math.nan if b == INCONNU else DEC[k](b) for b in px[p:p + NH]]
                 p += NH
             np_ = len(J.get('pas', []))
             for k in cm['jcles']:
-                if k in ('t', 'tp', 'g'): o['j'][k] = [DEC[k](b) for b in px[p:p + np_]]
+                if k in ('t', 'tp', 'g'): o['j'][k] = [math.nan if b == INCONNU else DEC[k](b) for b in px[p:p + np_]]
                 p += np_
         o['h0'] = run   # r, n, g : heure [h0+j, h0+j+1] ; t : instant h0+j+1
         o['jt'] = [lit_t(J['run']) + dt.timedelta(hours=h) for h in J.get('pas', [])] if J.get('run') else []
         self.series[v['id']] = o
         return o
+    def signature_ok(self, dep, im):
+        """20/12 : la dernière ligne de c/<dép>.webp (collecte.signature : « EMB1 », run AROME, heures, run et pas des jours, nombre de colonnes) doit
+        correspondre à previsions.json, sinon on lirait les colonnes au mauvais endroit (prévision et images d'un autre calcul) : pas d'alerte pour ce département."""
+        if not hasattr(self, 'sig'): self.sig = {}
+        if dep in self.sig: return self.sig[dep]
+        P, J, C = self.P, self.P.get('jours') or {}, self.P['communes']; r = im[-1].astype(int).tolist()
+        t = lambda x: [int(x[2:4]), int(x[5:7]), int(x[8:10]), int(x[11:13])]
+        ok = (r[:4] == [69, 77, 66, 49] and r[4:8] == t(P['run']) and r[8] == P['heures'] and (not J.get('run') or (r[10:14] == t(J['run']) and r[14] == len(J.get('pas', []))))
+              and r[21] == len(C['cles']) and r[22] == (len(C['jcles']) if J else 0))
+        if not ok: print(f'  c/{dep}.webp : signature différente de previsions.json (autre calcul) : pas d’alerte pour ce département', r[:22])
+        self.sig[dep] = ok; return ok
     def pluie1h(self, v, now):
         """pluie dans l'heure (radar + prévision immédiate) : liste (instant, mm/h) à partir du pas en cours, ou None si trop vieux."""
         Q = self.Q
@@ -206,14 +220,21 @@ def heures(S, now, fin):
         a = h0 + dt.timedelta(hours=j)
         if a + dt.timedelta(hours=1) <= now or a >= fin: continue
         t = S['t'][j] if S.get('t') and j < len(S['t']) else None
-        L.append((a, S['r'][j], S['n'][j] if S.get('n') else 0, S['g'][j] if S.get('g') else 0, t, 1))
+        if t is not None and not (T_BORNES[0] <= t <= T_BORNES[1]): t = None   # inconnu ou impossible
+        ok = lambda x: x if x is not None and math.isfinite(x) else 0.
+        L.append((a, ok(S['r'][j]), ok(S['n'][j]) if S.get('n') else 0, ok(S['g'][j]) if S.get('g') else 0, t, 1))
     der = h0 + dt.timedelta(hours=len(S.get('r') or []))
     J = S.get('j') or {}
     for k, tk in enumerate(S.get('jt') or []):
         a = tk - dt.timedelta(hours=3)
         if tk <= max(now, der) or a >= fin or k >= len(J.get('t', [])): continue
-        t, tp = J['t'][k], J.get('tp', [0] * (k + 1))[k] or 0
-        L.append((a, tp, tp * NEI(t), (J.get('g') or [0] * (k + 1))[k] or 0, t, 3))
+        # tp est le CUMUL depuis le début des jours (comme le lit le site) : l'eau du pas est la différence avec le pas d'avant (20/12 : additionner
+        # les cumuls gonflait la neige annoncée)
+        T_ = J.get('tp') or []; c1 = T_[k] if k < len(T_) else math.nan; c0 = T_[k - 1] if 0 < k <= len(T_) else 0.
+        tp = max(0., c1 - c0) if math.isfinite(c1) and math.isfinite(c0) else 0.
+        t = J['t'][k]; t = t if t is not None and math.isfinite(t) and T_BORNES[0] <= t <= T_BORNES[1] else None
+        g = (J.get('g') or [0] * (k + 1))[k]; g = g if g is not None and math.isfinite(g) else 0.
+        L.append((a, tp, tp * NEI(t) if t is not None else 0., g, t, 3))
     return L
 
 def regle_pluie(v, s, M, now, E):
@@ -258,7 +279,8 @@ def regle_neige(v, s, M, now, E):
     H = [x for x in heures(S, now, fin) if x[0] >= now - dt.timedelta(hours=1)]
     cm = [(x[0], x[2] * CMM(x[4])) for x in H]
     tot = sum(c for _, c in cm)
-    if tot < SEUILS['neige'][s]: return None
+    if not math.isfinite(tot) or tot < SEUILS['neige'][s]: return None
+    if tot > NEIGE_MAX: print(f'  neige {v["n"]} : {tot:.0f} cm, impossible : pas d’alerte'); return None
     deb = next(a for a, c in cm if c >= .1) if any(c >= .1 for _, c in cm) else cm[0][0]
     if not (18 <= l.hour < 22) and deb < now + dt.timedelta(hours=1): return None
     ld = loc(deb)
@@ -299,6 +321,7 @@ def regle_vent(v, s, M, now, E):
         if H[k][3] >= seuil: f = k
         k += 1
     mx = max(x[3] for x in H[i:f + 1])
+    if mx > RAF_MAX: print(f'  vent {v["n"]} : {mx:.0f} km/h, impossible : pas d’alerte'); return None
     fin = H[f][0] + dt.timedelta(hours=1)
     deb = H[i][0]
     quand = 'dès maintenant' if deb <= now + dt.timedelta(minutes=30) else 'à partir de ' + moment(deb, now)
