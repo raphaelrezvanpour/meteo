@@ -5274,8 +5274,13 @@ const evDiff = (K, ref) => { const out = [], net = (a, b, s) => Math.abs(b - a) 
   const mm = v => v < .2 ? 'pas de pluie' : `${cu(v)}${NB}mm`, cm = v => v < .2 ? 'pas de neige' : `${cu(v)}${NB}mm`, dg = v => `${fr(Math.round(v))}°`;
   // maxi et mini : ceux du tableau (evTab) ; relevé d'avant ce changement (5 valeurs, maxi et mini des heures) : températures non comparées
   K.forEach((d, i) => { const o = ref[d.p.k]; if (!o) return; const [, , p1, n0, g1] = o, n1 = o[7] === 1 ? n0 : r1(n0 * CM1), tb = o.length >= 7, [h1, l1] = tb ? [o[5], o[6]] : [NaN, NaN], [h2, l2] = evTab(d, i), p2 = r1(d.rn || 0), n2 = r1(d.sn || 0), g2 = d.g ?? null, L = [];
-    if (net(n1, n2, 2 * CM1) || Math.min(n1, n2) < .2 && Math.max(n1, n2) >= CM1) L.push({ c: n2 > n1 ? 'nei' : 'nei0', v: `${cm(n2)} au lieu de ${n1 < .2 ? 'rien' : cm(n1)}` });
-    if (net(p1, p2, 3) || Math.min(p1, p2) < .5 && Math.max(p1, p2) >= 2) L.push({ c: p2 > p1 ? 'hum' : 'sec', v: `${mm(p2)} au lieu de ${mm(p1)}` });
+    // 20/12 (remarque de Raph) : « plus humide / plus sec » jugé sur le TOTAL (pluie + neige en eau), plus sur la seule pluie : de la neige qui passe en pluie
+    // n'est plus annoncée « plus humide » si le total n'a pas bougé ; c'est alors « moins de neige … de la pluie à la place » (ou l'inverse)
+    const t1 = r1(p1 + n1), t2 = r1(p2 + n2), avN = Math.max(n1, n2) >= .2, totN = net(t1, t2, 3) || Math.min(t1, t2) < .5 && Math.max(t1, t2) >= 2;
+    if (net(n1, n2, 2 * CM1) || Math.min(n1, n2) < .2 && Math.max(n1, n2) >= CM1) {
+      const bas = n2 < n1, bascule = !totN && (bas ? p2 - p1 : p1 - p2) >= 1;
+      L.push({ c: n2 > n1 ? 'nei' : 'nei0', v: `${n2 < .2 ? 'pas de neige' : `${cu(n2)}${NB}mm d’eau en neige`} au lieu de ${n1 < .2 ? 'rien' : cm(n1)}${bascule ? (bas ? ', de la pluie à la place' : ', à la place de la pluie') : ''}` }); }
+    if (totN) L.push({ c: t2 > t1 ? 'hum' : 'sec', v: avN ? `${t2 < .2 ? 'rien' : `${cu(t2)}${NB}mm`} au total au lieu de ${t1 < .2 ? 'rien' : `${cu(t1)}${NB}mm`}` : `${mm(t2)} au lieu de ${mm(t1)}` });
     const dh = Math.round(h2) - Math.round(h1), dl = Math.round(l2) - Math.round(l1);
     if (Math.abs(dh) >= 2) L.push({ c: dh > 0 ? (dh >= 3 ? 'dx' : 'dx1') : (dh <= -3 ? 'fr' : 'fr1'), v: `max ${dg(h2)} au lieu de ${dg(h1)}` });
     if (g1 != null && g2 != null && Math.abs(g2 - g1) >= 15 && Math.max(g1, g2) >= 40) L.push({ c: g2 > g1 ? 'vt' : 'vt0', v: `rafales à ${g2}${NB}km/h au lieu de ${g1}` });
