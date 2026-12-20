@@ -697,19 +697,28 @@ def caler_bra(cm, R, log, stations=None):
             if hs is None or not (s <= la <= n and o <= lo <= e) or (now - t).total_seconds() > 36 * 3600: continue
             c = int((lo - o) / (e - o) * W); r_ = int((_my(n) - _my(la)) / (_my(n) - _my(s)) * H)
             if not (0 <= r_ < H and 0 <= c < W) or not terre[r_, c]: continue
-            ST.append((la, lo, zs_, float(hs), r_, c))
+            hv = (x.get('h') or [None, None])[-2] if isinstance(x.get('h'), list) and len(x.get('h')) >= 2 else None
+            ST.append((la, lo, zs_, float(hs), r_, c, None if hv is None else float(hv), x.get('n')))
         if ST:
             # attendu : même calcul que la carte, à l'altitude de la station ; on le reprend sur la carte (pixel de la station) puis on corrige de l'écart d'altitude
             # par la pente locale du profil (dérivée de la carte selon l'altitude dans un voisinage de 3 km)
             Hc, Wc = H // 4, W // 4; zc = nzoom(z, (Hc / H, Wc / W), order=1)
             la_c = _iy(_my(n) - (np.arange(Hc) + .5) / Hc * (_my(n) - _my(s))); lo_c = o + (np.arange(Wc) + .5) / Wc * (e - o)
             LA_, LO_ = np.meshgrid(la_c, lo_c, indexing='ij'); S_ = np.zeros((Hc, Wc), 'f4'); Wt = np.zeros((Hc, Wc), 'f4'); n_ok = 0
-            for la, lo, zs_, hs, r_, c in ST:
+            # 20/12 (Raph : Col de Porte à 0 cm le soir d'une chute de 10-15 cm) : un 0 cm qui ne bouge pas depuis la veille, alors que la carte attend
+            # au moins 5 cm à cette altitude ET qu'une station à moins de 30 km a pris au moins 3 cm en 24 h, n'est pas crédible (capteur, neige soufflée) :
+            # il ne fait plus baisser la carte (NEIGE_ZERO=0 : règle d'avant, pour les essais)
+            gagne = [(la, lo) for la, lo, zs_, hs, r_, c, hv, nm in ST if hv is not None and hs - hv >= 3]
+            ecartes = []
+            for la, lo, zs_, hs, r_, c, hv, nm in ST:
                 # valeur attendue à l'altitude de la station : pixels proches (± 1,5 km) d'altitude voisine (± 150 m), sinon le pixel même
                 rr = slice(max(0, r_ - 5), r_ + 6); cc = slice(max(0, c - 5), c + 6); Z_ = z[rr, cc]; V_ = out[rr, cc]; ok_ = np.isfinite(V_) & (np.abs(Z_ - zs_) <= 150)
                 att = float(np.median(V_[ok_])) if ok_.any() else float(out[r_, c]) if np.isfinite(out[r_, c]) else None
                 if att is None: continue
                 if hs < 1 and att < 3: continue   # pas de neige ni mesurée ni attendue : rien à corriger
+                if (os.environ.get('NEIGE_ZERO', '1') != '0' and hs < 1 and (hv is None or hv < 1) and att >= 5
+                        and any(((g[0] - la) * 111.32) ** 2 + ((g[1] - lo) * 111.32 * math.cos(math.radians(la))) ** 2 < 30 ** 2 for g in gagne)):
+                    ecartes.append(nm); continue
                 lr = math.log(min(2., max(.5, (hs + 5) / (att + 5))))
                 d2 = ((LA_ - la) * 111.32) ** 2 + ((LO_ - lo) * 111.32 * math.cos(math.radians(la))) ** 2
                 wk = np.exp(-d2 / 12 ** 2 - ((zc - zs_) / 500) ** 2) * (d2 < 30 ** 2)
@@ -717,6 +726,7 @@ def caler_bra(cm, R, log, stations=None):
             f = np.exp(S_ / (Wt + .5)).astype('f4'); f = nzoom(f, (H / Hc, W / Wc), order=1, grid_mode=True, mode='nearest')[:H, :W]
             if f.shape != out.shape: f = np.pad(f, ((0, H - f.shape[0]), (0, W - f.shape[1])), mode='edge')
             out = np.where(np.isfinite(out), out * f, out); info['mesures'] = n_ok
+            if ecartes: log('carte France : 0 cm non crédibles écartés :', ecartes[:20]); info['ecartes'] = ecartes
     log('carte France : bulletins', len(vus), 'massifs (', info['date'], ') ; mesures', info['mesures'], '; part bulletin', round(float((a > .5).sum() / max(1, terre.sum())), 3))
     return out, a, info
 def carte_france(SORTIE, CACHE, log, stations=None):
