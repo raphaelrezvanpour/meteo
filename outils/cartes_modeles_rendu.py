@@ -121,8 +121,14 @@ def releve(la, lo, lisse=0.):
     v = map_coordinates(e, [i, j], order=1, mode='nearest'); dans = (i >= 2) & (i <= e.shape[0] - 3) & (j >= 2) & (j <= e.shape[1] - 3)
     w = map_coordinates(a, [(55.4 - la) / .05, (lo + 12) / .05], order=1, mode='constant', cval=0)
     return np.where(dans, v, w)
-def t2_relief(la, lo, t2, NT, NZ):
-    """T 2 m du modèle (°C, grille native) ramenée à l'altitude réelle des points (la, lo) avec le profil NT (°C) / NZ (m) (niveaux du bas vers le haut)."""
+def fonte(dz, T):
+    """Couche de fonte (20/12, même règle que modeles.rechauffement_neige du site, mesurée sur 311 stations des Alpes et du Jura) : sous le relief du modèle
+    (dz > 0, m), quand il précipite et qu'il fait au plus 3 °C au relief, 0,25 °C / 100 m sur les 300 premiers mètres puis 0,6 °C / 100 m.
+    Renvoie (réchauffement °C, f) : f = 1 jusqu'à 3 °C, 0 dès 5 °C."""
+    d = np.clip(dz, 0, None); return .0025 * np.minimum(d, 300.) + .006 * np.maximum(d - 300., 0.), np.clip((5. - T) / 2., 0., 1.)
+def t2_relief(la, lo, t2, NT, NZ, pl=None):
+    """T 2 m du modèle (°C, grille native) ramenée à l'altitude réelle des points (la, lo) avec le profil NT (°C) / NZ (m) (niveaux du bas vers le haut).
+    pl (mm/h, même grille que t2) : sous le relief du modèle, quand il précipite, réchauffement plafonné par la couche de fonte (voir fonte)."""
     gl, go = axes(t2); R, C = (la - gl[0]) / (gl[1] - gl[0]), (lo - go[0]) / (go[1] - go[0])
     s = lambda Z: map_coordinates(np.nan_to_num(Z.astype('f4')), [R, C], order=1, mode='nearest')
     T0 = s(t2); hr = releve(la, lo); hs = releve(la, lo, .44 * res(t2))
@@ -134,6 +140,8 @@ def t2_relief(la, lo, t2, NT, NZ):
         ph, pt = np.where(ok, zk, ph), np.where(ok, tk, pt)
     out = np.where(np.isnan(out) & (hr > ph), pt, out)
     Lb = np.clip(np.nan_to_num(Lb, nan=.0065), -.008, .0098); out = np.where(hr < hs, T0 + Lb * (hs - hr), out)
+    if pl is not None and np.shape(pl) == np.shape(t2):   # 20/12 : couche de fonte
+        Rn, fn = fonte(hs - hr, T0); cor = out - T0; out = np.where((s(pl) >= .5) & (hr < hs), T0 + cor - fn * np.maximum(cor - Rn, 0), out)
     return T0 + np.clip(np.nan_to_num(out - T0), -10, 10)
 def fin_v(carte, h, v):
     """Comme fin, avec le champ déjà sur la grille fine (LATF × LONF)."""
@@ -267,15 +275,16 @@ for f in sorted((x for x in os.listdir(SRC) if x.startswith('h') and x.endswith(
         t1, s1, g1 = (np.clip(np.nan_to_num(f32(k)), 0, None) for k in ('htp', 'hsn', 'hgr')); r1 = np.clip(t1 - s1 - g1, 0, None)
         if NR:   # demi-résolution, part de neige au relief réel ; les trois canaux déjà sur la grille (q = identité)
             T2_, G2_, N2_ = (np.clip(q(x), 0, None) for x in (t1, g1, s1)); l2 = np.clip(T2_ - G2_, 0, None); s2 = l2 * PART(ZI2, ZIm2, None if LM is None else q(LM), l2, N2_); r1, s1, g1 = l2 - s2, s2, G2_; q = lambda x: x
-            t2i = ech(comble(t2, H1), 2) - .0065 * (ZI2 - ZIm2); CMI = np.zeros_like(s2) if CMI is None else CMI + s2 * CMM((t2i + t2i_av) / 2); t2i_av = t2i; CMIH[h] = CMI
+            t2b = ech(comble(t2, H1), 2); dzi = ZIm2 - ZI2; Rn, fn = fonte(dzi, t2b)   # neige en cm : sous le relief du modèle, couche de fonte quand il neige (20/12)
+            t2i = t2b + np.where((dzi > 0) & (s2 > .1), fn * Rn + (1 - fn) * .0065 * dzi, .0065 * dzi); CMI = np.zeros_like(s2) if CMI is None else CMI + s2 * CMM((t2i + t2i_av) / 2); t2i_av = t2i; CMIH[h] = CMI
         Image.fromarray(np.dstack([np.round(255 * np.log1p(4 * np.clip(q(x), 0, None)) / np.log(401)).clip(0, 255) for x in (r1, s1, g1)]).astype('u1')).save(f'{OUT}/pcum_h{h:02d}.webp', lossless=True, quality=70, method=4)
     else: J['manque'].append('cumul'); webp(FOND, f'cumul_h{h:02d}')
     # température à 2 m, isotherme 0 °C
     if t2 is not None:
         if not AROME and 'nt' in d and 'nz' in d:   # autres modèles : corrigée par le relief (t2_relief) ; image, valeurs au point et champ fin
-            NT, NZ, tc = f32('nt') / 100, f32('nz'), comble(t2, H1); LAF, LOF = np.meshgrid(LATF, LONF, indexing='ij'); vf = t2_relief(LAF, LOF, tc, NT, NZ)
+            NT, NZ, tc = f32('nt') / 100, f32('nz'), comble(t2, H1); LAF, LOF = np.meshgrid(LATF, LONF, indexing='ij'); PLh = np.nan_to_num(f32('htp')) / PAS if 'htp' in d else None; vf = t2_relief(LAF, LOF, tc, NT, NZ, PLh)
             webp(aplat(T2(cv2.resize(vf, (WI, HI), interpolation=cv2.INTER_LINEAR))), f't2m_h{h:02d}'); CARTES.add('t2m'); fin_v('t2m', h, gaussian_filter(vf, .3))
-            LVV, OVV = np.meshgrid(LV, OV, indexing='ij'); np.round(np.clip(t2_relief(LVV, OVV, tc, NT, NZ) * 10, -32767, 32767)).astype('<i2')[None].tofile(f'{OUT}/val_t2m_h{h:02d}.bin')
+            LVV, OVV = np.meshgrid(LV, OV, indexing='ij'); np.round(np.clip(t2_relief(LVV, OVV, tc, NT, NZ, PLh) * 10, -32767, 32767)).astype('<i2')[None].tofile(f'{OUT}/val_t2m_h{h:02d}.bin')
             iso('t2m', h, t2, H1)
         else:
             webp(aplat(T2(gaussian_filter(ech(comble(t2, H1)), .6))), f't2m_h{h:02d}'); CARTES.add('t2m')
