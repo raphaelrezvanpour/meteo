@@ -706,7 +706,7 @@ def caler_bra(cm, R, log, stations=None):
             la_c = _iy(_my(n) - (np.arange(Hc) + .5) / Hc * (_my(n) - _my(s))); lo_c = o + (np.arange(Wc) + .5) / Wc * (e - o)
             LA_, LO_ = np.meshgrid(la_c, lo_c, indexing='ij'); S_ = np.zeros((Hc, Wc), 'f4'); Wt = np.zeros((Hc, Wc), 'f4'); n_ok = 0
             # 20/12 (Raph : Col de Porte à 0 cm le soir d'une chute de 10-15 cm) : un 0 cm qui ne bouge pas depuis la veille, alors que la carte attend
-            # au moins 5 cm à cette altitude ET qu'une station à moins de 30 km a pris au moins 3 cm en 24 h, n'est pas crédible (capteur, neige soufflée) :
+            # au moins 3 cm à cette altitude ET qu'une station à moins de 30 km a pris au moins 3 cm en 24 h, n'est pas crédible (capteur, neige soufflée) :
             # il ne fait plus baisser la carte (NEIGE_ZERO=0 : règle d'avant, pour les essais)
             gagne = [(la, lo) for la, lo, zs_, hs, r_, c, hv, nm in ST if hv is not None and hs - hv >= 3]
             ecartes = []
@@ -716,7 +716,7 @@ def caler_bra(cm, R, log, stations=None):
                 att = float(np.median(V_[ok_])) if ok_.any() else float(out[r_, c]) if np.isfinite(out[r_, c]) else None
                 if att is None: continue
                 if hs < 1 and att < 3: continue   # pas de neige ni mesurée ni attendue : rien à corriger
-                if (os.environ.get('NEIGE_ZERO', '1') != '0' and hs < 1 and (hv is None or hv < 1) and att >= 5
+                if (os.environ.get('NEIGE_ZERO', '1') != '0' and hs < 1 and (hv is None or hv < 1) and att >= 3
                         and any(((g[0] - la) * 111.32) ** 2 + ((g[1] - lo) * 111.32 * math.cos(math.radians(la))) ** 2 < 30 ** 2 for g in gagne)):
                     ecartes.append(nm); continue
                 lr = math.log(min(2., max(.5, (hs + 5) / (att + 5))))
