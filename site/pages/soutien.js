@@ -19,10 +19,11 @@ const lib = E => LIB || (LIB = (() => {
   // appli : produits Apple / Google (mêmes identifiants des deux côtés), voir App Store Connect « Soutien Embellie » et Play Console
   const nP = c => c % 100 ? String(c === 350 ? 349 : c) : String(c / 100);
   const produit = ch => 'com.embelliemeteo.app.soutien.' + (ch.formule === 'ponctuel' ? 'ponctuel.' + (ch.mois === 12 ? '12m' : '1m') : ch.formule === 'annuel' ? 'an' : 'mois') + '.' + nP(ch.montant);
-  // clés PUBLIQUES du SDK RevenueCat (projet Embellie), à remplir quand le projet RevenueCat existera
-  const RC = { ios: '', android: '' };
+  // clés PUBLIQUES du SDK RevenueCat (projet Embellie) : données par le serveur (/api/compte, secrets Lovable), jamais écrites ici
+  const RC = mem('sx-rc', { ios: '', android: '' });
   const iapPret = () => !!(NATIF && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Purchases && RC[NATIF.os]);
   window.EMB_IAP = iapPret();
+  if (NATIF) SOUT.api('/api/compte').then(r => { if (r.j && r.j.rc) { Object.assign(RC, r.j.rc); keep('sx-rc', r.j.rc); window.EMB_IAP = iapPret(); } });
   const ERR = {
     email: 'Cette adresse e-mail ne semble pas valide.', 'mdp-court': 'Le mot de passe doit faire au moins 8 caractères.', 'mdp-faible': 'Ce mot de passe est trop simple : ajoute des chiffres ou des lettres.',
     existe: 'Un compte existe déjà avec cet e-mail : connecte-toi.', identifiants: 'E-mail ou mot de passe incorrect.', 'lien-expire': 'Ce lien a expiré ou a déjà servi : redemande un e-mail.',
@@ -35,9 +36,11 @@ const lib = E => LIB || (LIB = (() => {
   async function iap(ch) {
     const Pu = window.Capacitor.Plugins.Purchases, x = SOUT.ses();
     await Pu.configure({ apiKey: RC[NATIF.os], appUserID: x.id });
-    const o = await Pu.getOfferings(), pk = [].concat(...Object.values((o && o.all) || {}).map(of => of.availablePackages || [])).find(p => p.product && p.product.identifier && p.product.identifier.split(':')[0] === produit(ch));
-    if (!pk) throw Object.assign(new Error('produit'), { j: { erreur: 'produit' } });
-    await Pu.purchasePackage({ aPackage: pk });
+    // produits achetés directement (pas d'« offre » RevenueCat à tenir à jour) : abonnements, ou achats « une fois »
+    const id = produit(ch), r0 = await Pu.getProducts({ productIdentifiers: [id], type: ch.formule === 'ponctuel' ? 'NON_SUBSCRIPTION' : 'SUBSCRIPTION' });
+    const pr = ((r0 && r0.products) || []).find(p => p.identifier && p.identifier.split(':')[0] === id);
+    if (!pr) throw Object.assign(new Error('produit'), { j: { erreur: 'produit' } });
+    await Pu.purchaseStoreProduct({ product: pr });
     const r = await SOUT.api('/api/soutien', { action: 'synchro-appli' }); if (r.j && r.j.soutien) SOUT.garde({ soutien: r.j.soutien });
     go('soutien-merci');
   }
