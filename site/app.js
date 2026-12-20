@@ -1259,7 +1259,7 @@ const couchePre = (dos, pre, B, Ch, B0) => {
     vide() { cleD = ''; vu = -1; },
   };
 };
-const CUMUL = couchePre('cumul', 'c', [.5, 2, 5, 10, 20, 30, 50, 75, 100, 150, 200], ['#1E4A78', '#2B6FA8', '#2F93D2', '#4DB6EA', '#93E3F2', '#FFE98F', '#FFB25C', '#FB6F5C', '#E0393F', '#9B1B30', '#C77DFF'], .3);   // même palette que le cumul des cartes des modèles (20/12)
+const CUMUL = couchePre('cumul', 'c', [.5, 1, 2, 3, 5, 7, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200], ['#1E4A78', '#245C90', '#2B6FA8', '#2D81BD', '#2F93D2', '#3EA4DE', '#4DB6EA', '#70CCEE', '#93E3F2', '#C9E6C0', '#FFE98F', '#FFCE76', '#FFB25C', '#FB6F5C', '#E0393F', '#9B1B30', '#C77DFF'], .3);   // même palette que le cumul des cartes des modèles (20/12)
 // neige fraîche (cm) : du blanc bleuté au violet puis au rose, distinct des bleus-verts-jaunes du Cumul ; fondu au bord de 0,5 à 1 cm
 const NEIGECM = couchePre('neigecm', 'n', [1, 2, 5, 10, 15, 20, 30, 50, 75, 100], ['#E4F0FF', '#BBD7FF', '#8DB6FF', '#6C8EF2', '#7A6BE6', '#9150D6', '#A93BC0', '#C42FA3', '#DE4E91', '#FF9FD0'], .5);
 const COUCHE_PRE = { cumul: CUMUL, neigecm: NEIGECM };

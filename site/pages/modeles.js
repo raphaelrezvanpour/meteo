@@ -50,13 +50,15 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
   // cumul en classes franches (maquette « cartes nettes ») : seuils en mm, une couleur bien distincte par classe. Toute l'eau réunie (pluie, neige fondue, grésil),
   // sur la seule échelle de la pluie : la neige a sa carte à part, Cumul de neige (décision de Raph du 16/12 : comme Météociel, au lieu d'un mélange illisible)
   // 20/12 (Raph) : palette de la carte Pluie et neige, adoucie, 11 classes ; bleus de plus en plus clairs jusqu'à 30 mm (quantités ordinaires), couleurs chaudes au-delà
-  const CUMB = [.5, 2, 5, 10, 20, 30, 50, 75, 100, 150, 200], CUMC = ['#1E4A78', '#2B6FA8', '#2F93D2', '#4DB6EA', '#93E3F2', '#FFE98F', '#FFB25C', '#FB6F5C', '#E0393F', '#9B1B30', '#C77DFF'];
+  const CUMB = [.5, 1, 2, 3, 5, 7, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200], CUMC = ['#1E4A78', '#245C90', '#2B6FA8', '#2D81BD', '#2F93D2', '#3EA4DE', '#4DB6EA', '#70CCEE', '#93E3F2', '#C9E6C0', '#FFE98F', '#FFCE76', '#FFB25C', '#FB6F5C', '#E0393F', '#9B1B30', '#C77DFF'];
   // cumul de neige (cm) : paliers 1 · 2 · 5 · 10 · 20 · 30 · 50 · 75 · 100 cm, blanc bleuté → bleu ciel → bleu → violet → magenta ; jusqu'à 50 cm, les couleurs
   // de Neige au sol aux mêmes paliers (NCL, classes 1 à 50 cm de cartes_modeles_rendu.py), puis deux magentas. Rien sous 1 cm (le fond).
-  const CNB = [1, 2, 5, 10, 20, 30, 50, 75, 100], CNC = ['#C6F1FF', '#7FD8FF', '#33AFFF', '#2F7DF6', '#6C5CF0', '#A64CE8', '#E04BC4', '#C2259E', '#F57BDB'], NCB = Math.max(CUMB.length, CNB.length);
+  // 20/12 (Raph) : adoucie, bleu glacier → bleu → indigo → mauve → presque blanc (fini le magenta et l'orangé vifs)
+  const NCL = ['#C6F1FF', '#8FD9FF', '#5BB8F5', '#3E93E6', '#4F74D9', '#6A5FD0', '#8657C4', '#A65BB8', '#C27BC4', '#DDA8DC', '#F4E6F4'];
+  const CNB = [1, 2, 5, 10, 20, 30, 50, 75, 100], CNC = NCL.slice(0, 9), NCB = Math.max(CUMB.length, CNB.length);
   // cm de neige par mm d'eau selon la température (table d'app.js, la même que cartes_modeles_rendu.py : CMM)
   const CMM = t => { const X = [-15, -8, -3, 0, 1], Y = [1.5, 1.25, 1, .75, .6]; if (t <= X[0]) return Y[0]; for (let i = 1; i < X.length; i++) if (t <= X[i]) return Y[i - 1] + (Y[i] - Y[i - 1]) * (t - X[i - 1]) / (X[i] - X[i - 1]); return Y[Y.length - 1]; };
-  const NCL = ['#C6F1FF', '#7FD8FF', '#33AFFF', '#2F7DF6', '#6C5CF0', '#A64CE8', '#E04BC4', '#FF6F91', '#FF9F5A', '#FFD34E', '#FFFFFF'], CLF = '#1B2B38';
+  const CLF = '#1B2B38';
   // orages (CAPE, classes 250 · 500 · 750 · 1 000 · 1 500 · 2 000 · 2 500 · 3 000 · 4 000 J/kg) : une teinte franche par classe, du bleu (air peu instable) au magenta ;
   // couleurs rangées par seuil (les classes viennent de l'index du rendu)
   const ORC = { 100: '#3C6FC0', 250: '#2FA9CF', 500: '#3CC48E', 750: '#9AD84A', 1000: '#EEDD3C', 1500: '#F7A833', 2000: '#EE6A2E', 2500: '#D93445', 3000: '#B0207A', 4000: '#E07BE0' };
@@ -585,18 +587,22 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       const nx = (IX.flux || {}).nx || 108, ny = (IX.flux || {}).ny || 130, hx = c => `vec3(${[1, 3, 5].map(k => (parseInt(c.slice(k, k + 2), 16) / 255).toFixed(4)).join(',')})`;
       const pr = g.createProgram(); g.attachShader(pr, sh(g.VERTEX_SHADER, 'attribute vec2 a; varying vec2 q; uniform vec4 vb; void main(){ q = vec2(vb.x + (a.x*.5+.5)*vb.z, vb.y + (.5-a.y*.5)*vb.w); gl_Position = vec4(a, 0., 1.); }'));
       g.attachShader(pr, sh(g.FRAGMENT_SHADER, `#extension GL_OES_standard_derivatives : enable
-        precision highp float; varying vec2 q; uniform sampler2D CA, CB, FN, FB; uniform float u, tot, fh; uniform vec2 fx, af;
+        precision highp float; varying vec2 q; uniform sampler2D CA, CB, FN, FB; uniform float u, tot, fh, rs; uniform vec2 fx, af;
         ${MVT}
         vec4 fl(sampler2D F){ vec2 m = vec2(.5/${2 * nx}., .5/${ny}.); vec2 t = clamp(vec2(q.x*.5, q.y), m, vec2(.5-m.x, 1.-m.y)); return mvt(F, t, fx*af.y, u, fh); }
         float pan(sampler2D C, vec2 p, float k){ return texture2D(C, vec2(clamp(p.x,.0014,.9986), (k + clamp(p.y,.0012,.9988))*.25)).r; }
         vec3 N1(sampler2D C, vec2 p){ return vec3(pan(C, p, 0.), pan(C, p, 1.), pan(C, p, 2.)); }
         vec3 N5(sampler2D C, vec2 p){ vec2 d = vec2(1.3/360., 1.3/435.); return (N1(C, p)*2. + N1(C, p+vec2(d.x,0.)) + N1(C, p-vec2(d.x,0.)) + N1(C, p+vec2(0.,d.y)) + N1(C, p-vec2(0.,d.y)))/6.; }   // gris : champ adouci, sans paliers en escalier
+        // 20/12 (Raph) : modèles à maille grossière (GFS, IFS : 0,25°) : moyenne pondérée sur ±rs texels (≈ 0,6 maille), sinon on voit les carreaux du modèle
+        vec3 N9(sampler2D C, vec2 p){ vec2 d = rs*vec2(1./360., 1./435.); return (N1(C, p)*4. + (N1(C, p+vec2(d.x,0.)) + N1(C, p-vec2(d.x,0.)) + N1(C, p+vec2(0.,d.y)) + N1(C, p-vec2(0.,d.y)))*2.
+          + N1(C, p+d) + N1(C, p-d) + N1(C, p+vec2(d.x,-d.y)) + N1(C, p+vec2(-d.x,d.y)))/16.; }
+        vec3 NN(sampler2D C, vec2 p){ return rs > 1.5 ? N9(C, p) : tot > .5 ? N5(C, p) : N1(C, p); }
         float cv(float x){ return smoothstep(.06, .95, x); }
-        void main(){ vec4 e = fl(FN); vec3 n = tot > .5 ? mix(N5(CA, q - e.xy), N5(CB, q + e.zw), u) : mix(N1(CA, q - e.xy), N1(CB, q + e.zw), u); vec3 f = texture2D(FB, q).rgb, c;
+        void main(){ vec4 e = fl(FN); vec3 n = mix(NN(CA, q - e.xy), NN(CB, q + e.zw), u); vec3 f = texture2D(FB, q).rgb, c;
           if (tot > .5) { float t = 1.-(1.-n.x)*(1.-n.y)*(1.-n.z), v = t*10., k = floor(v), r = v-k, w = max(fwidth(v), 1e-4)*.8;
             float s = (k + smoothstep(1.-w, 1., r))/10.; s = clamp(s, 0., 1.);   // paliers nets de 10 %, bords sans escalier
             vec3 gris = mix(vec3(.106,.169,.22), vec3(.957,.965,.973), pow(s, .85)); c = mix(f, gris, smoothstep(.0, .1, s)); }
-          else { c = f; c = mix(c, ${hx(NEBC[2][1])}, .78*cv(n.z)); c = mix(c, ${hx(NEBC[1][1])}, .85*cv(n.y)); c = mix(c, ${hx(NEBC[0][1])}, .93*cv(n.x)); }
+          else { c = f; c = mix(c, ${hx(NEBC[2][1])}, .78*cv(n.z)); c = mix(c, ${hx(NEBC[1][1])}, .85*cv(n.y)); c = mix(c, ${hx(NEBC[0][1])}, .86*cv(n.x)); }   // nuages bas : .86 (au lieu de .93), un peu moins durs
           gl_FragColor = vec4(c, 1.); }`));
       g.bindAttribLocation(pr, 0, 'a'); g.linkProgram(pr); if (!g.getProgramParameter(pr, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(pr)); g.useProgram(pr); const U = n => g.getUniformLocation(pr, n);
       ['CA', 'CB', 'FN', 'FB'].forEach((n, i) => g.uniform1i(U(n), i)); g.useProgram(GL.pr); return { pr, U }; }
@@ -606,7 +612,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       if (!GL.fb) GL.fb = GL.tex(FBI);
       g.useProgram(C.pr); [ca, cb, fn || GL.vide, GL.fb].forEach((t, i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); });
       const U = C.U; g.uniform4f(U('vb'), VB[0] / IX.W, VB[1] / IX.H, VB[2] / IX.W, VB[3] / IX.H); g.uniform1f(U('u'), uu); g.uniform2f(U('af'), 0, fn ? 1 : 0); g.uniform1f(U('fh'), fn && fn.he ? 1 : 0); g.uniform2f(U('fx'), 1 / IX.image[0], 1 / IX.image[1]);
-      g.uniform1f(U('tot'), PARS.nuages.neb ? 1 : 0); g.drawArrays(g.TRIANGLES, 0, 3); g.useProgram(GL.pr); return true; }
+      g.uniform1f(U('tot'), PARS.nuages.neb ? 1 : 0); g.uniform1f(U('rs'), Math.max(1.3, .6 * (IX.res || 0) * 360 / Math.max(1e-6, IX.fenetre[1] - IX.fenetre[0]))); g.drawArrays(g.TRIANGLES, 0, 3); g.useProgram(GL.pr); return true; }
     function grilleTex(c, h) { const C = GL.champ, k = c + h; let t = C.G.get(k); if (t) return t; const Z = ISO[k]; if (!Z) return null; const { nlat, nlon } = IX.iso, d = new Uint8Array(nlat * nlon * 2);
       for (let i = 0; i < Z.length; i++) { const v = Z[i] + 32768; d[2 * i] = v >> 8; d[2 * i + 1] = v & 255; }
       const g = GL.g; t = GL.brut(g.createTexture(), nlon, nlat, g.LUMINANCE_ALPHA, d); for (const [k2, v] of [[g.TEXTURE_MIN_FILTER, g.NEAREST], [g.TEXTURE_MAG_FILTER, g.NEAREST]]) g.texParameteri(g.TEXTURE_2D, k2, v);
