@@ -49,7 +49,8 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
   // classes franches des cartes de neige (maquette « cartes nettes ») : une teinte bien distincte par classe, du cyan pâle (1 cm) au blanc (200 cm et plus) ; CLF : fond (pas de neige)
   // cumul en classes franches (maquette « cartes nettes ») : seuils en mm, une couleur bien distincte par classe. Toute l'eau réunie (pluie, neige fondue, grésil),
   // sur la seule échelle de la pluie : la neige a sa carte à part, Cumul de neige (décision de Raph du 16/12 : comme Météociel, au lieu d'un mélange illisible)
-  const CUMB = [.5, 1, 2, 4, 6, 10, 15, 20, 30, 40, 50, 75, 100, 150, 200], CUMC = ['#9CCBFF', '#5FA8FF', '#2F7DF0', '#1D55C9', '#2FB3A0', '#46C95A', '#9AD93C', '#E5E03A', '#FFC23A', '#FF9330', '#F2582E', '#D62F4D', '#B2207F', '#8B2BB8', '#E0A6FF'];
+  // 20/12 (Raph) : palette de la carte Pluie et neige, adoucie, 11 classes ; bleus de plus en plus clairs jusqu'à 30 mm (quantités ordinaires), couleurs chaudes au-delà
+  const CUMB = [.5, 2, 5, 10, 20, 30, 50, 75, 100, 150, 200], CUMC = ['#1E4A78', '#2B6FA8', '#2F93D2', '#4DB6EA', '#93E3F2', '#FFE98F', '#FFB25C', '#FB6F5C', '#E0393F', '#9B1B30', '#C77DFF'];
   // cumul de neige (cm) : paliers 1 · 2 · 5 · 10 · 20 · 30 · 50 · 75 · 100 cm, blanc bleuté → bleu ciel → bleu → violet → magenta ; jusqu'à 50 cm, les couleurs
   // de Neige au sol aux mêmes paliers (NCL, classes 1 à 50 cm de cartes_modeles_rendu.py), puis deux magentas. Rien sous 1 cm (le fond).
   const CNB = [1, 2, 5, 10, 20, 30, 50, 75, 100], CNC = ['#C6F1FF', '#7FD8FF', '#33AFFF', '#2F7DF6', '#6C5CF0', '#A64CE8', '#E04BC4', '#C2259E', '#F57BDB'], NCB = Math.max(CUMB.length, CNB.length);
@@ -69,7 +70,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
   const pal = (B, C) => B.flatMap((b, i) => [[b * (i ? 1.0001 : 1), C[i]], [B[i + 1] || b * 1.5, C[i]]]);   // une couleur par classe (paliers nets)
   const PARS0 = {
     // cu : carte cumulée depuis l'heure de départ (1 : toute l'eau, en mm ; 2 : la neige, en cm), dessinée ici à partir des pcum_hXX ; val : fichier des valeurs au point
-    cumul: { t: 'Cumul de précipitations', s: 'Toute l’eau qui tombe à partir de maintenant (l’heure de départ du curseur) : pluie, neige fondue et grésil réunis', cu: 1, depuis: 'Cumul', fonce: 1, lignes: [], gr: pal(CUMB, CUMC), log: 1, u: 'mm', tk: [.5, 1, 2, 4, 10, 20, 50, 100, 200],
+    cumul: { t: 'Cumul de précipitations', s: 'Toute l’eau qui tombe à partir de maintenant (l’heure de départ du curseur) : pluie, neige fondue et grésil réunis', cu: 1, depuis: 'Cumul', fonce: 1, lignes: [], gr: pal(CUMB, CUMC), log: 1, u: 'mm', tk: [.5, 2, 5, 10, 20, 50, 100, 200],
       note: 'Neige et grésil comptés en eau fondue. La neige en cm : carte Neige à venir.',
       v: x => [['Cumul', mm(x[0] / 10)]].concat(x[2] >= .5 ? [['dont neige', `${mm(x[2] / 10)} ≈ ${cmv(x[3] / 10)}`]] : [], x[4] >= .5 ? [['dont grésil', mm(x[4] / 10)]] : []) },
     cumneige: { t: 'Neige à venir', s: 'Toute la neige qui tombera entre maintenant et l’heure choisie', cu: 2, carte: 'cumul', val: 'cumul', depuis: 'Neige', fonce: 1, lignes: [], u: 'cm',
@@ -181,7 +182,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     // maille du modèle) puis appliquée au total, qui ne l'est pas : la neige de GFS vient d'un type catégoriel, tout ou rien par maille de 0,25°, ce qui faisait des pavés.
     function code(v, nei) { const n = NX * NY, e = new Uint8Array(n), T = new Float32Array(n); for (let i = 0; i < n; i++) T[i] = v[4 * i] + v[4 * i + 1] + v[4 * i + 2];
       let X = T; if (nei) { X = new Float32Array(n); for (let i = 0; i < n; i++) X[i] = v[4 * i + 3];
-        const r = Math.round(B.res * NX / B.fen * .65); if (r) { const Tl = flou(T.slice(), NX, NY, r); flou(X, NX, NY, r); for (let i = 0; i < n; i++) X[i] = Tl[i] > 1e-4 ? T[i] * X[i] / Tl[i] : 0; } }
+        const r = B.rel ? 0 : Math.round(B.res * NX / B.fen * .65); /* 20/12 (Raph : « très lissé ») : hors AROME, la part de neige vient déjà du relief réel (NREL de cartes_modeles_rendu.py) : plus de lissage */ if (r) { const Tl = flou(T.slice(), NX, NY, r); flou(X, NX, NY, r); for (let i = 0; i < n; i++) X[i] = Tl[i] > 1e-4 ? T[i] * X[i] / Tl[i] : 0; } }
       for (let i = 0; i < n; i++) e[i] = Math.min(255, Math.round(255 * Math.log1p(4 * X[i]) / Math.log(4001)));
       return e; }
     // échéance après échéance, dès que ses données sont là : cumul jusqu'à elle (incrémental) et son intervalle, codés et envoyés
@@ -366,7 +367,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
           if (m.id != null) { const f = CWQ.get(m.id); CWQ.delete(m.id); if (f) f(m.v); return; }
           if (fini || m.nei !== CWm) return; NXC = m.nx; NYC = m.ny; CEN.set(m.a, m);
           if (cuOn() && !S.play && IX && (m.a === PRE(S.t) || m.a === SUIV(PRE(S.t)))) peins(); };
-        CW.postMessage({ init: { base: new URL(BASE, location.href).href, vq: VQ, E: IX.echeances, t2m: ((IX.fin || {}).cartes || {}).t2m || null, res: IX.res || 0, fen: IX.fenetre[1] - IX.fenetre[0] } }); }
+        CW.postMessage({ init: { base: new URL(BASE, location.href).href, vq: VQ, E: IX.echeances, t2m: ((IX.fin || {}).cartes || {}).t2m || null, res: IX.res || 0, rel: !/arome/i.test(String(IX.modele || IX.mod || '')), fen: IX.fenetre[1] - IX.fenetre[0] } }); }
       if (CWm !== NEI()) { CWm = NEI(); CEN.clear(); if (GL) for (const t of CTX.values()) GL.g.deleteTexture(t); CTX.clear(); CW.postMessage({ mode: { nei: CWm, t0: S.t0 } }); } }
     const pretC = h => FBok && CEN.has(h) && CEN.has(SUIV(h));
     const pret = h => cuOn() ? pretC(h) : !!((!chOn() || VALR[S.p + h]) && L[h] && (!fleOn() || VENT[h]) && champs().every(c => ISO[c + h]) && cour().every(p => (p !== S.p && h < 1) || (IMG.get(p + '|' + h) || {}).ok));
