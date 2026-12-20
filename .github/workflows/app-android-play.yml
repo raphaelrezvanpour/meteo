@@ -31,7 +31,7 @@ on:
         default: true
   push:
     tags: ['app-android-v*']
-    # modification de ce fichier sur la branche app : une version de test interne (brouillon) part toute seule (accord de Raph, 20/12)
+    # modification de ce fichier sur la branche app : une version de test interne part toute seule (accord de Raph, 20/12)
     branches: [app]
     paths: ['.github/workflows/app-android-play.yml']
 permissions:
@@ -103,4 +103,5 @@ jobs:
           packageName: com.embelliemeteo.app
           releaseFiles: ${{ steps.f.outputs.aab }}
           track: ${{ inputs.piste || 'internal' }}
-          status: ${{ (github.event_name == 'push' || inputs.brouillon) && 'draft' || 'completed' }}
+          # l'appli est déjà validée par Google : une version poussée part en test interne prête à installer (pas en brouillon)
+          status: ${{ (github.event_name != 'push' && inputs.brouillon) && 'draft' || 'completed' }}
