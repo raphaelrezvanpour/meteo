@@ -2212,6 +2212,13 @@ const QS = new URLSearchParams(location.search), DBG = { ciel: QS.get('ciel'), p
    une adresse avec ?soutien=1 (retenu ; ?soutien=0 l'efface). Écrans dans site/pages/soutien.js (#soutenir, #compte, #mon-soutien, #soutien-merci) ;
    serveur : /api/compte et /api/soutien (dépôt embellie, src/lib/soutien). Ici : la session, l'état du soutien, l'icône compte, la ligne du menu,
    l'encart avant le pied de page et la fenêtre « Tu aimes Embellie ? ». Qui soutient n'a plus de pub (AdSense : index.html ; AdMob : PUB.actif). */
+// mode soutien caché, dans l'appli (pas d'adresse à taper) : 7 touchers rapides sur le logo « embellie » de l'en-tête l'allument ou l'éteignent
+// sur cet appareil (même effet que ?soutien=1 / ?soutien=0 sur le site). Rien de visible tant qu'on ne le fait pas.
+(() => { let n = 0, t0 = 0;
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[aria-label="Embellie, accueil"]'); if (!a) return;
+    const t = Date.now(); n = t - t0 < 700 ? n + 1 : 1; t0 = t; if (n < 7) return; n = 0;
+    try { if (localStorage.getItem('embellie-soutien-essai')) localStorage.removeItem('embellie-soutien-essai'); else localStorage.setItem('embellie-soutien-essai', '1'); } catch (x) {}
+    e.preventDefault(); location.reload(); }, true); })();
 const SOUT = (() => {
   const q = QS.get('soutien'); try { if (q === '0') localStorage.removeItem('embellie-soutien-essai'); else if (q) localStorage.setItem('embellie-soutien-essai', '1'); } catch (e) {}
   const on = (() => { try { return !!localStorage.getItem('embellie-soutien-essai'); } catch (e) { return false; } })();
