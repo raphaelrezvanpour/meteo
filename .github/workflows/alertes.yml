@@ -15,6 +15,11 @@ on:
         default: ''
         type: choice
         options: ['', 'etat', 'creer']
+      excuses:
+        description: 'Excuses du 20/12 aux abonnés touchés par les fausses alertes de 20 h (une seule fois).'
+        required: false
+        default: false
+        type: boolean
       apercu_soutien:
         description: 'Mode soutien : envoyer à Raph un aperçu de tous les e-mails du soutien (par Amazon SES).'
         required: false
@@ -38,8 +43,13 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12', cache: pip, cache-dependency-path: outils/alertes-requirements.txt }
       - run: pip install -q -r outils/alertes-requirements.txt
+      - name: Excuses du 20/12
+        if: ${{ inputs.excuses }}
+        run: python outils/alertes.py --excuses
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
       - name: Qui prévenir, et envoyer
-        if: ${{ !inputs.ses }}
+        if: ${{ !inputs.ses && !inputs.excuses }}
         run: python outils/alertes.py
         env:
           GITHUB_TOKEN: ${{ github.token }}

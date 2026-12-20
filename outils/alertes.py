@@ -573,13 +573,60 @@ def emails(jeton, LE, M, now, a):
         if k == 0 and j.get('quota'): print('  quota SES :', j['quota'])
         if not j.get('restants') or not j.get('envoyes'): break
 
+# ---------- excuses du 20/12 (alertes « 255 km/h » et neige envoyées par erreur à 20 h 02) : lancement unique, à la main (--excuses) ----------
+EXC_VILLES = {'Cozes', 'Bourcq', 'Veuxhaulles-sur-Aube', 'Houplines', 'Mouthiers-sur-Boëme', 'Évian-les-Bains', 'Estréelles', 'Montauban',
+              'Saint-Martin-Lestra', 'Le Puy-en-Velay', 'Saint-Contest', 'Meaux', 'Souillac'}
+EXC_TITRE = 'Désolé : fausse alerte ce soir'
+EXC_PUSH = 'Vers 20 h, tu as reçu par erreur une alerte de vent (255 km/h) ou de neige. Un bug avait mal lu nos données : aucune tempête ni neige n’est prévue. C’est corrigé, désolé !'
+EXC_MAIL = ('Vers 20 h, tu as reçu de la part d’Embellie une alerte annonçant des rafales jusqu’à 255 km/h et/ou de la neige. Cette alerte était fausse : aucune tempête '
+            'ni chute de neige n’est prévue chez toi. Un bug a fait lire à notre outil des données mal assemblées ; nous l’avons corrigé dans la soirée et ajouté des '
+            'vérifications : une valeur impossible ne peut plus déclencher d’alerte. Toutes nos excuses, et merci de ta confiance. Raph, Embellie')
+def excuses(a):
+    now = dt.datetime.now(dt.timezone.utc); jeton = jeton_oidc()
+    r = service(jeton, {'action': 'liste'})
+    if r is None or not r.ok: raise SystemExit(f'service : {r and r.status_code}')
+    j = r.json(); L, vapid, LE = j['abonnements'], j['vapid']['private'], j.get('emails') or []; print('::add-mask::' + vapid)
+    P, M_ = [], []
+    for abo in L:   # notifications : une ville touchée à 20 h 02 dont l'état garde une alerte vent ou neige
+        E = abo.get('etat') or {}
+        v = next((v for v in abo.get('villes') or [] if v.get('n') in EXC_VILLES and any(k in (E.get(v['id']) or {}) for k in ('vent', 'neige'))), None)
+        if v: P.append((abo, dict(titre=EXC_TITRE, texte=EXC_PUSH, ville=v['id'], type='info', tag='excuses-20dec', t=iso(now), ttl=12 * 3600, urgence='normal')))
+    jour = '2026-12-20'
+    for abo in LE:   # emails : une alerte vent ou neige envoyée aujourd'hui
+        E = abo.get('etat') or {}
+        for v in abo.get('villes') or []:
+            m = (E.get(v['id']) or {}).get('m') or {}
+            typ = next((k for k in ('vent', 'neige') if m.get(k) == jour), None)
+            if typ:
+                M_.append({'id': abo['id'], 'priorite': 3, 'expire': iso(now + dt.timedelta(hours=12)),
+                           'alertes': [dict(type=typ, ville=v['id'], nom=v['n'], titre=EXC_TITRE, texte=EXC_MAIL, expire=iso(now + dt.timedelta(hours=12)))]}); break
+    print(f'excuses : {len(P)} notification(s), {len(M_)} email(s) ;', sorted({n["ville"] for _, n in P}), [x['alertes'][0]['nom'] for x in M_])
+    if len(P) > 30 or len(M_) > 8: raise SystemExit('excuses : plus de destinataires que prévu, rien envoyé')
+    fcm = FCM.depuis_env(None); ok = 0
+    for abo, n in P:
+        fc = str(abo.get('endpoint', '')).startswith('fcm:')
+        if fc and not fcm: print('  appli sans compte Firebase : laissée de côté'); continue
+        res = fcm.envoie(abo, n) if fc else envoie(abo, n, vapid)
+        print('  notification', '[appli]' if fc else '[web]', n['ville'], ':', res); ok += res is True
+    if M_:
+        r = service(jeton, {'action': 'emails-file', 'envois': M_, 'etats': []})
+        print('  emails en file :', r and r.status_code, r is not None and r.text[:160])
+        for k in range(5):
+            r = service(jeton, {'action': 'emails-envoi'})
+            if r is None or not r.ok: print('  envoi des emails impossible :', r and r.status_code); break
+            jj = r.json(); print(f'  emails : {jj.get("envoyes")} envoyé(s), {jj.get("echecs")} échec(s), {jj.get("restants")} en attente')
+            if not jj.get('restants') or not jj.get('envoyes'): break
+    print(f'excuses : {ok} notification(s) envoyée(s)')
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--donnees'); ap.add_argument('--abonnements'); ap.add_argument('--emails'); ap.add_argument('--maintenant')
     ap.add_argument('--simuler', action='store_true'); ap.add_argument('--push-local'); ap.add_argument('--vapid')
     ap.add_argument('--fcm-local', help='essai : adresse qui reçoit les messages de l’appli (FCM) à la place de Firebase')
     ap.add_argument('--ses-domaine', choices=['etat', 'creer'], help='identité embelliemeteo.com dans Amazon SES : état, ou création, et enregistrements DKIM à ajouter')
+    ap.add_argument('--excuses', action='store_true', help='excuses du 20/12 (une seule fois, à la main)')
     a = ap.parse_args()
+    if a.excuses: excuses(a); return
     if a.ses_domaine:
         r = service(jeton_oidc(), {'action': 'ses-domaine', 'creer': a.ses_domaine == 'creer'})
         print('ses-domaine :', r and r.status_code); print(json.dumps(r.json() if r is not None and r.ok else (r and r.text[:400]), ensure_ascii=False, indent=1)); return
