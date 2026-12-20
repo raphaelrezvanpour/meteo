@@ -2224,6 +2224,8 @@ const QS = new URLSearchParams(location.search), DBG = { ciel: QS.get('ciel'), p
 const SOUT = (() => {
   const q = QS.get('soutien'); try { if (q === '0') localStorage.removeItem('embellie-soutien-essai'); else if (q) localStorage.setItem('embellie-soutien-essai', '1'); } catch (e) {}
   const on = (() => { try { return !!localStorage.getItem('embellie-soutien-essai'); } catch (e) { return false; } })();
+  // appli : achats possibles si elle embarque le plugin RevenueCat (version avec le soutien) ; su dès le démarrage, pour le menu, l'encart et la popup
+  if (on && NATIF && window.EMB_IAP === undefined) { try { window.EMB_IAP = !!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Purchases); } catch (e) { window.EMB_IAP = false; } }
   // adresse absolue : sur embelliemeteo.com, les adresses relatives des fetch du site partent vers les fichiers (Cloudflare R2), pas vers le serveur
   const SRV = (/(^|\.)embelliemeteo\.com$/.test(location.hostname) ? location.origin : 'https://embelliemeteo.com');
   const FN = new Set(), dit = () => FN.forEach(f => { try { f(); } catch (e) {} });
