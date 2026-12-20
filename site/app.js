@@ -6401,8 +6401,10 @@ function PopSoutien({ hash }) { useSout(); const [o, setO] = useState(false);
   useEffect(() => { if (!SOUT.on || SOUT.actif() || (NATIF && !window.EMB_IAP)) return; const force = QS.get('soutien') === 'popup';
     let v = mem('soutien-pop', { n: 0, t: 0 }); try { if (!sessionStorage.getItem('embellie-sx-vu')) { sessionStorage.setItem('embellie-sx-vu', '1'); v = { ...v, n: v.n + 1 }; keep('soutien-pop', v); } } catch (e) {}
     if (!force && (v.n < 3 || Date.now() - v.t < 30 * 864e5)) return;
-    const t = setTimeout(() => { if (sxPage(ANCR()) || SXM.p || (NATIF && !NATIF.calme())) return; keep('soutien-pop', { ...mem('soutien-pop', v), t: Date.now() }); setO(true); }, force ? 800 : 25000); return () => clearTimeout(t); }, []);
+    const t = setTimeout(() => { if (sxPage(ANCR()) || SXM.p || SOUT.actif() || (NATIF && !NATIF.calme())) return; keep('soutien-pop', { ...mem('soutien-pop', v), t: Date.now() }); setO(true); }, force ? 800 : 25000); return () => clearTimeout(t); }, []);
   useEffect(() => { if (o && sxPage(hash)) setO(false); }, [hash]);
+  // soutien devenu actif entre-temps (retour de paiement, connexion) : la popup ne s'ouvre plus et se referme si elle est ouverte
+  useEffect(() => SOUT.abonne(() => { if (SOUT.actif()) setO(false); }), []);
   if (!o) return null; const f = () => setO(false);
   return html`<div class="sx-pop" role="dialog" aria-modal="true" aria-labelledby="sx-pt" onClick=${e => { if (e.target === e.currentTarget) f(); }}><div class="sx-ps"><button type="button" class="sx-px" aria-label="Fermer" onClick=${f}>✕</button>
     <i class="sx-pa" aria-hidden="true">${SX_COEUR}</i><h2 id="sx-pt">Tu aimes Embellie${NB}?</h2><p>Embellie est gratuit, sans compte et fait avec soin. Pour qu’il le reste et continue de s’améliorer, on a besoin de toi.</p>
