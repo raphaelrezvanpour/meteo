@@ -6370,7 +6370,7 @@ function CompteIco() { useSout(); if (!SOUT.on) return null; const x = SOUT.ses(
   return html`<a class=${'sx-ico' + (x ? ' sx-co' : '') + (a ? ' sx-ac' : '')} href=${x ? '#mon-soutien' : '#compte'} aria-label=${x ? (a ? 'Mon soutien' : 'Mon compte') : 'Se connecter'}>${x ? html`<span>${e}</span>${a && html`<i aria-hidden="true">${SX_COEUR}</i>`}` : SX_PERSO}</a>`; }
 const MenuSoutien = ({ f }) => { useSout(); if (!SOUT.on || (NATIF && !SOUT.ses() && !window.EMB_IAP)) return null; const a = SOUT.actif();
   return html`<a class="sx-ml" href=${a ? '#mon-soutien' : '#soutenir'} onClick=${f}><i aria-hidden="true">${SX_COEUR}</i><span><b>${a ? 'Merci pour ton soutien' : 'Soutenir Embellie'}</b>${a ? 'Mon soutien' : 'Sans pub · au mois, à l’année ou une fois'}</span></a>`; };
-function EncartSoutien() { useSout(); if (!SOUT.on || (NATIF && !window.EMB_IAP)) return null;
+function EncartSoutien() { useSout(); if (!SOUT.on || (NATIF && !window.EMB_IAP) || sxPage(ANCR())) return null;
   if (SOUT.actif()) return html`<p class="sx-enc-m">${SX_COEUR} Merci : ton soutien fait grandir Embellie. <a href="#mon-soutien">Mon soutien</a></p>`;
   return html`<aside class="sx-enc" aria-label="Soutenir Embellie"><p class="sx-k"><i aria-hidden="true">${SX_COEUR}</i>Soutenir Embellie</p><h2>Embellie vit grâce à toi</h2>
     <p>Embellie est un projet indépendant, gratuit et sans compte. Si sa météo t’est utile, aide-le à grandir : en échange, plus aucune pub, et bientôt un accueil à ta façon.</p>
