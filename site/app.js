@@ -535,6 +535,8 @@ if (NAVA.chemin) {
   // clic sur une adresse du site (après les gestionnaires des liens : un preventDefault de leur part est respecté) : sans recharger
   document.addEventListener('click', e => { if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     const a = e.target.closest && e.target.closest('a[href]'); if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
+    // lien « # » tout court (accueil : logo, « Prévisions » sans ville choisie) : a.href vaut l'adresse de la page en cours, d'où un clic sans effet
+    if (a.getAttribute('href') === '#') { e.preventDefault(); go(''); return; }
     let u; try { u = new URL(a.href); } catch { return; } if (u.origin !== location.origin) return;
     const h = ADRS.has(u.origin + u.pathname) ? ADRS.get(u.origin + u.pathname) : DEPUIS(u.pathname); if (h == null) return; e.preventDefault(); go(h); });
   history.replaceState(Object.assign({}, history.state, { emb: NAVA.ancre }), '');
