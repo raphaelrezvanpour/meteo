@@ -2236,6 +2236,27 @@ const SOUT = (() => {
   return { on, ses, etat, actif, garde, sort, api, maj, abonne: f => { FN.add(f); return () => FN.delete(f); } };
 })();
 const useSout = () => { const [, b] = useState(0); useEffect(() => SOUT.abonne(() => b(x => x + 1)), []); };
+/* Soutien sur ordinateur (Raph, 20/12, comme Entre Potes) : « Soutenir », le compte et le paiement s'ouvrent dans une fenêtre centrée au-dessus de
+   la page en cours (l'adresse ne change pas) ; la croix ramène où on était. Sur téléphone, et pour une adresse /soutenir ouverte directement :
+   pages entières, comme avant. Les écrans viennent de pages/soutien.js ; dans la fenêtre, EMB.go et les liens vers ces écrans restent dedans. */
+const SXM_PAGES = ['soutenir', 'soutien-paiement', 'compte', 'soutien-merci', 'conditions-soutien'];
+const SXM = (() => { const FN = new Set(), dit = () => FN.forEach(f => { try { f(); } catch (e) {} }); let titre = '';
+  const M = { pile: [], get p() { return M.pile[M.pile.length - 1] || null; },
+    ouvre(h, rempl) { if (!M.pile.length) titre = document.title; if (rempl && M.pile.length) M.pile[M.pile.length - 1] = h; else if (M.p !== h) M.pile.push(h); dit(); },
+    retour() { M.pile.pop(); if (!M.pile.length) document.title = titre; dit(); },
+    ferme() { if (!M.pile.length) return; M.pile = []; document.title = titre; dit(); },
+    abonne: f => { FN.add(f); return () => FN.delete(f); } };
+  return M; })();
+const sxmPossible = () => SOUT.on && !NATIF && matchMedia('(min-width: 761px)').matches;
+const goSx = (h, rempl) => { if (SXM.p) { if (SXM_PAGES.includes(h)) { SXM.ouvre(h, rempl); return; } SXM.ferme(); } go(h, rempl); };
+// liens : « #soutenir » (popup, encart, menu…) ouvre la fenêtre ; dans la fenêtre, les liens vers ses écrans y restent, les autres la ferment
+document.addEventListener('click', e => { if (!SOUT.on || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  const a = e.target.closest && e.target.closest('a[href]'); if (!a || (a.target && a.target !== '_self')) return;
+  const brut = a.getAttribute('href') || ''; let h = null;
+  if (brut[0] === '#') h = brut.slice(1); else { try { const u = new URL(a.href); if (u.origin === location.origin && /^\/[a-z-]+$/.test(u.pathname)) h = u.pathname.slice(1); } catch (x) {} }
+  if (h == null) return;
+  if (SXM.p) { if (SXM_PAGES.includes(h)) { e.preventDefault(); SXM.ouvre(h); } else if (!h) { e.preventDefault(); SXM.ferme(); } else SXM.ferme(); return; }
+  if (h === 'soutenir' && sxmPossible() && !SXM_PAGES.includes(ANCR())) { e.preventDefault(); SXM.ouvre('soutenir'); } }, true);
 const SX_COEUR = html`<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-7.5-10.6A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.6c0 6-7.5 10.6-7.5 10.6z"/></svg>`;
 const SX_PERSO = html`<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c0-4.1 3.4-6.5 7.5-6.5s7.5 2.4 7.5 6.5"/></svg>`;
 const SX_AVANT = [['Plus aucune pub', 'Ni sur le site, ni dans l’appli.'], ['Ton accueil, à ta façon', 'Choisis ce que tu vois en premier.', 'Bientôt'], ['Embellie grandit', 'Hébergement, données météo, nouveautés et corrections.']];
@@ -6110,7 +6131,7 @@ const EMB = { friseM, BtNoms, usePnx, PnxX, PnxO, pnxOuvre, html, useState, useE
     const f = () => { if (slugLieu(v.id)) { removeEventListener('emb-adresses', f); clearTimeout(t); ok(v); } }, t = setTimeout(() => { removeEventListener('emb-adresses', f); ok(v); }, 2500); addEventListener('emb-adresses', f); }))
     .then(v => { retiens(v); if (EMB.villeChoisie) EMB.villeChoisie(v); go('ville-' + v.id); }); },
   alerteNoel, alerteNoelEmail, arretNoelEmail, alrCanal0, mesure: (nom, p) => MESURE.ev(nom, p), alrEmail: () => mem('alertes-email', null),
-  SOUT, useSout, NATIF, go, mem, keep, QS, SX_AVANT, SX_COEUR };
+  SOUT, useSout, NATIF, go: goSx, mem, keep, QS, SX_AVANT, SX_COEUR };
 // fichiers chargés à la demande (index.html, window.EMB_JS) : 'ch' pendant le chargement (page d'attente), 'ok', ou 'ko' (repli comme avant : page ville, MontAccueil)
 const PAGES_FICHIER = { soutenir: 'soutien', 'soutien-paiement': 'soutien', compte: 'soutien', 'mon-soutien': 'soutien', 'soutien-merci': 'soutien', 'conditions-soutien': 'soutien' };
 const PAGES_JS = [...(SOUT.on ? ['soutenir', 'soutien-paiement', 'compte', 'mon-soutien', 'soutien-merci', 'conditions-soutien'] : []), 'aurores', 'banquise', 'ciel', 'crues', 'cyclones', 'feux', 'marees', 'modeles', 'montagne', 'neige', 'noel', 'oceans', 'planete', 'pollens', 'sable', 'seismes', 'vagues', 'volcans'], PJS = {};
@@ -6380,7 +6401,7 @@ function PopSoutien({ hash }) { useSout(); const [o, setO] = useState(false);
   useEffect(() => { if (!SOUT.on || SOUT.actif() || (NATIF && !window.EMB_IAP)) return; const force = QS.get('soutien') === 'popup';
     let v = mem('soutien-pop', { n: 0, t: 0 }); try { if (!sessionStorage.getItem('embellie-sx-vu')) { sessionStorage.setItem('embellie-sx-vu', '1'); v = { ...v, n: v.n + 1 }; keep('soutien-pop', v); } } catch (e) {}
     if (!force && (v.n < 3 || Date.now() - v.t < 30 * 864e5)) return;
-    const t = setTimeout(() => { if (sxPage(ANCR()) || (NATIF && !NATIF.calme())) return; keep('soutien-pop', { ...mem('soutien-pop', v), t: Date.now() }); setO(true); }, force ? 800 : 25000); return () => clearTimeout(t); }, []);
+    const t = setTimeout(() => { if (sxPage(ANCR()) || SXM.p || (NATIF && !NATIF.calme())) return; keep('soutien-pop', { ...mem('soutien-pop', v), t: Date.now() }); setO(true); }, force ? 800 : 25000); return () => clearTimeout(t); }, []);
   useEffect(() => { if (o && sxPage(hash)) setO(false); }, [hash]);
   if (!o) return null; const f = () => setO(false);
   return html`<div class="sx-pop" role="dialog" aria-modal="true" aria-labelledby="sx-pt" onClick=${e => { if (e.target === e.currentTarget) f(); }}><div class="sx-ps"><button type="button" class="sx-px" aria-label="Fermer" onClick=${f}>✕</button>
@@ -6388,6 +6409,14 @@ function PopSoutien({ hash }) { useSout(); const [o, setO] = useState(false);
     <ul class="sx-av">${SX_AVANT.map(([t, d, b]) => html`<li><b>${t}${b && html` <em>${b}</em>`}</b><span>${d}</span></li>`)}</ul>
     <a class="sx-b" href="#soutenir" onClick=${f}>Je soutiens Embellie · dès 1${NB}€</a><button type="button" class="sx-pm" onClick=${f}>Pas maintenant</button>
     <p class="sx-r">Chaque mois ou une seule fois. Sans engagement.</p></div></div>`; }
+function ModaleSoutien() { const [, b] = useState(0), ref = useRef(null), p = SXM.p;
+  useEffect(() => { const f = () => b(x => x + 1); addEventListener('emb-page', f); const d = SXM.abonne(f); return () => { removeEventListener('emb-page', f); d(); }; }, []);
+  useEffect(() => { if (!p) return; if (ref.current) ref.current.scrollTop = 0; const k = e => { if (e.key === 'Escape') SXM.ferme(); }; addEventListener('keydown', k);
+    const r = document.documentElement, o = r.style.overflow; r.style.overflow = 'hidden'; return () => { removeEventListener('keydown', k); r.style.overflow = o; }; }, [p]);
+  if (!p) return null; const C = pageJS(p) === 'ok' ? pageExt(p) : null;
+  return html`<div class="sxm" role="dialog" aria-modal="true" aria-label="Soutenir Embellie" onClick=${e => { if (e.target === e.currentTarget) SXM.ferme(); }}><div class="sxm-b" ref=${ref}>
+    <div class="sxm-t">${SXM.pile.length > 1 && html`<button type="button" class="sxm-r" aria-label="Retour" onClick=${() => SXM.retour()}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>`}<button type="button" class="sxm-x" aria-label="Fermer" onClick=${() => SXM.ferme()}>✕</button></div>
+    ${C ? html`<${C} key=${p}/>` : html`<p class="sx-att" style="padding:40px 24px"><i aria-hidden="true"/>Un instant…</p>`}</div></div>`; }
 function Pied({ c, vh = 'ville-' + c.id }) {
   const col = (t, its, cls, plus) => html`<nav class=${'pd-col' + (cls ? ' ' + cls : '')} aria-label=${t}><p>${t}</p>${its.map(([h, x]) => html`<a href=${h}>${x}</a>`)}${plus}</nav>`;
   return html`<${EncartSoutien}/><footer class="pd"><div class="pd-in"><div class="pd-h"><div class="pd-m"><a class="pd-logo" href=${'#' + vh} aria-label="Embellie, accueil">${LOGO_E}<span class="lgt">embellie</span></a><p>La météo de chez toi, du village au sommet.</p><${PiedNoel}/><${AppliPied}/></div>
@@ -6747,7 +6776,7 @@ function App() {
   const TP = tempeteIci(c), PCT = usePresChezToi(cho || !acc ? c : null);
   const PN = usePromoNoel({ c, ville: !acc || !!mv || !!mj || !!mjo, hash });
   return html`${PN && html`<${NoelBandeau} P=${PN}/>`}${TP && !base && !SUIVI_DE(hash) && hash !== 'modeles' && html`<a class="tp-bd" href="#tempete"><i aria-hidden="true" style=${`background:${TP.col};box-shadow:0 0 0 3px ${TP.col}2E`}/><span><b>${TP.titre}</b> ${TP.sous}</span><em>Voir la carte ›</em></a>`}<header class="top"><a class="logo" href=${'#' + vh} aria-label="Embellie, accueil"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="#0B5CF0" stroke-width="2.400"/></svg><span class="lgt">embellie</span></a><${NavD} c=${c} vh=${vh} base=${base} hash=${hash} pres=${PCT}/><nav class="nav navm" aria-label="Rubriques">${navOnglets().map(n => n[0] === 'suivis' ? html`<a href="#" role="button" aria-haspopup="dialog" aria-current=${SUIVI_DE(hash) && hash !== 'alertes' ? 'page' : undefined} onClick=${e => { e.preventDefault(); window.dispatchEvent(new CustomEvent('emb-menu', { detail: 'suivis' })); }}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${(TP || PCT.length > 0) && html`<i class="nav-pt" aria-label=${TP ? TP.titre.toLowerCase() : 'à signaler près de chez toi'}/>`}${n[1]}</a>` : html`<a href=${'#' + (n[0] || vh)} aria-current=${(n[0] ? (n[0] === 'modeles' ? hash === 'modeles' : base === n[0]) : (!base || base === 'jour') && !SUIVI_DE(hash) && hash !== 'modeles') ? 'page' : undefined}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${n[1]}</a>`)}</nav><${NavAl} base=${base}/><${Find} pick=${pick}/><${CompteIco}/><${MenuM} c=${c} pres=${PCT}/></header>${page}
-  ${base !== 'carte' && hash !== 'modeles' && html`<${Pied} c=${c} vh=${vh}/>`}<${Cookies}/><${Avis}/><${AppliBulle}/><${Nouveautes} acc=${acc} hash=${hash}/><${PopSoutien} hash=${hash}/>`;
+  ${base !== 'carte' && hash !== 'modeles' && html`<${Pied} c=${c} vh=${vh}/>`}<${Cookies}/><${Avis}/><${AppliBulle}/><${Nouveautes} acc=${acc} hash=${hash}/><${PopSoutien} hash=${hash}/><${ModaleSoutien}/>`;
 }
 const app = document.getElementById('app');
 // démarrage ; prévisions indisponibles (fichier vide, réseau…) : message clair et nouvel essai automatique, sans recharger la page
