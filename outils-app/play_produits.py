@@ -25,7 +25,9 @@ def eur(c): return {'currencyCode': 'EUR', 'units': str(c // 100), 'nanos': (c %
 def txt(c): return (f'{c // 100},{c % 100:02d}' if c % 100 else str(c // 100)) + ' €'
 def ok(r, quoi):
     if r.status_code >= 300:
-        print('ERREUR', quoi, r.status_code, r.text[:600]); return False
+        m = J(r).get('error', {})
+        # pas d'accolades dans le journal : GitHub masque les lignes du secret (dont « { » et « } »)
+        print('ERREUR', quoi, r.status_code, str(m.get('status', '')), str(m.get('message', r.text[:300])).replace('{', '(').replace('}', ')')); return False
     return True
 
 def J(r):
