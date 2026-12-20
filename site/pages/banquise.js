@@ -326,6 +326,7 @@ void main(){
     for (let lo = -180; lo < 180; lo += 30) L.push(seg(Array.from({ length: 51 }, (_, i) => proj(h, lo, sg * (40 + i * .99)))));
     return L.join(''); })());
   // bord habituel : celui du jour affiché (P.bords, un par jour de l'animation, médiane 1981-2010 des cartes quotidiennes ; 19/12), sinon P.bord
+  const useLE = (window.htmPreact && window.htmPreact.useLayoutEffect) || useEffect;
   const BORD = new WeakMap(); const bordD = (P, k) => { let m = BORD.get(P); if (!m) BORD.set(P, m = new Map()); const c = k != null && P.bords && P.bords[k] ? k : -1;
     if (m.has(c)) return m.get(c); const d = ((c >= 0 ? P.bords[c] : P.bord) || []).map(b => { let x = ''; for (let i = 0; i < b.length; i += 2) x += (i ? 'L' : 'M') + b[i] + ' ' + b[i + 1]; return x; }).join(''); m.set(c, d); return d; };
   // trait jaune qui suit l'animation : fondu entre le bord du jour et celui du lendemain (20/12, Raph : avant, il sautait d'un jour à l'autre alors que la glace
@@ -334,10 +335,12 @@ void main(){
     const anim = !!(P.bords && H && P.gl), kOf = () => anim ? Math.min(P.bords.length - 1, Math.floor(H.t + 1e-6)) : null, [k, setK] = useState(kOf), gA = useRef(), gB = useRef();
     const op = t => { const f = Math.max(0, Math.min(1, t - Math.floor(t + 1e-6))); if (gA.current) gA.current.style.opacity = String(1 - f); if (gB.current) gB.current.style.opacity = String(f); };
     useEffect(() => { setK(kOf()); if (!anim) return; let k0 = kOf(); op(H.t); return H.sub(t => { const n = Math.min(P.bords.length - 1, Math.floor(t + 1e-6)); if (n !== k0) { k0 = n; setK(n); } op(t); }); }, [P, H]);
-    useEffect(() => { if (anim) op(H.t); });
+    // opacités posées avant l'affichage (useLE) et tracés gardés par jour (key) : au changement de jour, le tracé du lendemain, déjà visible, devient celui du jour
+    // sans repasser par l'opacité 0 (20/12, Raph : le trait clignotait à chaque jour de l'animation)
+    useLE(() => { if (anim) op(H.t); });
     const tr = d => html`<path d=${d} stroke="rgba(10,26,53,.55)" stroke-width=${mob ? 5 : 5.5} vector-effect="non-scaling-stroke"/><path d=${d} stroke="#F5B841" stroke-width=${mob ? 2 : 2.3} vector-effect="non-scaling-stroke"/>`;
     const dA = bordD(P, k), dB = anim && k != null && P.bords[k + 1] ? bordD(P, k + 1) : null;
-    return dB ? html`<g ref=${gA}>${tr(dA)}</g><g ref=${gB} style="opacity:0">${tr(dB)}</g>` : tr(dA);
+    return dB ? html`<g key=${'j' + k} ref=${gA}>${tr(dA)}</g><g key=${'j' + (k + 1)} ref=${gB}>${tr(dB)}</g>` : tr(dA);
   }
 
   // la carte du pôle, à la vue V du geste : glace dessinée par WebGL (CarteGlace) — ou, données anciennes ou WebGL absent, l'image du calcul —,
