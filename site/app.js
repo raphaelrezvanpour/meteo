@@ -2215,6 +2215,8 @@ const QS = new URLSearchParams(location.search), DBG = { ciel: QS.get('ciel'), p
 const SOUT = (() => {
   const q = QS.get('soutien'); try { if (q === '0') localStorage.removeItem('embellie-soutien-essai'); else if (q) localStorage.setItem('embellie-soutien-essai', '1'); } catch (e) {}
   const on = (() => { try { return !!localStorage.getItem('embellie-soutien-essai'); } catch (e) { return false; } })();
+  // adresse absolue : sur embelliemeteo.com, les adresses relatives des fetch du site partent vers les fichiers (Cloudflare R2), pas vers le serveur
+  const SRV = (/(^|\.)embelliemeteo\.com$/.test(location.hostname) ? location.origin : 'https://embelliemeteo.com');
   const FN = new Set(), dit = () => FN.forEach(f => { try { f(); } catch (e) {} });
   const ses = () => mem('compte', null), etat = () => mem('soutien', null);
   const actif = () => { const x = etat(); return !!(x && x.jusqu_au && Date.parse(x.jusqu_au) > Date.now()); };
@@ -2222,10 +2224,10 @@ const SOUT = (() => {
   const sort = () => { try { localStorage.removeItem('embellie-compte'); localStorage.removeItem('embellie-soutien'); } catch (e) {} dit(); };
   let enCours = null;
   const frais = () => { const x = ses(); if (!x) return Promise.resolve(null); if (x.exp - Date.now() > 120e3) return Promise.resolve(x.jeton);
-    return enCours || (enCours = fetch('/api/compte', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'rafraichir', rafraichir: x.rafraichir }) })
+    return enCours || (enCours = fetch(SRV + '/api/compte', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'rafraichir', rafraichir: x.rafraichir }) })
       .then(r => r.json().then(j => [r.status, j])).then(([st, j]) => { enCours = null; if (j && j.jeton) { garde(j); return j.jeton; } if (st === 401) sort(); return null; }).catch(() => { enCours = null; return x.jeton; })); };
   // appel du serveur : { statut, j } ; avec la session si elle existe (rafraîchie au besoin)
-  const api = (u, corps, methode) => frais().then(jeton => fetch(u, { method: methode || (corps ? 'POST' : 'GET'), headers: { 'content-type': 'application/json', ...(jeton ? { authorization: 'Bearer ' + jeton } : {}) }, body: corps ? JSON.stringify(corps) : undefined, cache: 'no-store' })
+  const api = (u, corps, methode) => frais().then(jeton => fetch(SRV + u, { method: methode || (corps ? 'POST' : 'GET'), headers: { 'content-type': 'application/json', ...(jeton ? { authorization: 'Bearer ' + jeton } : {}) }, body: corps ? JSON.stringify(corps) : undefined, cache: 'no-store' })
     .then(r => r.json().catch(() => ({})).then(j => { if (r.status === 401 && jeton) sort(); return { statut: r.status, j }; })))
     .catch(() => ({ statut: 0, j: { erreur: 'reseau' } }));
   // état à jour (au démarrage s'il y a une session, et au retour sur la page) : garde l'état pour la pub et les écrans
