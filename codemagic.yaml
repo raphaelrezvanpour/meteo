@@ -16,7 +16,8 @@ workflows:
     working_directory: app
     environment:
       node: 22
-      xcode: latest
+      # Xcode figé (21/12) : avec le dernier Xcode, RevenueCat (achats du soutien) ne compile pas (« ambiguous use of 'init' »)
+      xcode: 26.1
       groups:
         - embellie
       ios_signing:
