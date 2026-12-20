@@ -1,0 +1,34 @@
+# Étude ICON-D2-RUC (demande de Raph du 20/12) : toutes les heures, archive ce qui était disponible (ICON-D2-RUC, ICON-D2, AROME,
+# AROME-PI) aux stations de l'étude, plus les mesures, dans la branche « etude-ruc ». Lecture seule partout ailleurs : ne touche ni au site
+# ni à la collecte. S'arrête de lui-même le 6 janvier 2027 (archive_ruc.py) ; ce fichier pourra alors être supprimé.
+name: Étude ICON-D2-RUC (archive horaire)
+on:
+  schedule: [{ cron: '52 * * * *' }]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: etude-ruc
+  cancel-in-progress: false
+env:
+  DEPOT: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy requests eccodes eccodeslib opencv-python-headless
+      - run: git fetch -q --depth 1 origin historique satpi
+      - name: Branche etude-ruc
+        run: |
+          mkdir sortie && cd sortie && git init -q -b etude-ruc
+          git fetch -q --depth 1 "$DEPOT" etude-ruc && git reset -q --hard FETCH_HEAD || true
+      - run: python etude-icon-fin/archive_ruc.py "$PWD/sortie"
+      - name: Enregistrer
+        run: |
+          cd sortie && git add -A
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Archive étude RUC $(date -u +%FT%H:%MZ)" || exit 0
+          for k in 1 2 3; do git push -q "$DEPOT" etude-ruc:etude-ruc && exit 0; git fetch -q --depth 1 "$DEPOT" etude-ruc && git rebase -q FETCH_HEAD; done; exit 1
