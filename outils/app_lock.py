@@ -5,7 +5,7 @@ os.makedirs('/tmp/app', exist_ok=True)
 for f in ('package.json', 'package-lock.json'):
     open('/tmp/app/' + f, 'wb').write(subprocess.run(['git', 'show', 'origin/app:app/' + f], capture_output=True, check=True).stdout)
 p = json.load(open('/tmp/app/package.json'))
-p['dependencies']['@revenuecat/purchases-capacitor'] = '^12.1.1'
+p['dependencies']['@revenuecat/purchases-capacitor'] = '12.1.1'
 p['dependencies'] = dict(sorted(p['dependencies'].items()))
 open('/tmp/app/package.json', 'w').write(json.dumps(p, indent=2, ensure_ascii=False) + '\n')
 r = subprocess.run(['npm', 'install', '--package-lock-only', '--no-audit', '--no-fund'], cwd='/tmp/app', capture_output=True, text=True)
