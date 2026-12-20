@@ -260,8 +260,8 @@ def releves(o, fobs, fst):
     tn, tx, rj, fx, dx = [], [], [], [], []
     for k in K:
         th = [None if hv(k, h, 't') is None else hv(k, h, 't') - 273.15 for h in HJ]; ok = sum(x is not None for x in th) >= len(HJ) - 1 and HJ
-        extra = [v6(k, 4)] if avec6 and v6(k, 4) is not None else []
-        tn.append(round(min([x for x in th if x is not None] + extra), 1) if ok else None); tx.append(round(max([x for x in th if x is not None] + extra), 1) if ok else None)
+        extra = [v6(k, 4)] if avec6 and v6(k, 4) is not None else []; vt = [x for x in th if x is not None] + extra; ok = ok and vt   # tout début de journée : 1 relevé horaire manquant toléré, liste parfois vide (20/12, 0 h 42 UTC : min() d'une liste vide, carte des stations vide)
+        tn.append(round(min(vt), 1) if ok else None); tx.append(round(max(vt), 1) if ok else None)
         r = [hr1(k, h) for h in HP]; rj.append(round(sum(r), 1) if HP and all(x is not None for x in r) else None)
         g = [(premier(par.get(k, {}).get(h) or {}, RAFALE), premier(par.get(k, {}).get(h) or {}, DIR_RAF)) for h in HP]
         if avec6 and v6(k, 10) is not None: g.append((v6(k, 10), None))
@@ -421,7 +421,7 @@ def main():
         try: H = json.load(open(f'{D}/obsc_ne.json', encoding='utf-8')).get('h') or []
         except Exception: H = []
         H = [x for x in H if isinstance(x, list) and len(x) == 2 and x[0][:13] != o['t'][:13]] + [[o['t'], nom if ok else None]]
-        t0 = dt.datetime.fromisoformat(o['t'].replace('Z', '+00:00')); H = sorted(x for x in H if (t0 - dt.datetime.fromisoformat(x[0].replace('Z', '+00:00'))).total_seconds() < 5.5 * 3600)[-6:]
+        tob = dt.datetime.fromisoformat(o['t'].replace('Z', '+00:00')); H = sorted(x for x in H if (tob - dt.datetime.fromisoformat(x[0].replace('Z', '+00:00'))).total_seconds() < 5.5 * 3600)[-6:]   # (pas t0 : chronomètre de main)
         json.dump({'t': o['t'], 'ne': nn if ok else 0, 'h': H}, open(f'{D}/obsc_ne.json', 'w'), separators=(',', ':'))   # lu par site/carte.js (chargeNeo)
     except Exception as e: print('neige des stations non calculée :', repr(e)[:200])
     fh, fst = os.environ.get('OBS_HORAIRE', 'obs/dernieres.json.gz'), os.environ.get('OBS_STATIONS', 'obs/stations.csv')

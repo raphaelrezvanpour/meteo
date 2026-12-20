@@ -1317,7 +1317,7 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
   const { w, h, ox, oy, px, py } = vueDe(gv.current ? gv.current.z : z, gv.current ? gv.current.pan : pan);
   // « Nuages » masqués (20/12, demande de Raph ; l'aide « Pincez pour zoomer » descend sous le bouton, site.css .zai) : la couche Pluie et nuages est dessinée comme l'ancienne couche Pluie (fond bleuté uni, relief ombré, ni nuages
   // ni photo jour et nuit), en Prévision comme en Observé (radar) ; choix gardé d'une visite à l'autre (embellie-nuages-masques)
-  const nuCache = L === 'ciel' && nuOff && !vSat && !vSt;
+  const nuCache = L === 'ciel' && nuOff && !vSat && !vSt; RM.L = nuCache ? 'pluie' : L;   // lecture (Lecteur, laPret, avanceDoux) : attendre les images de la couche vraiment dessinée (20/12, Raph : lecture figée nuages masqués)
   live.current = { w, h, px, py, t, L: nuCache ? 'pluie' : L, sz, free, rad: obs ? (rad === 'sat' ? 'sat' : true) : vSt ? 'st' : false, auto, vRad, vSat, vObs: vObs && !nuCache };
   // encarts posés sur la carte (heure, outils, légende, couches) : relus après chaque rendu, pour que les noms des villes ne passent pas dessous
   const obR = useRef([]); useEffect(() => { const b = box.current; if (!b) return; const r0 = b.getBoundingClientRect(), o = [...b.children].filter(e => e.matches('.clk,.tools,.lgb,.lg,.lays,.ob-o,.ob-pan') && e.offsetWidth).map(e => { const r = e.getBoundingClientRect(); return [r.left - r0.left, r.top - r0.top, r.right - r0.left, r.bottom - r0.top].map(Math.round); }), k = o.join(';'); if (k !== obR.k) { obR.k = k; obR.current = o; rel(x => x + 1); } });
