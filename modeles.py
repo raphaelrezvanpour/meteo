@@ -1323,6 +1323,13 @@ def l7_modele(L7, dz, Rk, Rm, du):
 #    poids que la température des jours (poids fixes ou appris, part d'ICON-EU l'après-midi, part d'ICON-CH2) : la limite reste sous l'iso 0 par
 #    construction. La part mélangée est publiée (colonne 'pn' des jours, %) : le site en tire pluie (< 30 %), mêlée (30-70 %), neige (>= 70 %).
 GS = .005          # °C par mètre : gradient de l'air saturé (température au lieu, iso 0 estimé)
+def rechauffement_neige(dz, T):
+    """Couche de fonte (20/12, vérification ICON-CH2 contre 311 stations des Alpes et du Jura, 10-20/12, outils/verif_isotherme.py de agent-sonde-pi) :
+    sous le relief du modèle (dz > 0, m), quand il précipite et qu'il fait au plus 3 °C au relief, l'air ne se réchauffe que de 0,25 °C / 100 m sur
+    les 300 premiers mètres (la fonte des flocons le garde près de 0 °C), puis de 0,6 °C / 100 m (mesuré : +0,5 °C à 200 m, +0,75 à +1,1 à 300 m,
+    +2 à +2,3 à 500 m, au lieu de +1,3 / +1,9 / +3,2 avec 0,65 °C / 100 m). Renvoie (réchauffement en °C, f) : f = 1 jusqu'à 3 °C au relief, 0 dès 5 °C."""
+    d = np.clip(np.asarray(dz, 'f8'), 0, None)
+    return .0025 * np.minimum(d, 300.) + .006 * np.maximum(d - 300., 0.), np.clip((5. - np.asarray(T, 'f8')) / 2., 0., 1.)
 TL_ECART = 1.5     # °C : écart maximal de l'air libre d'IFS à sa température à 2 m ramenée en air saturé (voir lieu_jours)
 SAT_MMH = .2       # mm/h : eau du modèle à partir de laquelle l'air est compté saturé (part pleine ; linéaire en dessous)
 COURBE_NEIGE = ((100., 300., 550., 800.), (1., .7, .3, 0.))   # (d = iso 0 − lieu en m, part de neige)
@@ -1399,7 +1406,8 @@ def lieu_jours(M, ZL, zA, du, GJ=None, TV=None):
             P = np.clip(np.asarray(m['p'], 'f8'), 0, None); r = P / du[:, None]; r1 = np.full_like(r, np.nan); r1[:-1] = r[1:]
             sat = np.clip(np.fmax(np.nan_to_num(r), np.nan_to_num(r1)) / SAT_MMH, 0, 1)   # eau sur le pas qui finit ou qui commence à l'instant
             told = T + GR * (oro - zA[None, :]) + GJ * dz[None, :]   # chemin d'avant : relief du modèle -> relief AROME -> lieu
-            tnew = T + GS * (oro - ZL[None, :])
+            dzl = oro - ZL[None, :]; Rn, fn = rechauffement_neige(dzl, T)   # 20/12 : sous le relief du modèle, couche de fonte (voir rechauffement_neige)
+            tnew = T + np.where(dzl > 0, fn * Rn + (1 - fn) * GS * dzl, GS * dzl)
             if m.get('tl') is not None:   # IFS : son profil, seulement au-dessus de son relief (dessous, ses niveaux de pression sont extrapolés sous son sol),
                 # et à TL_ECART au plus de sa température à 2 m ramenée en air saturé (essai du 18/12 sur les 34 746 communes : sans borne, jusqu'à 8,6 °C
                 # d'écart, air libre doux au-dessus d'un lac d'air froid où la pluie tombe sur un sol gelé)
@@ -1584,6 +1592,10 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         if len(SA):
             AR.update(st_id=np.array([obs['id'][k - obs['i0']] for k in SA]), st_z=np.asarray(obs['z'], 'f4')[SA - obs['i0']], st_za=np.asarray(zA, 'f4')[SA],
                       **{f'st_aro_{k}': np.array(S[k], 'f4')[:, SA].astype('f2') for k in ('t', 'r', 'w')})
+            try:   # 20/12 : gradient local d'AROME aux stations archivées (°C/m), pour vérifier la couche de fonte des heures (collecte.communes)
+                G_ = S.get('gam') or []
+                if G_ and all(len(g) > int(SA.max()) for g in G_): AR['st_gam'] = np.array([np.asarray(g, 'f4')[SA] for g in G_], 'f4').astype('f2')
+            except Exception as e: print('archive : gradient aux stations non gardé :', repr(e)[:120], flush=True)
     def pluie_h(s, T):
         c1, c0 = cumul(s, T), cumul(s, T - dt.timedelta(hours=1))
         return np.clip(c1 - c0, 0, None) if (c1 is not None and c0 is not None) else NAN

@@ -554,9 +554,17 @@ def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
         if dos == 'c' and len(L[0]) > 6:   # communes : prévision ramenée à l'altitude du village (le relief du modèle peut être bien plus haut ou plus bas)
             try:
                 import modeles; za = np.asarray(modeles.ZA, 'f4')[a:b, None]; zv = np.array([x[6] if len(x) > 6 and x[6] is not None else np.nan for x in L], 'f4')[:, None]
-                dz = np.nan_to_num(np.clip(za - zv, -800, 800)); H['t'] = H['t'] + GH * dz
+                dz = np.nan_to_num(np.clip(za - zv, -800, 800)); cor = GH * dz
+                try:   # 20/12 : couche de fonte (modeles.rechauffement_neige) : il précipite (0,5 mm/h) et le village est sous le relief d'AROME : le réchauffement
+                    # ne dépasse pas celui mesuré aux stations (si le gradient local d'AROME voit déjà la couche isotherme, rien ne change)
+                    Rn, fn = modeles.rechauffement_neige(dz, H['t']); fo = (np.asarray(H['r'], 'f4') >= .5) & (dz > 0)
+                    cor2 = np.where(fo, cor - fn * np.maximum(cor - Rn, 0), cor); nfo = int((np.abs(cor2 - cor) >= .05).sum())
+                    if nfo: print('communes : couche de fonte sur', nfo, 'heures x communes (écart moyen', round(float(np.abs(cor2 - cor)[np.abs(cor2 - cor) >= .05].mean()), 2), '°C)', flush=True)
+                    cor = cor2
+                except Exception as e: print('communes : couche de fonte non appliquée :', repr(e)[:150], flush=True)
+                H['t'] = H['t'] + cor
                 sm = np.where(H['r'] > .05, np.clip(H['n'] / np.maximum(H['r'], 1e-3), 0, 1), 0.); fT = np.clip((2.5 - H['t']) / 3., 0, 1)
-                pv = (sm < .3) & (H['t'] - GH * dz <= 0) & (H['r'] > .05)   # pluie d'AROME par air gelé au sol (pluie verglaçante) : la garder telle quelle
+                pv = (sm < .3) & (H['t'] - cor <= 0) & (H['r'] > .05)   # pluie d'AROME par air gelé au sol (pluie verglaçante) : la garder telle quelle
                 H['n'] = H['r'] * np.where(dz < -30, np.where(pv, sm, np.maximum(sm, fT)), np.where(dz > 30, np.minimum(sm, fT), sm))   # village plus haut : plus de neige ; plus bas : moins
                 if J: J['t'] = J['t'] + GJ * dz
                 if J and jours.get('dtv') is not None and len(jours['dtv']) >= b:   # jours « au lieu » (18/12) : en air saturé, température de chaque modèle au village (profil
