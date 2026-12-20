@@ -61,6 +61,20 @@ jobs:
           cd /tmp/sp && git init -q -b satpi && git add -A
           git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Satellite et AROME-PI $(date -u +%FT%H:%MZ)"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" satpi:satpi
+      # nuages et AROME-PI en ligne tout de suite (20/12, Raph : nuages 30 min derrière le radar) : envoi direct dans R2 des seuls fichiers changés,
+      # sans attendre la republication du site par radar.yml (qui les renverra à l'identique : rien ne repart). Jamais bloquant.
+      - name: Envoyer satellite et AROME-PI dans R2
+        continue-on-error: true
+        run: |
+          [ -n "$R2_ACCOUNT_ID" ] && [ -n "$R2_ACCESS_KEY_ID" ] && [ -n "$R2_SECRET_ACCESS_KEY" ] || { echo "R2 non réglé : rien à envoyer"; exit 0; }
+          pip install -q boto3 && git fetch -q --depth 1 origin main && git show FETCH_HEAD:outils/r2.py > /tmp/r2.py
+          rm -rf /tmp/r2sp && mkdir -p /tmp/r2sp/d && cp -a /tmp/sp/. /tmp/r2sp/d/ && rm -rf /tmp/r2sp/d/.git /tmp/r2sp/d/sat_base.npz /tmp/r2sp/d/satn_fl_cache.npz
+          cd /tmp/r2sp && timeout 120 python /tmp/r2.py fichiers /tmp/r2sp $(find d -type f | sort)
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET || 'embellie' }}
       # le site n'est plus republié ici : radar.yml le republie toutes les 5 min avec ces données (deux publications toutes les 2-3 min
       # s'annulaient l'une l'autre sur GitHub Pages et plus aucune ne passait en ligne)
       - name: Relancer dans 5 min
