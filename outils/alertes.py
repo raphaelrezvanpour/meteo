@@ -599,10 +599,11 @@ def excuses(a):
             typ = next((k for k in ('vent', 'neige') if m.get(k) == jour), None)
             if typ:
                 M_.append({'id': abo['id'], 'priorite': 3, 'expire': iso(now + dt.timedelta(hours=12)),
-                           'alertes': [dict(type=typ, ville=v['id'], nom=v['n'], titre=EXC_TITRE, texte=EXC_MAIL, expire=iso(now + dt.timedelta(hours=12)))]}); break
+                           'alertes': [dict(type=os.environ.get('EXCUSES_TYPE', typ), ville=v['id'], nom=v['n'], titre=EXC_TITRE, texte=EXC_MAIL, expire=iso(now + dt.timedelta(hours=12)))]}); break
     print(f'excuses : {len(P)} notification(s), {len(M_)} email(s) ;', sorted({n["ville"] for _, n in P}), [x['alertes'][0]['nom'] for x in M_])
     if len(P) > 30 or len(M_) > 8: raise SystemExit('excuses : plus de destinataires que prévu, rien envoyé')
     fcm = FCM.depuis_env(None); ok = 0
+    if os.environ.get('EXCUSES_EMAILS_SEULS'): P = []   # 2e essai : les notifications sont déjà parties
     for abo, n in P:
         fc = str(abo.get('endpoint', '')).startswith('fcm:')
         if fc and not fcm: print('  appli sans compte Firebase : laissée de côté'); continue
@@ -610,7 +611,7 @@ def excuses(a):
         print('  notification', '[appli]' if fc else '[web]', n['ville'], ':', res); ok += res is True
     if M_:
         r = service(jeton, {'action': 'emails-file', 'envois': M_, 'etats': []})
-        print('  emails en file :', r and r.status_code, r is not None and r.text[:160])
+        print('  emails en file :', r and r.status_code, r is not None and r.text[:300], '; envoyés :', json.dumps(M_, ensure_ascii=False)[:300])
         for k in range(5):
             r = service(jeton, {'action': 'emails-envoi'})
             if r is None or not r.ok: print('  envoi des emails impossible :', r and r.status_code); break
