@@ -47,6 +47,12 @@ def niveaux(N):
     if N.get('r') is not None and len(p) >= 3: o['lpn'] = croise(humide(T, np.asarray(N['r'], 'f4')[ordre]), Z, 1.)
     return o
 
+def profil(N):
+    """Profil vertical du modèle (19/12, carte Température corrigée par le relief, voir cartes_modeles_rendu.t2_relief) : température (°C)
+    et altitude (m) de chaque niveau de pression, du bas vers le haut, 400 hPa exclu (inutile sous 5 500 m)."""
+    p = np.array(N['p']); k = [i for i in np.argsort(-p) if p[i] >= 500]
+    return {'_nt': np.asarray(N['t'], 'f4')[k] - 273.15, '_nz': np.asarray(N['z'], 'f4')[k] / 9.80665}
+
 def ecrit(OUT, h, F, avant):
     """Mêmes clés et codages qu'AROME (cartes_modeles_extrait.ecrit), mais tout sur la grille native du modèle (pas de demi-résolution)."""
     d = {}
@@ -56,6 +62,7 @@ def ecrit(OUT, h, F, avant):
     if 'sd' in F: sd = np.nan_to_num(F['sd']); d['sd'] = i2(np.where((sd >= 0) & (sd < 50), sd, 0), 100)   # neige au sol (facultatif) : m → cm ; valeurs manquantes (énormes) → 0
     if 't850' in F: d['t850'] = i2(F['t850'], 100)                            # centièmes de °C
     if 't2' in F: d['t2'] = i2(F['t2'] - 273.15, 100)                         # centièmes de °C
+    if '_nt' in F and '_nz' in F: d['nt'], d['nz'] = i2(F['_nt'], 100), i2(F['_nz'])   # profil vertical : centièmes de °C, m
     if 'raf' in F: d['raf'] = F['raf'].astype('f2')                           # m/s
     if 'u' in F and 'v' in F: d['u'], d['v'] = F['u'].astype('f2'), F['v'].astype('f2')
     if 'u300' in F and 'v300' in F: d['u300'], d['v300'] = F['u300'].astype('f2'), F['v300'].astype('f2')   # m/s, courant-jet
@@ -133,10 +140,12 @@ def main():
         if N is not None:
             try: F.update(niveaux(N))
             except Exception as e: log(f'+{h} h : niveaux inutilisables', repr(e)[:120])
+            try: F.update(profil(N))
+            except Exception as e: log(f'+{h} h : profil inutilisable', repr(e)[:120])
         for k, v in dir_.items():   # le champ du modèle a la priorité ; ses trous sont complétés par le calcul sur les niveaux
             v = np.asarray(v, 'f4'); F[k] = np.where(np.isfinite(v), v, F[k]) if k in F and np.shape(F[k]) == v.shape else v
         for k, v in list(F.items()):
-            if np.shape(v) != forme: log(f'+{h} h : {k} de forme {np.shape(v)}, ignoré'); F.pop(k)
+            if (np.shape(v)[1:] if k in ('_nt', '_nz') else np.shape(v)) != forme: log(f'+{h} h : {k} de forme {np.shape(v)}, ignoré'); F.pop(k)   # profil : (niveaux,) + forme
         cles = ecrit(OUT, h, F, avant); faits.append(h); log(f'+{h} h', cles, round(time.time() - t0), 's')
     if not faits: sys.exit(f'{mod} : aucune échéance écrite')
     M = {'run': run, 'mod': mod, 'nom': INFO.get('nom', mod), 'res': INFO.get('res'), 'source': INFO.get('source'), 'licence': INFO.get('licence'),
