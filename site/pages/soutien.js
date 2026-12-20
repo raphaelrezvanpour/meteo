@@ -309,6 +309,6 @@ P['soutien-merci'] = E => { const L = lib(E); const { html, useState, useEffect,
     try { window.adsbygoogle = window.adsbygoogle || []; window.adsbygoogle.pauseAdRequests = 1; document.querySelectorAll('ins.adsbygoogle, .google-auto-placed').forEach(el => el.remove()); } catch (e) {}
     return html`<main class="sx-pg"><span class="sx-pi">${SX_COEUR}</span><h1>Merci, tu fais grandir Embellie${E.NB}!</h1>
       <p class="sx-in">Ton soutien${s.montant ? ' de ' + eur(s.montant) + (s.formule === 'mensuel' ? ' par mois' : s.formule === 'annuel' ? ' par an' : '') : ''} est actif${s.renouvele ? '' : ' jusqu’au ' + dateL(s.jusqu_au)}. La pub a disparu, et l’accueil personnalisable arrive bientôt : on te prévient dès qu’il est prêt. Sur tes autres appareils, connecte-toi avec ton e-mail et ton mot de passe.</p>
-      <${Avant}/><p><a class="sx-cta" href="#">Retour à la météo</a></p><p style="margin-top:10px;text-align:center"><a class="sx-lk" href="#mon-soutien">Gérer mon soutien</a></p></main>`; };
+      <${Avant}/><p><a class="sx-cta" href="#" onClick=${e => { e.preventDefault(); if (!(E.fermeSoutien && E.fermeSoutien())) E.go(''); }}>Retour à la météo</a></p><p style="margin-top:10px;text-align:center"><a class="sx-lk" href="#mon-soutien">Gérer mon soutien</a></p></main>`; };
 };
 })();

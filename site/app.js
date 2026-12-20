@@ -6168,7 +6168,7 @@ const EMB = { friseM, BtNoms, usePnx, PnxX, PnxO, pnxOuvre, html, useState, useE
     const f = () => { if (slugLieu(v.id)) { removeEventListener('emb-adresses', f); clearTimeout(t); ok(v); } }, t = setTimeout(() => { removeEventListener('emb-adresses', f); ok(v); }, 2500); addEventListener('emb-adresses', f); }))
     .then(v => { retiens(v); if (EMB.villeChoisie) EMB.villeChoisie(v); go('ville-' + v.id); }); },
   alerteNoel, alerteNoelEmail, arretNoelEmail, alrCanal0, mesure: (nom, p) => MESURE.ev(nom, p), alrEmail: () => mem('alertes-email', null),
-  SOUT, useSout, NATIF, go: goSx, mem, keep, QS, SX_AVANT, SX_COEUR };
+  SOUT, useSout, NATIF, go: goSx, mem, keep, QS, SX_AVANT, SX_COEUR, fermeSoutien: () => { if (!SXM.p) return false; SXM.ferme(); return true; } };
 // fichiers chargés à la demande (index.html, window.EMB_JS) : 'ch' pendant le chargement (page d'attente), 'ok', ou 'ko' (repli comme avant : page ville, MontAccueil)
 const PAGES_FICHIER = { soutenir: 'soutien', 'soutien-paiement': 'soutien', compte: 'soutien', 'mon-soutien': 'soutien', 'soutien-merci': 'soutien', 'conditions-soutien': 'soutien' };
 const PAGES_JS = [...(SOUT.on ? ['soutenir', 'soutien-paiement', 'compte', 'mon-soutien', 'soutien-merci', 'conditions-soutien'] : []), 'aurores', 'banquise', 'ciel', 'crues', 'cyclones', 'feux', 'marees', 'modeles', 'montagne', 'neige', 'noel', 'oceans', 'planete', 'pollens', 'sable', 'seismes', 'vagues', 'volcans'], PJS = {};
