@@ -447,7 +447,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       const pr = g.createProgram(), rWH = (IX.W / IX.H).toFixed(6), nx = (IX.flux || {}).nx || 108, ny = (IX.flux || {}).ny || 130;
       g.attachShader(pr, sh(g.VERTEX_SHADER, 'attribute vec2 a; varying vec2 q; uniform vec4 vb; void main(){ q = vec2(vb.x + (a.x*.5+.5)*vb.z, vb.y + (.5-a.y*.5)*vb.w); gl_Position = vec4(a, 0., 1.); }'));
       g.attachShader(pr, sh(g.FRAGMENT_SHADER, `#extension GL_OES_standard_derivatives : enable
-        precision highp float; varying vec2 q; uniform sampler2D PA, PB, CA, CB, FP, FN, TR, J; uniform float u, mode, jn, px, acc; uniform vec2 fx, sol, af, fh; uniform vec4 dom;
+        precision highp float; varying vec2 q; uniform sampler2D PA, PB, CA, CB, FP, FN, TR, J; uniform float u, mode, jn, px, acc, nb; uniform vec2 fx, sol, af, fh; uniform vec4 dom;
         const float RWH = ${rWH};
         vec2 cl2(vec2 p){ return clamp(p, vec2(.0008), vec2(.9992)); }
         ${MVT}
@@ -512,6 +512,9 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
           vec3 t = texture2D(TR, q).rgb; float tr = smoothstep(.2,.6,t.b); vec3 fo = sol_(jo); fo *= mix(1., .55+.55*pow(clamp(t.r*2.,0.,1.6),1.2), tr*.9);
           { vec2 so = vec2(-.002,-.002*RWH); vec3 a1 = nu(q+so), a0 = nu(q); float co = smoothstep(.1,.7,max(a1.x,a1.y*.85)) - smoothstep(.1,.7,max(a0.x,a0.y*.85))*.8; fo *= 1.-.3*max(co,0.)*jo*vec3(1.,.95,.86); }
           { float ca = min(cn.a*1.4,1.)*jo; fo = mix(fo, mix(fo, vec3(dot(fo,vec3(.3,.59,.11)))*vec3(.95,.98,1.04), .6)*.88, .6*ca); }
+          // « Nuages » masqués (nb, 20/12, Raph, comme sur la carte de l'accueil) : ni nuages ni photo jour/nuit, fond bleuté uni avec le relief (couche Pluie de carte.js)
+          if (nb > .5) { float te = smoothstep(.2,.35,t.b), f2 = smoothstep(.6,.85,t.b), shd = pow(clamp(t.r*2.,0.,1.6),1.35); fo = mix(vec3(.016,.062,.104), mix(vec3(.070,.120,.150), vec3(.110,.200,.255), f2), te);
+            fo *= mix(1., .28+.86*shd, te); fo += vec3(.05,.07,.09)*smoothstep(1.,1.5,t.r*2.)*te; cn.a = 0.; }
           fo = mix(fo, k, cn.a);
           if (mode > .5) { vec2 r1 = vec2(.0005, .0005*RWH); vec4 v0 = pr(q); float x0 = xr(v0), xb = x0*2., xw = 0.;
             for (int i=0;i<4;i++){ float an = float(i)*1.5708+.7854; vec2 o = vec2(cos(an),sin(an))*r1; xb += xp(q+o*1.4); xw += xp(q+o*3.6); } xb /= 6.; xw /= 4.;
@@ -631,7 +634,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       g.useProgram(C.pr); [pa, pb, ca, cb, fp || GL.vide, fn || GL.vide, C.T, C.J].forEach((t, i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); });
       const U = C.U, [lo0, lo1, la0, la1] = IX.fenetre, [hu, de] = soleil(Date.parse(IX.run) + S.t * 36e5);
       g.uniform4f(U('vb'), VB[0] / IX.W, VB[1] / IX.H, VB[2] / IX.W, VB[3] / IX.H); g.uniform1f(U('u'), uu); g.uniform2f(U('af'), fp ? 1 : 0, fn ? 1 : 0); g.uniform2f(U('fh'), fp && fp.he ? 1 : 0, fn && fn.he ? 1 : 0); g.uniform2f(U('fx'), 1 / IX.image[0], 1 / IX.image[1]);
-      g.uniform1f(U('mode'), pl ? 1 : 0); g.uniform1f(U('acc'), accOn() ? 1 : 0); g.uniform1f(U('jn'), S.jn ? 1 : 0); g.uniform1f(U('px'), VB[2] / IX.W / $$('toile').width); g.uniform2f(U('sol'), hu, de); g.uniform4f(U('dom'), lo0, lo1, my(la1), my(la0));
+      g.uniform1f(U('mode'), pl ? 1 : 0); g.uniform1f(U('acc'), accOn() ? 1 : 0); g.uniform1f(U('nb'), nuOff() ? 1 : 0); g.uniform1f(U('jn'), S.jn ? 1 : 0); g.uniform1f(U('px'), VB[2] / IX.W / $$('toile').width); g.uniform2f(U('sol'), hu, de); g.uniform4f(U('dom'), lo0, lo1, my(la1), my(la0));
       g.drawArrays(g.TRIANGLES, 0, 3); g.useProgram(GL.pr); return true; }
 
     const fenT = h => { const E = IX.echeances, i = E.indexOf(PRE(S.t)), j = E.indexOf(h); return j >= i - 1 && j <= i + 3; };   // textures gardées : échéance d'avant à 3 échéances après
@@ -735,7 +738,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     let GJN = null, jnCle = -1;
     function jnTraits() { if (!GJN || !VB) return; const [lo0, lo1, , la1] = IX.fenetre, sc = IX.W / (lo1 - lo0), [hu, de] = soleil(Date.parse(IX.run) + S.t * 36e5);
       const lon = lo0 + (VB[0] + VB[2] / 2) / sc, la = Math.atan(Math.sinh((my(la1) - (VB[1] + VB[3] / 2) / sc) * Math.PI / 180)), ha = ((hu - 12) * 15 + lon) * Math.PI / 180;
-      const e = Math.sin(la) * Math.sin(de) + Math.cos(la) * Math.cos(de) * Math.cos(ha), x = Math.max(0, Math.min(1, (e + .15) / .21)), jo = S.jn ? x * x * (3 - 2 * x) : 1, k = Math.round(jo * 20);
+      const e = Math.sin(la) * Math.sin(de) + Math.cos(la) * Math.cos(de) * Math.cos(ha), x = Math.max(0, Math.min(1, (e + .15) / .21)), jo = nuOff() && cielOn() ? 0 : S.jn ? x * x * (3 - 2 * x) : 1, k = Math.round(jo * 20);   // nuages masqués : fond sombre, traits clairs
       if (k === jnCle) return; jnCle = k; GJN[0].style.opacity = k / 20; GJN[1].style.opacity = 1 - k / 20; }
     let gV0 = null; const villes0 = () => { if (gV0) gV0.remove(); gV0 = villes(); };
     // villes (selon le réglage) : fixes pendant la lecture, au-dessus de tout ; le nom évite les encarts et, si possible, les lignes de l'instant affiché
@@ -969,6 +972,8 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         par.scrollTo({ left: Math.max(0, x), behavior: par.dataset.vu ? 'smooth' : 'auto' }); par.dataset.vu = 1; } }
       const zl = (DISPO[MID] || {}).europe || [], zv = zl.includes(S.p); $('znw').style.display = zv ? '' : 'none';   // choix de la zone : seulement si ce modèle a la vue Europe pour cette carte
       if (zv) $('zn').innerHTML = [['france', 'France'], ['europe', 'Europe-Atlantique']].map(([z, t]) => `<button type="button" data-z="${z}" aria-pressed="${(z === 'europe') === ZE}">${t}</button>`).join('');
+      { const b = $('nub'), o = nuOff(); b.hidden = !cielOn(); b.classList.toggle('off', o); b.setAttribute('aria-pressed', String(!o)); b.title = o ? 'Afficher les nuages' : 'Masquer les nuages';
+        b.innerHTML = `<svg aria-hidden="true" width="22" height="16" viewBox="0 0 24 16"><path d="M7 15h11a4.5 4.5 0 0 0 .6-8.96A6 6 0 0 0 7.3 5.2 5 5 0 0 0 7 15z" fill="${o ? 'none' : 'currentColor'}" stroke="currentColor" stroke-width="${o ? 1.8 : 0}"/>${o ? '<path d="M3 1l18 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' : ''}</svg>Nuages`; }
       $('fil').checked = filOn(); $('fil').disabled = !!PARS[S.p].filets; $('flw').hidden = !(PARS[S.p].fleches && filOn()); $('fle').checked = fleOn(); $('lgb').setAttribute('aria-expanded', S.leg); $('lgb').textContent = S.leg ? 'Fermer' : 'Légende'; $('lg').hidden = !S.leg && !MOBL.matches;
       root.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === S.v));
       $('chw').hidden = !PARS[S.p].ch; $('chf').innerHTML = [['Couleur seule', 0], ['Couleur + chiffres', 1]].map(([t, n]) => `<button type="button" data-chf="${n}" aria-pressed="${!!n === !!S.chf}">${t}</button>`).join('');
@@ -998,6 +1003,8 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     // ---- filets de vent animés, comme la carte Prévision (carte.js) : mêmes particules (une pour 560 px²), même pas, même traînée ;
     // vent à 10 m de la grille 0,2° (iso_u10, iso_v10), interpolé entre deux heures ; arrêtés pendant un geste
     const cielOn = () => !!(IX && GL && GL.ciel && IX.cartes.includes('ciel') && S.p === 'precip');
+    // nuages masqués sur Pluie et neige : même réglage que la carte de l'accueil (localStorage embellie-nuages-masques, bouton « Nuages »)
+    const nuOff = () => { try { return JSON.parse(localStorage.getItem('embellie-nuages-masques')) === true; } catch { return false; } };
     const nebOn = () => !!(IX && GL && GL.neb && IX.cartes.includes('ciel') && S.p === 'nuages');   // Nuages : rendu initNeb (étages en couleur ou couverture totale en gris)
     const accOn = () => cielOn() && S.p === 'precip';   // « Pluie et neige » : exactement le rendu de la carte de l'accueil (couche Pluie et nuages)
     const filOn = () => !!(PARS[S.p] && (PARS[S.p].filets || (PARS[S.p].filD ? S.filD !== false : S.fil)));   // Rafales : vent animé par défaut (on peut l'arrêter)
@@ -1070,6 +1077,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
           if (root.__ensFerme) root.__ensFerme(); S.tv = Date.parse(IX.run) + S.t * 36e5; S.pv = kf; garde('carte', kf); lecture(false); return root.__remonte(); }
         if (root.__ensFerme) root.__ensFerme(); panneau(); };
       $('msel').onchange = e => { const v = e.target.value; if (v === 'ens') { if (root.__ensOuvre) root.__ensOuvre(); return; } const b = $('mods').querySelector(`button[data-m="${v}"]`); if (b) b.click(); else panneau(); };
+      $('nub').onclick = () => { const v = !nuOff(); try { localStorage.setItem('embellie-nuages-masques', JSON.stringify(v)); } catch { } jnCle = null; panneau(); rebuild(); };
       $('cmpb').onclick = () => { root.classList.toggle('mo-cmp-open'); $('cmpb').setAttribute('aria-expanded', root.classList.contains('mo-cmp-open')); };
       $('zn').onclick = e => { const b = e.target.closest('button[data-z]'); if (!b || (b.dataset.z === 'europe') === ZE) return;
         S.zone = b.dataset.z; garde('zone', S.zone); S.tv = Date.parse(IX.run) + S.t * 36e5; S.pv = S.pv || S.p; lecture(false); if (root.__remonte) root.__remonte(); };
@@ -1175,7 +1183,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       <div class="mo-map" data-r="map"><canvas data-r="toile" aria-hidden="true"></canvas><svg data-r="svg" aria-hidden="true"></svg><canvas data-r="traits" aria-hidden="true"></canvas><canvas data-r="filets" aria-hidden="true"></canvas><svg data-r="haut" role="img" aria-label="Carte du modèle"></svg><div class="mo-ens" data-r="ensl" hidden></div>
         <div class="pn clk"><strong data-r="cv"></strong><span data-r="cr"></span></div>
         <div class="tools"><button type="button" data-r="zm" aria-label="Dézoomer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg></button><button type="button" data-r="zp" aria-label="Zoomer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg></button></div>
-        <button type="button" class="pn mo-lgb" data-r="lgb" aria-expanded="false">Légende</button><button type="button" class="pn mo-cmpb" data-r="cmpb" aria-expanded="false"><svg width="16" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M7 2L2 7l5 5M15 2l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Comparer</button>
+        <button type="button" class="pn mo-lgb" data-r="lgb" aria-expanded="false">Légende</button><button type="button" class="pn mo-cmpb" data-r="cmpb" aria-expanded="false"><svg width="16" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M7 2L2 7l5 5M15 2l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Comparer</button><button type="button" class="pn mo-nub" data-r="nub" hidden></button>
         <div class="pn lg mo-lgd" data-r="lg"></div><div class="pn mo-pt" data-r="pt" hidden></div>
         <p class="mo-wait" data-r="wait">Chargement des cartes…</p><div class="pn mo-rien" data-r="rien" role="status" hidden></div>
         <div class="pn lec mo-lec"><button type="button" class="play" data-r="play" aria-label="Lecture"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path data-r="pi" d="M5 3l10 6-10 6z" fill="#fff"/></svg></button><div class="frw"><input class="rng" data-r="rng" type="range" min="0" step=".25" aria-label="Échéance"/><div class="frz" data-r="frz" aria-hidden="true"></div></div>

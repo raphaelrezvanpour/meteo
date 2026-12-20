@@ -2799,3 +2799,8 @@ b.s3-l{font-weight:700}
 @media(max-width:900px){.nub{right:12px;top:52px}.acc .acc-carte .nub{display:none}}
 .nut{position:absolute;left:50%;top:60px;transform:translateX(-50%);max-width:80%;margin:0;padding:7px 14px;border-radius:18px;background:#fff!important;color:#13224A;font-size:13px;font-weight:600;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none}
 @media(max-width:900px){.nut{top:118px}}
+/* bouton « Nuages » de la carte Pluie et neige des modèles (20/12) : comme celui de l'accueil (.nub), sous « Légende » ; sur mobile sous « Comparer » */
+.mo-nub{position:absolute;right:16px;top:110px;display:flex;align-items:center;gap:7px;height:34px;padding:0 12px 0 10px;border:0;border-radius:17px;font:inherit;font-size:13px;font-weight:600;color:#fff;cursor:pointer;z-index:3}
+.mo-nub[hidden]{display:none}.mo-nub.off{background:#fff;color:#13224A}
+.mo-map2 .mo-nub{display:none!important}
+@media(max-width:900px){.mo-nub{right:max(10px,env(safe-area-inset-right));top:54px;height:36px;border-radius:18px}}
