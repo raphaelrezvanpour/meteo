@@ -1,5 +1,5 @@
 import requests, hashlib, subprocess, json
-B = 'https://donnees.embelliemeteo.com/'
+B = 'https://donnees.embelliemeteo.com/d/'
 subprocess.run(['git', 'fetch', '-q', '--depth', '1', 'origin', 'donnees-essai'])
 for f in ['previsions.json', 'c/38.webp', 'm/38.json', 'lpn.json', 'pluie1h.json', 'obs.json']:
     r = requests.get(B + f + '?x=1', timeout=60); h = hashlib.sha256(r.content).hexdigest()[:12]
