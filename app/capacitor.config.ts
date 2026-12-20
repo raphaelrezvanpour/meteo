@@ -8,6 +8,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
  * Le site change tous les jours : l'appli suit d'elle-même, sans republier dans les stores.
  * Il ne faut republier que si le code natif change (nouveau plugin, icône, réglage de ce fichier).
  * Sans connexion au lancement : page locale www/hors-ligne.html (server.errorPath), propre, avec « Réessayer ».
+ * Achats dans l'appli (mode soutien) : plugin RevenueCat « Purchases » (@revenuecat/purchases-capacitor), utilisé par site/pages/soutien.js.
  * Le code qui parle au natif est dans le site lui-même (site/app.js, bloc « Application mobile »),
  * actif seulement dans l'appli (window.Capacitor présent) : rien ne change pour les visiteurs du site.
  */
