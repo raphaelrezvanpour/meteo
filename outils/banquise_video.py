@@ -12,13 +12,10 @@ with sync_playwright() as p:
         pg.on('pageerror', lambda e: E.append(str(e)[:200]))
         pg.goto('https://embelliemeteo.com/banquise?source=r2', timeout=90000); pg.wait_for_timeout(15000)
         for b in pg.get_by_role('button', name='Tout refuser').all(): b.click()
-        bts = pg.get_by_role('button', name='Lecture'); print(ver, 'boutons lecture', bts.count(), 'erreurs', E[:3])
-        if bts.count(): bts.first.click()
-        for i in range(70):
-            pg.screenshot(path=f'{ver}/f{i:03d}.jpg', type='jpeg', quality=70, clip={'x': 300, 'y': 120, 'width': 560, 'height': 560}); pg.wait_for_timeout(60)
+        pg.wait_for_timeout(8000); sl = pg.locator('input[aria-label="Jour affiché"]'); print(ver, 'curseur', sl.count(), 'erreurs', E[:3])
+        for i in range(41):
+            pg.evaluate("t => { const s = document.querySelector('input[aria-label=\\'Jour affiché\\']'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(s, t); s.dispatchEvent(new Event('input', { bubbles: true })); }", 20 + i * .1)
+            pg.wait_for_timeout(250); b = pg.screenshot(type='jpeg', quality=62, clip={'x': 300, 'y': 120, 'width': 560, 'height': 560}); s = base64.b64encode(b).decode()
+            for k in range(0, len(s), 3000): print(f'CAP {ver}{i:03d} {k // 3000:04d} {s[k:k + 3000]}', flush=True)
         ctx.close()
     nav.close()
-for v in ['avant', 'apres']: subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-framerate', '12', '-i', f'{v}/f%03d.jpg', '-vf', 'scale=420:-2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-pix_fmt', 'yuv420p', f'{v}.mp4'], check=True)
-subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', 'avant.mp4', '-i', 'apres.mp4', '-filter_complex', 'hstack', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-pix_fmt', 'yuv420p', 'ap.mp4'], check=True)
-s = base64.b64encode(open('ap.mp4', 'rb').read()).decode(); print('taille', len(s))
-for k in range(0, len(s), 3000): print(f'CAP video {k // 3000:04d} {s[k:k + 3000]}', flush=True)
