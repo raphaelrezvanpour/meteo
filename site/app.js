@@ -3099,7 +3099,20 @@ const MOM = (k, k0) => { const p = P(k), a = paris(Date.now()), dm = paris(Date.
   if (quoi === 'nuit') { const v = paris(ms(k) - 864e5); return v.k === a.k ? 'cette nuit' : `dans la nuit de ${v.j} à ${p.j}`; }
   return `${p.j} ${quoi}`; };
 const JOUR = k => { const p = P(k), a = paris(Date.now()), dm = paris(Date.now() + 864e5); return p.k === a.k ? 'ce soir' : p.k === dm.k ? 'demain' : p.j; };
+// neige plus tard (20/12, Raph, Saint-Pancrasse à 0 h 30 : « Pluie faible accalmie vers 0 h 55, la neige arrive dans la nuit de dimanche à lundi » au lieu du
+// temps de dimanche) : la neige n'a plus la priorité ; elle mène la phrase seulement si elle tombe maintenant ou dans l'heure (radar compris). Sinon la phrase
+// dit le temps comme d'habitude, et la neige des 36 h qu'elle n'a pas citée est ajoutée à la fin : « , puis neige dans la nuit de dimanche à lundi (environ 10 mm d’eau) ».
 function phrase(S, c, k0) {
+  const t = phraseBase(S, c, k0); if (/neige|flocons/i.test(t)) return t;
+  const ne = k => typH(S, k) === 2, gt = k => (S.r[k] || 0) >= .1, wet = k => (S.r[k] || 0) >= .2 || ((S.r[k] || 0) >= .1 && (S.r[k + 1] || 0) >= .2);
+  let kn = null; for (let k = k0 + 1; k < Math.min(N, k0 + 36); k++) if (wet(k) && ne(k)) { kn = k; break; }
+  if (kn == null) return t;
+  let kd = kn; while (kd - 1 > k0 && gt(kd - 1) && ne(kd - 1)) kd--;
+  let mm = 0, k = kd; while (k < N && (wet(k) || wet(k + 1) || gt(k))) { if (ne(k)) mm += S.n[k] || 0; k++; }
+  if (mm < CM1) return t;
+  return `${t}, puis neige ${MOM(kd, k0)}${mm >= 2 * CM1 ? ` (environ ${Math.round(mm)}${NB}mm d’eau)` : ''}`;
+}
+function phraseBase(S, c, k0) {
   const N2 = Math.min(N, k0 + 120), ks = []; for (let k = k0; k < N2; k++) ks.push(k);
   // neige : même règle que l'encart « dans l'heure » (neige du modèle, ou température prévue <= 0,5 °C)
   // pluie verglaçante (voir serie) : jamais comptée comme de la neige, même par air gelé au sol
@@ -3152,7 +3165,7 @@ function phrase(S, c, k0) {
   const pAff = l => { let b = null; for (const k of l) { const v = S.pr && S.pr[k]; if (v != null && v >= 25 && Math.round(v / 10) * 10 <= 80 && (!b || v > b.p)) b = { k, p: v }; } return b; };
   const risque = (p, mom) => `${Math.round(p / 10) * 10}${NB}% de risque de pluie ${mom}`, rOk = p => p != null && p >= 20 && Math.round(p / 10) * 10 <= 80;
   // 1. neige
-  const kn = ks.slice(0, 36).find(k => wet(k) && ne(k));
+  const kn = (k => k != null && (deb(k, x => gt(x) && ne(x)) <= k0 + 1 || (radar && p1.ne)) ? k : null)(ks.slice(0, 36).find(k => wet(k) && ne(k)));   // maintenant ou dans l'heure seulement (voir phrase)
   // 1 bis. pluie verglaçante dans les 24 h : passe avant la neige qui suivrait
   const kv = S.vg ? ks.slice(0, 24).find(k => wet(k) && S.vg[k]) : null;
   if (kv != null && (kn == null || kv <= kn)) return kv === k0 ? 'Pluie verglaçante en ce moment, attention aux routes et aux trottoirs' : `Pluie verglaçante possible ${MOM(kv, k0)}, attention aux routes et aux trottoirs`;
