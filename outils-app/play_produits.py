@@ -60,7 +60,8 @@ for k, c in ABOS.items():
                                 'resubscribeState': 'RESUBSCRIBE_STATE_ACTIVE', 'prorationMode': 'SUBSCRIPTION_PRORATION_MODE_CHARGE_ON_NEXT_BILLING_DATE'},
                                 'regionalConfigs': regions,
                                 'otherRegionsConfig': {'usdPrice': autres.get('usdPrice'), 'eurPrice': autres.get('eurPrice'), 'newSubscriberAvailability': True}}]}
-        r = S.post(f'{API}/subscriptions', params={'productId': pid, 'regionsVersion.version': '2022/02'}, json=corps)
+        rv = (conv.get('regionVersion') or {}).get('version') or '2022/02'
+        r = S.post(f'{API}/subscriptions', params={'productId': pid, 'regionsVersion.version': rv}, json=corps)
         if not ok(r, 'création ' + pid): erreurs += 1; continue
         print('créé', pid)
         deja[pid] = J(r)
@@ -72,19 +73,33 @@ for k, c in ABOS.items():
     else:
         print('déjà actif', pid)
 
-# ---------- une seule fois (produits intégrés) ----------
-r = S.get(f'{API}/inappproducts', params={'maxResults': 100}); ok(r, 'liste produits')
-skus = {p['sku'] for p in J(r).get('inappproduct', [])} if r.ok else set()
+# ---------- une seule fois (nouvelle API des produits ponctuels) ----------
+r = S.get(f'{API}/onetimeproducts', params={'pageSize': 100}); ok(r, 'liste produits')
+existants = {p['productId']: p for p in J(r).get('oneTimeProducts', [])} if r.ok else {}
 for k, c in UNE.items():
-    sku = PREF + k
-    if sku in skus:
-        print('déjà là', sku); continue
-    d = DUREE[k.split('.')[1]]
-    corps = {'packageName': PKG, 'sku': sku, 'status': 'active', 'purchaseType': 'managedUser', 'defaultLanguage': 'fr-FR',
-             'defaultPrice': {'priceMicros': str(c * 10_000), 'currency': 'EUR'},
-             'listings': {'fr-FR': {'title': f'Soutien {d} · {txt(c)}', 'description': f'Soutien à Embellie pour {d}, une seule fois : plus aucune pub, rien ne se renouvelle.'}}}
-    r = S.post(f'{API}/inappproducts', params={'autoConvertMissingPrices': 'true'}, json=corps)
-    if ok(r, 'création ' + sku): print('créé', sku)
+    pid = PREF + k
+    if pid not in existants:
+        d = DUREE[k.split('.')[1]]
+        conv = conversion(c)
+        rv = (conv.get('regionVersion') or {}).get('version') or '2022/02'
+        regions = [{'regionCode': code, 'price': (eur(c) if code == 'FR' else v['price']), 'availability': 'AVAILABLE'}
+                   for code, v in conv.get('convertedRegionPrices', {}).items()]
+        corps = {'packageName': PKG, 'productId': pid,
+                 'listings': [{'languageCode': 'fr-FR', 'title': f'Soutien {d} · {txt(c)}',
+                               'description': f'Soutien à Embellie pour {d}, une seule fois : plus aucune pub, rien ne se renouvelle.'}],
+                 'purchaseOptions': [{'purchaseOptionId': 'achat', 'buyOption': {'legacyCompatible': True, 'multiQuantityEnabled': False},
+                                      'regionalPricingAndAvailabilityConfigs': regions}]}
+        r = S.patch(f'{API}/onetimeproducts/{pid}', params={'allowMissing': 'true', 'regionsVersion.version': rv,
+                    'updateMask': 'listings,purchaseOptions'}, json=corps)
+        if not ok(r, 'création ' + pid): erreurs += 1; continue
+        print('créé', pid)
+        existants[pid] = J(r)
+    po = (existants[pid].get('purchaseOptions') or [{}])[0]
+    if po.get('state') == 'ACTIVE':
+        print('déjà actif', pid); continue
+    r = S.post(f'{API}/onetimeproducts/{pid}/purchaseOptions:batchUpdateStates', json={'requests': [
+        {'activatePurchaseOptionRequest': {'packageName': PKG, 'productId': pid, 'purchaseOptionId': 'achat'}}]})
+    if ok(r, 'activation ' + pid): print('activé', pid)
     else: erreurs += 1
 print('fin, erreurs :', erreurs)
 sys.exit(1 if erreurs else 0)
