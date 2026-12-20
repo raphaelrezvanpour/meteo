@@ -219,7 +219,7 @@ P['soutien-paiement'] = E => { const L = lib(E); const { html, useState, useEffe
 
 // ---------- #conditions-soutien ----------
 P['conditions-soutien'] = E => { const L = lib(E); const { html, useEffect } = L;
-  const T = [['Qui sommes-nous', 'Embellie est édité par Happy Tribe (voir les mentions légales). Contact : contact@embelliemeteo.com.'],
+  const T = [['Qui sommes-nous', 'Embellie est fait par Raphaël, depuis Saint-Pierre-de-Chartreuse, et édité par sa société Happy Tribe (voir les mentions légales). Contact : contact@embelliemeteo.com.'],
     ['Ce que tu soutiens', 'Le soutien est une contribution volontaire au fonctionnement d’Embellie. En échange, tu profites d’Embellie sans publicité, sur le site et dans l’appli, avec ton compte, pendant toute la durée payée. Les nouveautés réservées aux soutiens (comme l’accueil personnalisable) arrivent au fil du temps. La météo reste gratuite pour tout le monde.'],
     ['Chaque mois', 'Le montant choisi est prélevé chaque mois, à la date anniversaire du premier paiement, sans engagement de durée. Tu peux arrêter à tout moment, en un clic, depuis « Mon soutien » : aucun autre paiement n’est pris, et tes avantages restent actifs jusqu’à la fin du mois déjà payé. Tu peux aussi changer de montant : le nouveau montant s’applique au paiement suivant.'],
     ['Une seule fois', 'Un paiement unique pour 1 mois, 3 mois ou 1 an. Rien n’est prélevé ensuite et rien ne se renouvelle. Si tu soutiens de nouveau avant la fin, la nouvelle durée s’ajoute à la précédente.'],

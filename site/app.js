@@ -6428,7 +6428,7 @@ function Pied({ c, vh = 'ville-' + c.id }) {
     ${col('Légal', LEGAL.map(([k, t]) => ['#' + k, t]), '', html`<${CkLien} cls="pd-ck"/>`)}</div>
     ${ANC && html`<p class="pd-anc">Ces prévisions datent du ${paris(Date.parse(D.run)).j} ${paris(Date.parse(D.run)).d} ${paris(Date.parse(D.run)).m} à ${paris(Date.parse(D.run)).h}${NB}h : la mise à jour a du retard.</p>`}
     <p class="pd-cr">${CREDITS()}</p>
-    <div class="pd-b"><span>© ${new Date().getFullYear()} Embellie · édité par Happy Tribe</span><span>Les prévisions peuvent se tromper : en cas de danger, suis la <a href="https://vigilance.meteofrance.fr" target="_blank" rel="noopener">vigilance de Météo-France</a>.</span></div></div></footer>`;
+    <div class="pd-b"><span>© ${new Date().getFullYear()} Embellie · édité par Raphaël (Happy Tribe)</span><span>Les prévisions peuvent se tromper : en cas de danger, suis la <a href="https://vigilance.meteofrance.fr" target="_blank" rel="noopener">vigilance de Météo-France</a>.</span></div></div></footer>`;
 }
 /* ---------- mise en avant de la page « Neige à Noël » (#noel), du 1er décembre au 1er janvier (heure de Paris) ----------
    Bandeau festif tout en haut de chaque page (choix de Raph, 14 déc.) : « Y aura-t-il de la neige à Noël ? », sans chiffre, un sapin dessiné ici
