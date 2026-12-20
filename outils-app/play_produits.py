@@ -28,15 +28,19 @@ def ok(r, quoi):
         print('ERREUR', quoi, r.status_code, r.text[:600]); return False
     return True
 
+def J(r):
+    try: return r.json() if r.text.strip() else {}
+    except ValueError: return {}
+
 def conversion(c):
     r = S.post(f'{API}/pricing:convertRegionPrices', json={'price': eur(c)})
     if not ok(r, 'conversion'): sys.exit(1)
-    return r.json()
+    return J(r)
 
 erreurs = 0
 # ---------- abonnements ----------
 r = S.get(f'{API}/subscriptions', params={'pageSize': 100}); ok(r, 'liste abonnements')
-deja = {s['productId']: s for s in r.json().get('subscriptions', [])} if r.ok else {}
+deja = {s['productId']: s for s in J(r).get('subscriptions', [])} if r.ok else {}
 for k, c in ABOS.items():
     pid = PREF + k
     if pid not in deja:
@@ -57,7 +61,7 @@ for k, c in ABOS.items():
         r = S.post(f'{API}/subscriptions', params={'productId': pid, 'regionsVersion.version': '2022/02'}, json=corps)
         if not ok(r, 'création ' + pid): erreurs += 1; continue
         print('créé', pid)
-        deja[pid] = r.json()
+        deja[pid] = J(r)
     bp = (deja[pid].get('basePlans') or [{}])[0]
     if bp.get('state') != 'ACTIVE':
         r = S.post(f'{API}/subscriptions/{pid}/basePlans/mensuel:activate', json={})
@@ -68,7 +72,7 @@ for k, c in ABOS.items():
 
 # ---------- une seule fois (produits intégrés) ----------
 r = S.get(f'{API}/inappproducts', params={'maxResults': 100}); ok(r, 'liste produits')
-skus = {p['sku'] for p in r.json().get('inappproduct', [])} if r.ok else set()
+skus = {p['sku'] for p in J(r).get('inappproduct', [])} if r.ok else set()
 for k, c in UNE.items():
     sku = PREF + k
     if sku in skus:
