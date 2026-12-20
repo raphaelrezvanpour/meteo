@@ -1,0 +1,21 @@
+name: 'Appli Android – produits du soutien (Google Play)'
+# Crée dans Google Play les produits du mode soutien (mêmes identifiants qu'Apple) : abonnements mensuels et achats « une seule fois »
+# (1 mois, 3 mois, 1 an). Ne refait rien s'ils existent déjà. Compte : secret PLAY_SERVICE_ACCOUNT_JSON (le même que l'envoi de l'appli).
+# Lancé quand ce fichier ou le script changent sur la branche app (accord de Raph, 20/12).
+on:
+  push:
+    branches: [app]
+    paths: ['.github/workflows/app-play-produits.yml', 'outils-app/play_produits.py']
+permissions:
+  contents: read
+jobs:
+  produits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: outils-app }
+      - run: pip install -q google-auth requests
+      - run: python outils-app/play_produits.py
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}

@@ -1,0 +1,84 @@
+"""Produits du mode soutien d'Embellie dans Google Play (API Android Publisher), mêmes identifiants que dans App Store Connect.
+Abonnements : com.embelliemeteo.app.soutien.mois.<montant> (forfait de base « mensuel », 1 mois, renouvelé).
+Une seule fois : com.embelliemeteo.app.soutien.ponctuel.<1m|3m|12m>.<montant> (produits intégrés).
+« 349 » = 3,49 €, « 5 » = 5 € (comme le serveur, lireProduit). Ne recrée rien de ce qui existe."""
+import json, os, sys
+import requests
+from google.oauth2 import service_account
+from google.auth.transport.requests import Request
+
+PKG = 'com.embelliemeteo.app'
+API = f'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{PKG}'
+PREF = 'com.embelliemeteo.app.soutien.'
+ABOS = {'mois.1': 100, 'mois.199': 199, 'mois.2': 200, 'mois.349': 349, 'mois.5': 500}
+UNE = {'ponctuel.1m.1': 100, 'ponctuel.1m.199': 199, 'ponctuel.1m.2': 200, 'ponctuel.1m.349': 349, 'ponctuel.1m.5': 500,
+       'ponctuel.3m.3': 300, 'ponctuel.3m.6': 600, 'ponctuel.3m.10': 1000, 'ponctuel.3m.15': 1500,
+       'ponctuel.12m.10': 1000, 'ponctuel.12m.20': 2000, 'ponctuel.12m.35': 3500, 'ponctuel.12m.50': 5000}
+DUREE = {'1m': '1 mois', '3m': '3 mois', '12m': '1 an'}
+
+info = json.loads(os.environ['PLAY_SERVICE_ACCOUNT_JSON'])
+cred = service_account.Credentials.from_service_account_info(info, scopes=['https://www.googleapis.com/auth/androidpublisher'])
+cred.refresh(Request())
+S = requests.Session(); S.headers['authorization'] = 'Bearer ' + cred.token
+
+def eur(c): return {'currencyCode': 'EUR', 'units': str(c // 100), 'nanos': (c % 100) * 10_000_000}
+def txt(c): return (f'{c // 100},{c % 100:02d}' if c % 100 else str(c // 100)) + ' €'
+def ok(r, quoi):
+    if r.status_code >= 300:
+        print('ERREUR', quoi, r.status_code, r.text[:600]); return False
+    return True
+
+def conversion(c):
+    r = S.post(f'{API}/pricing:convertRegionPrices', json={'price': eur(c)})
+    if not ok(r, 'conversion'): sys.exit(1)
+    return r.json()
+
+erreurs = 0
+# ---------- abonnements ----------
+r = S.get(f'{API}/subscriptions', params={'pageSize': 100}); ok(r, 'liste abonnements')
+deja = {s['productId']: s for s in r.json().get('subscriptions', [])} if r.ok else {}
+for k, c in ABOS.items():
+    pid = PREF + k
+    if pid not in deja:
+        conv = conversion(c)
+        regions = [{'regionCode': code, 'price': v['price'], 'newSubscriberAvailability': True}
+                   for code, v in conv.get('convertedRegionPrices', {}).items()]
+        for g in regions:
+            if g['regionCode'] == 'FR': g['price'] = eur(c)
+        autres = conv.get('convertedOtherRegionsPrice', {})
+        corps = {'packageName': PKG, 'productId': pid,
+                 'listings': [{'languageCode': 'fr-FR', 'title': f'Soutien {txt(c)} par mois',
+                               'benefits': ['Embellie sans publicité', 'Embellie peut grandir'],
+                               'description': 'Soutien mensuel à Embellie, sans engagement : plus aucune pub, sur le site et dans l’appli.'}],
+                 'basePlans': [{'basePlanId': 'mensuel', 'autoRenewingBasePlanType': {'billingPeriodDuration': 'P1M', 'gracePeriodDuration': 'P3D',
+                                'resubscribeState': 'RESUBSCRIBE_STATE_ACTIVE', 'prorationMode': 'SUBSCRIPTION_PRORATION_MODE_CHARGE_ON_NEXT_BILLING_DATE'},
+                                'regionalConfigs': regions,
+                                'otherRegionsConfig': {'usdPrice': autres.get('usdPrice'), 'eurPrice': autres.get('eurPrice'), 'newSubscriberAvailability': True}}]}
+        r = S.post(f'{API}/subscriptions', params={'productId': pid, 'regionsVersion.version': '2022/02'}, json=corps)
+        if not ok(r, 'création ' + pid): erreurs += 1; continue
+        print('créé', pid)
+        deja[pid] = r.json()
+    bp = (deja[pid].get('basePlans') or [{}])[0]
+    if bp.get('state') != 'ACTIVE':
+        r = S.post(f'{API}/subscriptions/{pid}/basePlans/mensuel:activate', json={})
+        if ok(r, 'activation ' + pid): print('activé', pid)
+        else: erreurs += 1
+    else:
+        print('déjà actif', pid)
+
+# ---------- une seule fois (produits intégrés) ----------
+r = S.get(f'{API}/inappproducts', params={'maxResults': 100}); ok(r, 'liste produits')
+skus = {p['sku'] for p in r.json().get('inappproduct', [])} if r.ok else set()
+for k, c in UNE.items():
+    sku = PREF + k
+    if sku in skus:
+        print('déjà là', sku); continue
+    d = DUREE[k.split('.')[1]]
+    corps = {'packageName': PKG, 'sku': sku, 'status': 'active', 'purchaseType': 'managedUser', 'defaultLanguage': 'fr-FR',
+             'defaultPrice': {'priceMicros': str(c * 10_000), 'currency': 'EUR'},
+             'listings': {'fr-FR': {'title': f'Soutien {d} · {txt(c)}', 'description': f'Soutien à Embellie pour {d}, une seule fois : plus aucune pub, rien ne se renouvelle.'}}}
+    r = S.post(f'{API}/inappproducts', params={'autoConvertMissingPrices': 'true'}, json=corps)
+    if ok(r, 'création ' + sku): print('créé', sku)
+    else: erreurs += 1
+print('fin, erreurs :', erreurs)
+sys.exit(1 if erreurs else 0)
