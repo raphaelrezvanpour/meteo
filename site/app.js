@@ -6112,8 +6112,8 @@ const EMB = { friseM, BtNoms, usePnx, PnxX, PnxO, pnxOuvre, html, useState, useE
   alerteNoel, alerteNoelEmail, arretNoelEmail, alrCanal0, mesure: (nom, p) => MESURE.ev(nom, p), alrEmail: () => mem('alertes-email', null),
   SOUT, useSout, NATIF, go, mem, keep, QS, SX_AVANT, SX_COEUR };
 // fichiers chargés à la demande (index.html, window.EMB_JS) : 'ch' pendant le chargement (page d'attente), 'ok', ou 'ko' (repli comme avant : page ville, MontAccueil)
-const PAGES_FICHIER = { soutenir: 'soutien', compte: 'soutien', 'mon-soutien': 'soutien', 'soutien-merci': 'soutien' };
-const PAGES_JS = [...(SOUT.on ? ['soutenir', 'compte', 'mon-soutien', 'soutien-merci'] : []), 'aurores', 'banquise', 'ciel', 'crues', 'cyclones', 'feux', 'marees', 'modeles', 'montagne', 'neige', 'noel', 'oceans', 'planete', 'pollens', 'sable', 'seismes', 'vagues', 'volcans'], PJS = {};
+const PAGES_FICHIER = { soutenir: 'soutien', 'soutien-paiement': 'soutien', compte: 'soutien', 'mon-soutien': 'soutien', 'soutien-merci': 'soutien', 'conditions-soutien': 'soutien' };
+const PAGES_JS = [...(SOUT.on ? ['soutenir', 'soutien-paiement', 'compte', 'mon-soutien', 'soutien-merci', 'conditions-soutien'] : []), 'aurores', 'banquise', 'ciel', 'crues', 'cyclones', 'feux', 'marees', 'modeles', 'montagne', 'neige', 'noel', 'oceans', 'planete', 'pollens', 'sable', 'seismes', 'vagues', 'volcans'], PJS = {};
 const pageJS = h => { if (!PAGES_JS.includes(h) || typeof (window.EMB_PAGES || {})[h] === 'function') return 'ok'; if (!window.EMB_JS) return 'ko';
   if (!PJS[h]) { PJS[h] = 'ch'; window.EMB_JS('pages/' + (PAGES_FICHIER[h] || h) + '.js').then(ok => { PJS[h] = ok && typeof (window.EMB_PAGES || {})[h] === 'function' ? 'ok' : 'ko'; dispatchEvent(new Event('emb-page')); }); } return PJS[h]; };
 const PageAtt = () => html`<main class="pg-att" aria-busy="true" style="min-height:calc(100vh - 60px)"/>`;
@@ -6374,8 +6374,8 @@ function EncartSoutien() { useSout(); if (!SOUT.on || (NATIF && !window.EMB_IAP)
   if (SOUT.actif()) return html`<p class="sx-enc-m">${SX_COEUR} Merci : ton soutien fait grandir Embellie. <a href="#mon-soutien">Mon soutien</a></p>`;
   return html`<aside class="sx-enc" aria-label="Soutenir Embellie"><p class="sx-k"><i aria-hidden="true">${SX_COEUR}</i>Soutenir Embellie</p><h2>Embellie vit grâce à toi</h2>
     <p>Embellie est un projet indépendant, gratuit et sans compte. Si sa météo t’est utile, aide-le à grandir : en échange, plus aucune pub, et bientôt un accueil à ta façon.</p>
-    <a class="sx-b" href="#soutenir">Je soutiens Embellie · dès 1${NB}€</a><p class="sx-r">Au mois, à l’année ou une seule fois. Sans engagement, tu arrêtes quand tu veux.</p></aside>`; }
-const SX_PAGES = ['soutenir', 'compte', 'mon-soutien', 'soutien-merci'], sxPage = h => SX_PAGES.includes(h) || /^compte-mdp-/.test(h || '');
+    <a class="sx-b" href="#soutenir">Je soutiens Embellie · dès 1${NB}€</a><p class="sx-r">Chaque mois ou une seule fois. Sans engagement, tu arrêtes quand tu veux.</p></aside>`; }
+const SX_PAGES = ['soutenir', 'soutien-paiement', 'compte', 'mon-soutien', 'soutien-merci', 'conditions-soutien'], sxPage = h => SX_PAGES.includes(h) || /^compte-mdp-/.test(h || '');
 function PopSoutien({ hash }) { useSout(); const [o, setO] = useState(false);
   useEffect(() => { if (!SOUT.on || SOUT.actif() || (NATIF && !window.EMB_IAP)) return; const force = QS.get('soutien') === 'popup';
     let v = mem('soutien-pop', { n: 0, t: 0 }); try { if (!sessionStorage.getItem('embellie-sx-vu')) { sessionStorage.setItem('embellie-sx-vu', '1'); v = { ...v, n: v.n + 1 }; keep('soutien-pop', v); } } catch (e) {}
@@ -6387,7 +6387,7 @@ function PopSoutien({ hash }) { useSout(); const [o, setO] = useState(false);
     <i class="sx-pa" aria-hidden="true">${SX_COEUR}</i><h2 id="sx-pt">Tu aimes Embellie${NB}?</h2><p>Embellie est gratuit, sans compte et fait avec soin. Pour qu’il le reste et continue de s’améliorer, on a besoin de toi.</p>
     <ul class="sx-av">${SX_AVANT.map(([t, d, b]) => html`<li><b>${t}${b && html` <em>${b}</em>`}</b><span>${d}</span></li>`)}</ul>
     <a class="sx-b" href="#soutenir" onClick=${f}>Je soutiens Embellie · dès 1${NB}€</a><button type="button" class="sx-pm" onClick=${f}>Pas maintenant</button>
-    <p class="sx-r">Au mois ou à l’année (2${NB}mois offerts), ou une seule fois. Sans engagement.</p></div></div>`; }
+    <p class="sx-r">Chaque mois ou une seule fois. Sans engagement.</p></div></div>`; }
 function Pied({ c, vh = 'ville-' + c.id }) {
   const col = (t, its, cls, plus) => html`<nav class=${'pd-col' + (cls ? ' ' + cls : '')} aria-label=${t}><p>${t}</p>${its.map(([h, x]) => html`<a href=${h}>${x}</a>`)}${plus}</nav>`;
   return html`<${EncartSoutien}/><footer class="pd"><div class="pd-in"><div class="pd-h"><div class="pd-m"><a class="pd-logo" href=${'#' + vh} aria-label="Embellie, accueil">${LOGO_E}<span class="lgt">embellie</span></a><p>La météo de chez toi, du village au sommet.</p><${PiedNoel}/><${AppliPied}/></div>
@@ -6593,6 +6593,13 @@ const JUR = {
       ['•', html`<b>Ton avis</b> : après quelques utilisations, l’appli peut te demander « Tu aimes Embellie ? ». « Oui » ouvre la fenêtre de note de Google Play ou de l’App Store, qui la gèrent sous leur propre responsabilité ; « Pas vraiment » te propose d’écrire à contact@embelliemeteo.com depuis ta messagerie. Ta réponse (oui ou non) est comptée, sans rien d’autre, dans la mesure d’audience d’Embellie.`],
       ['•', html`<b>Sur ton téléphone</b>, en plus des réglages décrits plus haut, l’appli garde le jeton de notification, le nombre d’ouvertures (pour la demande d’avis) et le nombre de publicités vues dans la journée (pour ne pas en montrer trop). Désinstaller l’appli efface tout.`],
       ['•', html`<b>Mise à jour</b> : l’appli lit sur embelliemeteo.com un petit fichier qui indique la version la plus récente, pour te proposer de la mettre à jour. Rien n’est envoyé pour cela.`]]],
+    ...(SOUT.on ? [['Le soutien et ton compte (facultatif)', [
+      'Tu peux soutenir Embellie, en échange de la suppression de la publicité. Seulement dans ce cas, tu crées un compte. La météo, elle, reste sans compte.',
+      ['•', html`<b>Ce que nous gardons</b> : ton adresse e-mail et ton mot de passe (enregistré chiffré, nous ne pouvons pas le lire), l’état de ton soutien (montant, rythme, date de fin) et l’historique de tes paiements (montant, date, statut, référence du paiement). Jamais les numéros de ta carte.`],
+      ['•', html`<b>Pourquoi</b> : te connecter sur tous tes appareils, retirer la publicité pendant la durée payée, gérer ton soutien et répondre à nos obligations comptables. Base légale : le contrat que tu passes en soutenant Embellie.`],
+      ['•', html`<b>Qui les traite pour nous</b> : Supabase, chez notre hébergeur (voir les mentions légales), pour le compte et le soutien ; Amazon Web Services (Amazon SES, Irlande) pour l’e-mail « mot de passe oublié » ; Mollie B.V. (Keizersgracht 126, Amsterdam, Pays-Bas), prestataire de paiement agréé, pour les paiements sur le site (carte, PayPal, Apple Pay : les champs de carte sont ceux de Mollie, Embellie ne voit jamais ta carte) ; RevenueCat, Inc. (États-Unis) pour les achats faits dans l’appli, qui passent par Apple ou Google sous leur propre responsabilité. Les transferts vers les États-Unis reposent sur le Data Privacy Framework et des clauses contractuelles types.`],
+      ['•', html`<b>Conservation</b> : tant que ton compte existe. Si tu le supprimes depuis « Mon soutien », ton compte et ton e-mail sont effacés aussitôt ; les traces de paiement exigées par la loi sont gardées 10 ans, sans ton e-mail.`],
+      ['•', html`<b>Sur ton appareil</b> : la session de ton compte (pour rester connecté) et l’état de ton soutien, dans la mémoire du navigateur ou de l’appli.`]]]] : []),
     ['Services contactés par ton navigateur', ['Comme pour toute page web, ces services reçoivent ton adresse IP pour te servir leurs fichiers :',
       '• les hébergeurs du site, Lovable (Lovable Labs), Cloudflare (Cloudflare, Inc.) et, pour la copie de secours, GitHub Pages (GitHub, Inc.), qui peuvent garder des journaux techniques ; sur la page Fiabilité, les chiffres sont aussi lus chez GitHub (raw.githubusercontent.com) ;',
       '• Google Fonts (Google), pour les polices de caractères ;', '• Unsplash, pour les photos ;', '• GeoJS, pour la position approximative de la première visite (et, depuis notre serveur, pour la ville approximative de la mesure d’audience) ;',

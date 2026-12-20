@@ -1,6 +1,10 @@
-// Mode soutien d'Embellie (20/12, Raph) : écrans #soutenir, #compte (et #compte-mdp-<jeton>, lien « mot de passe oublié »), #mon-soutien, #soutien-merci.
+// Mode soutien d'Embellie (20/12, Raph) : écrans #soutenir, #soutien-paiement, #compte (et #compte-mdp-<jeton>, lien « mot de passe oublié »),
+// #mon-soutien, #soutien-merci, #conditions-soutien.
 // Caché : ces pages n'existent que sur un appareil qui a ouvert une adresse avec ?soutien=1 (voir SOUT dans app.js).
-// Site : paiement Mollie (page de paiement de Mollie, puis retour sur #soutien-merci). Appli : achat Apple / Google par RevenueCat
+// Choix (Raph, 20/12 soir) : chaque mois (sans engagement) ou une seule fois pour 1 mois, 3 mois ou 1 an ; plus de formule annuelle renouvelée.
+// Site : paiement sans quitter Embellie, comme Entre Potes : champs de carte sécurisés de Mollie (Mollie Components) dans notre page ;
+// PayPal et Apple Pay ouvrent leur fenêtre puis reviennent sur #soutien-merci ; la banque peut demander une validation (3D Secure).
+// Rétractation : 14 jours pour être remboursé en entier depuis « Mon soutien » (comme Entre Potes). Appli : achat Apple / Google par RevenueCat
 // (plugin « Purchases » de l'appli, quand une version qui l'embarque sera publiée) ; sans ce plugin, l'appli ne propose pas de payer.
 // Serveur : /api/compte et /api/soutien (dépôt embellie, src/lib/soutien/serveur.server.ts).
 (() => {
@@ -12,13 +16,16 @@ const lib = E => LIB || (LIB = (() => {
   const q1 = QS.get('p1'); if (['100', '199', '200'].includes(q1)) keep('sx-p1', +q1);
   const P1 = mem('sx-p1', 100);
   const MOIS = P1 === 100 ? [100, 200, 350, 500] : [P1, 350, 500];
-  const AN = P1 === 100 ? [1000, 2000, 3500, 5000] : [2000, 3500, 5000];
-  const SUGG_M = 350, SUGG_A = 3500;
+  // « une seule fois » : montants par durée (mois) ; le serveur refuse tout autre montant
+  const FOIS = { 1: MOIS, 3: P1 === 100 ? [300, 600, 1000, 1500] : [600, 1000, 1500], 12: P1 === 100 ? [1000, 2000, 3500, 5000] : [2000, 3500, 5000] };
+  const SUGG = { 1: 350, 3: 1000, 12: 3500 };
+  const DUREE = { 1: '1 mois', 3: '3 mois', 12: '1 an' };
+  const rythmeDe = ch => ch.formule === 'mensuel' ? 'par mois' : ch.formule === 'annuel' ? 'par an' : 'pour ' + (DUREE[ch.mois] || '1 mois');
   const eur = c => (c % 100 ? (c / 100).toFixed(2).replace('.', ',') : String(c / 100)) + NB + '€';
   const dateL = iso => { try { return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' }); } catch (e) { return ''; } };
   // appli : produits Apple / Google (mêmes identifiants des deux côtés), voir App Store Connect « Soutien Embellie » et Play Console
   const nP = c => c % 100 ? String(c === 350 ? 349 : c) : String(c / 100);
-  const produit = ch => 'com.embelliemeteo.app.soutien.' + (ch.formule === 'ponctuel' ? 'ponctuel.' + (ch.mois === 12 ? '12m' : '1m') : ch.formule === 'annuel' ? 'an' : 'mois') + '.' + nP(ch.montant);
+  const produit = ch => 'com.embelliemeteo.app.soutien.' + (ch.formule === 'ponctuel' ? 'ponctuel.' + (ch.mois === 12 ? '12m' : ch.mois === 3 ? '3m' : '1m') : ch.formule === 'annuel' ? 'an' : 'mois') + '.' + nP(ch.montant);
   // clés PUBLIQUES du SDK RevenueCat (projet Embellie) : données par le serveur (/api/compte, secrets Lovable), jamais écrites ici
   const RC = mem('sx-rc', { ios: '', android: '' });
   const iapPret = () => !!(NATIF && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Purchases && RC[NATIF.os]);
@@ -30,6 +37,8 @@ const lib = E => LIB || (LIB = (() => {
     reseau: 'Pas de connexion : réessaie dans un instant.', session: 'Ta session a expiré : reconnecte-toi.', 'deja-appli': 'Ton soutien passe déjà par l’appli : gère-le depuis l’App Store ou Google Play.',
     'dans-appli': 'Ce soutien a été pris dans l’appli : arrête-le depuis l’App Store ou Google Play.', mollie: 'Le paiement n’a pas pu démarrer. Réessaie dans un instant.',
     'pas-pret': 'Le soutien n’est pas encore ouvert.', 'email-pas-pret': 'L’envoi d’e-mail n’est pas encore prêt.',
+    refuse: 'Le paiement a été refusé. Vérifie ta carte ou essaie un autre moyen de paiement.', jeton: 'Les informations de la carte n’ont pas pu être lues : réessaie.',
+    delai: 'Le délai de 14 jours pour être remboursé est passé. Tu peux toujours arrêter ton soutien.', remboursement: 'Le remboursement n’a pas pu se faire en entier : écris-nous à contact@embelliemeteo.com, on s’en occupe.',
   };
   const err = j => ERR[(j && j.erreur) || ''] || 'Un souci est survenu. Réessaie dans un instant.';
 
@@ -44,15 +53,28 @@ const lib = E => LIB || (LIB = (() => {
     const r = await SOUT.api('/api/soutien', { action: 'synchro-appli' }); if (r.j && r.j.soutien) SOUT.garde({ soutien: r.j.soutien });
     go('soutien-merci');
   }
-  // payer le choix (compte déjà ouvert) : page de paiement Mollie sur le site, achat Apple / Google dans l'appli
+  // suite du choix (compte déjà ouvert) : sur le site, page de paiement d'Embellie (ou simple changement de montant d'un soutien mensuel déjà
+  // payé, sans repayer) ; dans l'appli, achat Apple / Google
   async function payer(ch) {
     if (NATIF) { if (!iapPret()) return { erreur: 'appli' }; try { await iap(ch); return null; } catch (e) { return e && e.userCancelled ? null : { erreur: 'appli-achat' }; } }
-    const s = SOUT.etat(), change = s && s.actif && s.source === 'mollie' && s.renouvele && ch.formule !== 'ponctuel';
-    const r = await SOUT.api('/api/soutien', { action: change ? 'changer' : 'payer', formule: ch.formule, montant: ch.montant, mois: ch.mois, retour: location.origin + '/soutien-merci?soutien=1' });
-    if (r.j && r.j.url) { keep('sx-paie', Date.now()); location.href = r.j.url; return null; }
-    if (r.j && r.j.etat) { SOUT.garde({ soutien: r.j.etat }); go('mon-soutien'); return null; }
+    const s = SOUT.etat(), change = s && s.actif && s.source === 'mollie' && s.renouvele && ch.formule === 'mensuel';
+    if (!change) { keep('sx-choix', ch); go('soutien-paiement'); return null; }
+    const r = await SOUT.api('/api/soutien', { action: 'changer', formule: ch.formule, montant: ch.montant, mois: ch.mois });
+    if (r.j && r.j.etat) { SOUT.garde({ soutien: r.j.etat }); keep('sx-choix', null); go('mon-soutien'); return null; }
     return r.j || { erreur: 'reseau' };
   }
+  // paiement Mollie depuis notre page : carte (jeton des champs sécurisés), PayPal ou Apple Pay
+  async function paieMollie(ch, methode, jeton) {
+    const r = await SOUT.api('/api/soutien', { action: 'payer', formule: ch.formule, montant: ch.montant, mois: ch.mois, methode, cardToken: jeton || undefined, retour: location.origin + '/soutien-merci?soutien=1' });
+    if (r.j && r.j.url) { keep('sx-paie', Date.now()); keep('sx-choix', null); location.href = r.j.url; return null; }
+    if (r.j && r.j.paye) { if (r.j.soutien) SOUT.garde({ soutien: r.j.soutien }); keep('sx-choix', null); go('soutien-merci'); return null; }
+    return r.j || { erreur: 'reseau' };
+  }
+  // script de Mollie pour les champs de carte (chargé une seule fois, seulement sur la page de paiement)
+  let MJS = null;
+  const mollieJs = () => MJS || (MJS = new Promise((ok, ko) => { if (window.Mollie) return ok(window.Mollie);
+    const sc = document.createElement('script'); sc.src = 'https://js.mollie.com/v1/mollie.js'; sc.async = true;
+    sc.onload = () => window.Mollie ? ok(window.Mollie) : ko(new Error('mollie')); sc.onerror = () => { MJS = null; ko(new Error('mollie')); }; document.head.appendChild(sc); }));
 
   const CSS = `.sx-pg{max-width:520px;margin:0 auto;padding:22px 20px 40px;font-family:Geist,system-ui,sans-serif;color:#13224A}
 .sx-pg h1{font-family:Fraunces,Georgia,serif;font-size:30px;line-height:1.12;letter-spacing:-.01em;margin:10px 0 8px}
@@ -96,36 +118,120 @@ const lib = E => LIB || (LIB = (() => {
 .sx-conf{margin-top:10px;padding:14px;border-radius:14px;background:#FFF5F4;border:1px solid #F3C7C2}.sx-conf p{font-size:14px;line-height:1.45;margin-bottom:10px}
 .sx-conf .sx-cta{background:#C0392B}
 .sx-att{display:flex;align-items:center;gap:10px;margin-top:20px;color:#4A5875}.sx-att i{width:18px;height:18px;border-radius:999px;border:2.5px solid #C9D6F0;border-top-color:#1F5FD6;animation:sxr .9s linear infinite}
-@keyframes sxr{to{transform:rotate(360deg)}}`;
+@keyframes sxr{to{transform:rotate(360deg)}}
+.sx-rsm{display:flex;align-items:center;gap:12px;margin-top:18px;padding:14px;border-radius:16px;background:#F7F9FC;border:1px solid #E6EAF1}
+.sx-rsm>span:nth-child(2){flex:1;display:flex;flex-direction:column;gap:2px}.sx-rsm b{font-size:16px}.sx-rsm small{font-size:13px;color:#5B6883}
+.sx-rsm .sx-pi{width:40px;height:40px;flex:none}
+.sx-vert{display:flex;gap:10px;align-items:flex-start;margin-top:14px;padding:12px 14px;border-radius:14px;background:#EAF6EF;color:#1C6B3F;font-size:13.5px;font-weight:500;line-height:1.45}
+.sx-vert svg{flex:none;margin-top:2px}
+.sx-wal{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}.sx-wal.un{grid-template-columns:1fr}
+.sx-wal button{height:50px;border:0;border-radius:12px;font-size:17px;font-weight:700}.sx-wal .ap{background:#000;color:#fff;font-family:-apple-system,system-ui,sans-serif}
+.sx-wal .pp{background:#FFC439;color:#003087;font-style:italic;font-weight:800}.sx-wal .pp i{color:#0070E0}
+.sx-ou{display:flex;align-items:center;gap:12px;margin:16px 0 0;color:#5B6883;font-size:13px}.sx-ou:before,.sx-ou:after{content:"";flex:1;height:1px;background:#E3E8F0}
+.sx-cb{display:flex;flex-direction:column;gap:12px;margin-top:16px;padding:16px;border-radius:16px;border:1px solid #E6EAF1}
+.sx-cb>div:first-child{display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:15px}
+.sx-cb em{font-style:normal;display:inline-flex;gap:5px}.sx-cb em span{padding:3px 6px;border-radius:5px;border:1px solid #E3E8F0;font:800 10px Geist,sans-serif;color:#1A1F71}
+.sx-ch{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}
+.sx-ch>div{height:50px;padding:0 14px;display:flex;align-items:center;border:1.5px solid #D5DBE6;border-radius:12px;background:#fff}
+.sx-ch>div>div{flex:1;height:22px}.sx-ch.ko>div{border-color:#D64545}
+.sx-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sx-acc{display:flex;gap:10px;align-items:flex-start;margin-top:16px;padding:10px 12px;border-radius:12px;font-size:13px;line-height:1.45;color:#33405C;cursor:pointer}
+.sx-acc input{flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:#1F5FD6}.sx-acc.ko{background:#FDECEC;color:#9B1C1C}
+.sx-pay{margin-top:14px;gap:8px}
+.sx-sec{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;font-size:12px;color:#8A94A8}
+.sx-jur h2{margin:22px 0 6px;font-size:16px}.sx-jur p{margin:0;font-size:14px;line-height:1.55;color:#33405C}`;
   if (!document.getElementById('sx-css')) { const st = document.createElement('style'); st.id = 'sx-css'; st.textContent = CSS; document.head.appendChild(st); }
   const PERSO = html`<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c0-4.1 3.4-6.5 7.5-6.5s7.5 2.4 7.5 6.5"/></svg>`;
   const Avant = () => html`<ul class="sx-avb">${SX_AVANT.map(([t, d, b]) => html`<li><b>${t}${b && html`<em>${b}</em>`}</b><span>${d}</span></li>`)}</ul>`;
-  return { html, useState, useEffect, NB, SOUT, NATIF, go, mem, keep, SX_COEUR, MOIS, AN, SUGG_M, SUGG_A, eur, dateL, err, payer, iapPret, PERSO, Avant };
+  const OK = html`<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+  const CADENAS = html`<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
+  return { html, useState, useEffect, NB, SOUT, NATIF, go, mem, keep, SX_COEUR, MOIS, FOIS, SUGG, DUREE, rythmeDe, eur, dateL, err, payer, paieMollie, mollieJs, iapPret, PERSO, Avant, OK, CADENAS };
 })());
 
 // ---------- #soutenir ----------
-P.soutenir = E => { const L = lib(E); const { html, useState, useEffect, SOUT, NATIF, go, mem, keep, SX_COEUR, MOIS, AN, SUGG_M, SUGG_A, eur, err, payer, iapPret, Avant } = L;
+P.soutenir = E => { const L = lib(E); const { html, useState, useEffect, SOUT, NATIF, go, mem, keep, SX_COEUR, MOIS, FOIS, SUGG, DUREE, rythmeDe, eur, err, payer, iapPret, Avant, OK } = L;
   return function Soutenir() { E.useSout();
-    const ch0 = mem('sx-choix', null) || {}, [mode, setMode] = useState(ch0.formule === 'annuel' ? 'an' : ch0.formule === 'ponctuel' ? 'fois' : 'mois');
-    const [duree, setDuree] = useState(ch0.mois === 12 ? 12 : 1), liste = mode === 'an' || (mode === 'fois' && duree === 12) ? AN : MOIS;
-    const [m, setM] = useState(ch0.montant || SUGG_M), [occ, setOcc] = useState(false), [e, setE] = useState(null);
-    useEffect(() => { if (!liste.includes(m)) setM(liste.includes(liste === AN ? SUGG_A : SUGG_M) ? (liste === AN ? SUGG_A : SUGG_M) : liste[0]); }, [mode, duree]);
+    const ch0 = mem('sx-choix', null) || {}, [mode, setMode] = useState(ch0.formule === 'ponctuel' ? 'fois' : 'mois');
+    const [duree, setDuree] = useState(FOIS[ch0.mois] && ch0.formule === 'ponctuel' ? ch0.mois : 1), liste = mode === 'mois' ? MOIS : FOIS[duree];
+    const sugg = mode === 'mois' ? SUGG[1] : SUGG[duree];
+    const [m, setM] = useState(ch0.montant || SUGG[1]), [occ, setOcc] = useState(false), [e, setE] = useState(null);
+    useEffect(() => { if (!liste.includes(m)) setM(liste.includes(sugg) ? sugg : liste[0]); }, [mode, duree]);
     useEffect(() => { document.title = 'Soutenir Embellie'; }, []);
-    const ch = { formule: mode === 'mois' ? 'mensuel' : mode === 'an' ? 'annuel' : 'ponctuel', montant: m, mois: mode === 'an' ? 12 : mode === 'mois' ? 1 : duree };
-    const cta = mode === 'mois' ? `Soutenir pour ${eur(m)} par mois` : mode === 'an' ? `Soutenir pour ${eur(m)} par an` : `Payer ${eur(m)} une fois (${duree === 12 ? '1 an' : '1 mois'})`;
-    const go2 = async () => { setE(null); if (!SOUT.ses()) { keep('sx-choix', ch); go('compte'); return; } setOcc(true); const r = await payer(ch); setOcc(false); if (r) setE(r.erreur === 'appli' ? 'Cette version de l’appli ne permet pas encore de soutenir : mets-la à jour.' : r.erreur === 'appli-achat' ? 'L’achat n’a pas abouti. Réessaie dans un instant.' : err(r)); else keep('sx-choix', null); };
-    if (SOUT.actif() && !mem('sx-choix', null) && !E.QS.get('changer')) return html`<main class="sx-pg"><span class="sx-pi">${SX_COEUR}</span><h1>Merci, tu soutiens déjà Embellie</h1><p class="sx-in">Tu peux changer de montant ou de rythme depuis ton espace.</p><p style="margin-top:20px"><a class="sx-cta" href="#mon-soutien">Mon soutien</a></p></main>`;
+    const ch = { formule: mode === 'mois' ? 'mensuel' : 'ponctuel', montant: m, mois: mode === 'mois' ? 1 : duree };
+    const go2 = async () => { setE(null); keep('sx-choix', ch); if (!SOUT.ses()) { go('compte'); return; } setOcc(true); const r = await payer(ch); setOcc(false);
+      if (r) setE(r.erreur === 'appli' ? 'Cette version de l’appli ne permet pas encore de soutenir : mets-la à jour.' : r.erreur === 'appli-achat' ? 'L’achat n’a pas abouti. Réessaie dans un instant.' : err(r)); };
+    if (SOUT.actif() && !mem('sx-choix', null) && !E.QS.get('changer')) return html`<main class="sx-pg"><span class="sx-pi">${SX_COEUR}</span><h1>Merci, tu soutiens déjà Embellie</h1><p class="sx-in">Tu peux changer de montant depuis ton espace.</p><p style="margin-top:20px"><a class="sx-cta" href="#mon-soutien">Mon soutien</a></p></main>`;
     if (NATIF && !iapPret()) return html`<main class="sx-pg"><span class="sx-pi">${SX_COEUR}</span><h1>Aide Embellie à grandir</h1><p class="sx-in">Le soutien arrive bientôt dans l’appli : il faudra la mettre à jour depuis ${NATIF.os === 'ios' ? 'l’App Store' : 'Google Play'}.</p></main>`;
     return html`<main class="sx-pg"><span class="sx-pi">${SX_COEUR}</span><h1>Aide Embellie à grandir</h1>
-      <p class="sx-in">Si tu aimes Embellie, ton soutien paie ce qui le fait tourner : l’hébergement, les données météo, les nouveautés et les corrections. Et il reste gratuit pour tout le monde.</p>
-      <div class="sx-tog" role="group" aria-label="Rythme">${[['mois', 'Par mois'], ['an', 'Par an · 2 mois offerts'], ['fois', 'Une fois']].map(([k, t]) => html`<button type="button" aria-pressed=${mode === k} onClick=${() => setMode(k)}>${t}</button>`)}</div>
-      ${mode === 'fois' && html`<div class="sx-dur" role="group" aria-label="Durée">${[[1, 'Pour 1 mois'], [12, 'Pour 1 an']].map(([k, t]) => html`<button type="button" aria-pressed=${duree === k} onClick=${() => setDuree(k)}>${t}</button>`)}</div>`}
-      <div class="sx-pal" role="group" aria-label="Montant">${liste.map(c => html`<button type="button" aria-pressed=${m === c} onClick=${() => setM(c)}><b>${eur(c)}</b><span>${mode === 'mois' ? 'par mois' : mode === 'an' ? 'par an' : duree === 12 ? 'pour 1 an' : 'pour 1 mois'}</span>${(c === SUGG_M || c === SUGG_A) && html`<em>Suggéré</em>`}</button>`)}</div>
+      <p class="sx-in">Ton soutien paie l’hébergement, les données météo, les nouveautés et les corrections. Embellie reste gratuit pour tout le monde.</p>
+      <div class="sx-tog" role="group" aria-label="Type de soutien">${[['mois', 'Chaque mois'], ['fois', 'Une seule fois']].map(([k, t]) => html`<button type="button" aria-pressed=${mode === k} onClick=${() => setMode(k)}>${t}</button>`)}</div>
+      ${mode === 'fois' && html`<p style="margin:0 0 8px;font-size:13.5px;font-weight:600">Pour combien de temps${E.NB}?</p><div class="sx-dur" role="group" aria-label="Durée">${[1, 3, 12].map(k => html`<button type="button" aria-pressed=${duree === k} onClick=${() => setDuree(k)}>${DUREE[k]}</button>`)}</div>`}
+      <div class="sx-pal" role="group" aria-label="Montant">${liste.map(c => html`<button type="button" aria-pressed=${m === c} onClick=${() => setM(c)}><b>${eur(c)}</b><span>${rythmeDe({ ...ch, montant: c })}</span>${c === sugg && html`<em>Suggéré</em>`}</button>`)}</div>
+      <p class="sx-vert">${OK}<span>${mode === 'fois' ? 'Un seul paiement, rien n’est prélevé ensuite. Tu pourras soutenir à nouveau quand tu veux.' : 'Sans engagement : tu arrêtes quand tu veux, en un clic, depuis « Mon soutien ».'}</span></p>
       <${Avant}/>
-      <button type="button" class="sx-cta" disabled=${occ} onClick=${go2}>${occ ? 'Un instant…' : cta}</button>
+      <button type="button" class="sx-cta" disabled=${occ} onClick=${go2}>${occ ? 'Un instant…' : `Soutenir · ${eur(m)} ${rythmeDe(ch)}`}</button>
       ${e && html`<p class="sx-err" role="alert">${e}</p>`}
-      <p class="sx-rs">${mode === 'fois' ? 'Un seul paiement, rien ne se renouvelle.' : 'Sans engagement : tu arrêtes quand tu veux, en un clic, depuis « Mon soutien ».'} ${NATIF ? `Paiement par ${NATIF.os === 'ios' ? 'l’App Store' : 'Google Play'}.` : 'Paiement sécurisé par Mollie (carte bancaire).'}</p>
+      <p class="sx-rs">${NATIF ? `Paiement par ${NATIF.os === 'ios' ? 'l’App Store' : 'Google Play'}.` : 'Paiement sécurisé sur Embellie, par carte, PayPal ou Apple Pay.'}</p>
       ${!SOUT.ses() && html`<p class="sx-rs">Tu créeras ton compte juste après : ton e-mail et un mot de passe, pour retrouver ton soutien sur tous tes appareils.</p>`}</main>`; };
+};
+
+// ---------- #soutien-paiement (site seulement : carte dans notre page, PayPal, Apple Pay) ----------
+P['soutien-paiement'] = E => { const L = lib(E); const { html, useState, useEffect, SOUT, NATIF, go, mem, SX_COEUR, eur, rythmeDe, err, paieMollie, mollieJs, CADENAS } = L; const { useRef } = E;
+  return function Paiement() { E.useSout();
+    const ch = mem('sx-choix', null), [moy, setMoy] = useState(null), [pret, setPret] = useState(false), [occ, setOcc] = useState(false), [e, setE] = useState(null);
+    const [acc, setAcc] = useState(false), [accKo, setAccKo] = useState(false), [ok, setOk] = useState({}), [ko, setKo] = useState({}), refs = { cardHolder: useRef(null), cardNumber: useRef(null), expiryDate: useRef(null), verificationCode: useRef(null) };
+    const mo = useRef(null);
+    useEffect(() => { document.title = 'Paiement · Embellie';
+      if (NATIF || !ch) { go('soutenir', true); return; } if (!SOUT.ses()) { go('compte', true); return; }
+      let fini = false, comps = [];
+      SOUT.api('/api/soutien', { action: 'moyens', formule: ch.formule, montant: ch.montant }).then(async r => { if (fini) return;
+        if (!r.j || !r.j.ok) { setE(err(r.j)); setMoy([]); return; } setMoy(r.j.moyens || []);
+        try { const M = await mollieJs(); if (fini) return; const m = M(r.j.profil, { locale: 'fr_FR', testmode: !!r.j.test }); mo.current = m;
+          const st = { styles: { base: { color: '#13224A', fontSize: '16px', fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif', '::placeholder': { color: '#8A94A8' } }, invalid: { color: '#D64545' } } };
+          Object.keys(refs).forEach(k => { const c = m.createComponent(k, st); c.mount(refs[k].current); c.addEventListener('change', x => { setOk(o => ({ ...o, [k]: !!(x && x.valid) })); setKo(o => ({ ...o, [k]: !!(x && x.error && x.touched) })); }); comps.push(c); });
+          setPret(true);
+        } catch (x) { setE('Les champs de carte n’ont pas pu se charger. Vérifie ta connexion, ou paie avec PayPal.'); } });
+      return () => { fini = true; comps.forEach(c => { try { c.unmount(); } catch (x) {} }); }; }, []);
+    if (!ch || NATIF) return null;
+    const rythme = rythmeDe(ch), montant = eur(ch.montant), carteOk = pret && Object.keys(refs).every(k => ok[k]);
+    const verif = () => { if (acc) return true; setAccKo(true); setE('Coche la case pour accepter les conditions du soutien.'); return false; };
+    const lance = async (methode, jeton) => { setOcc(true); const r = await paieMollie(ch, methode, jeton); setOcc(false); if (r) setE(err(r)); };
+    const carte = async () => { setE(null); if (!verif()) return; if (!carteOk) { setE('Vérifie les informations de ta carte.'); return; }
+      setOcc(true); let t; try { t = await mo.current.createToken(); } catch (x) { t = { error: x }; } setOcc(false);
+      if (!t || !t.token) { setE((t && t.error && t.error.message) || err({ erreur: 'jeton' })); return; } lance('creditcard', t.token); };
+    const autre = m => { setE(null); if (verif()) lance(m); };
+    let ap = false; try { ap = !!(moy && moy.includes('applepay') && window.ApplePaySession && window.ApplePaySession.canMakePayments()); } catch (x) {}
+    const pp = !!(moy && moy.includes('paypal'));
+    const fin = ch.formule === 'mensuel' ? (() => { const d = new Date(); d.setMonth(d.getMonth() + 1); return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }); })() : null;
+    const champ = (k, t) => html`<label class=${'sx-ch' + (ko[k] ? ' ko' : '')}>${t}<div><div ref=${refs[k]}/></div></label>`;
+    return html`<main class="sx-pg"><h1>Finaliser ton soutien</h1>
+      <div class="sx-rsm"><span class="sx-pi">${SX_COEUR}</span><span><b>${montant} ${rythme}</b><small>${ch.formule === 'mensuel' ? 'Sans pub · sans engagement' : 'Sans pub · un seul paiement'}</small></span><a class="sx-lk" href="#soutenir">Modifier</a></div>
+      ${(ap || pp) && html`<div class=${'sx-wal' + (ap && pp ? '' : ' un')}>${ap && html`<button type="button" class="ap" disabled=${occ} onClick=${() => autre('applepay')}>Apple Pay</button>`}${pp && html`<button type="button" class="pp" disabled=${occ} onClick=${() => autre('paypal')}>Pay<i>Pal</i></button>`}</div><p class="sx-ou">ou par carte</p>`}
+      <div class="sx-cb"><div>Carte bancaire<em><span>VISA</span><span style="color:#EB001B">MC</span><span style="color:#1F5FD6">CB</span></em></div>
+        ${!pret && !e && html`<p class="sx-att" style="margin:0"><i aria-hidden="true"/>Chargement des champs sécurisés…</p>`}
+        <div style=${pret ? '' : 'position:absolute;left:-9999px'}>${champ('cardHolder', 'Nom sur la carte')}<div style="height:12px"/>${champ('cardNumber', 'Numéro de carte')}<div style="height:12px"/><div class="sx-2">${champ('expiryDate', 'Expiration')}${champ('verificationCode', 'Code (CVC)')}</div></div></div>
+      <label class=${'sx-acc' + (accKo && !acc ? ' ko' : '')}><input type="checkbox" checked=${acc} onChange=${x => { setAcc(x.target.checked); setAccKo(false); }}/><span>J’accepte les <a href="#conditions-soutien">conditions du soutien</a> et la <a href="#confidentialite">politique de confidentialité</a>.</span></label>
+      <button type="button" class="sx-cta sx-pay" disabled=${occ} onClick=${carte}>${CADENAS}${occ ? 'Un instant…' : `Payer ${montant} ${rythme}`}</button>
+      ${e && html`<p class="sx-err" role="alert">${e}</p>`}
+      <p class="sx-rs">${fin ? `Prochain paiement vers le ${fin}. Tu arrêtes quand tu veux depuis « Mon soutien ». ` : 'Un seul paiement, rien n’est prélevé ensuite. '}Changé d’avis ? Tu es remboursé en entier pendant 14 jours. Ta banque peut te demander une validation.</p>
+      <p class="sx-sec">${CADENAS}Paiement sécurisé par Mollie · Embellie ne voit jamais ta carte</p></main>`; };
+};
+
+// ---------- #conditions-soutien ----------
+P['conditions-soutien'] = E => { const L = lib(E); const { html, useEffect } = L;
+  const T = [['Qui sommes-nous', 'Embellie est édité par Happy Tribe (voir les mentions légales). Contact : contact@embelliemeteo.com.'],
+    ['Ce que tu soutiens', 'Le soutien est une contribution volontaire au fonctionnement d’Embellie. En échange, tu profites d’Embellie sans publicité, sur le site et dans l’appli, avec ton compte, pendant toute la durée payée. Les nouveautés réservées aux soutiens (comme l’accueil personnalisable) arrivent au fil du temps. La météo reste gratuite pour tout le monde.'],
+    ['Chaque mois', 'Le montant choisi est prélevé chaque mois, à la date anniversaire du premier paiement, sans engagement de durée. Tu peux arrêter à tout moment, en un clic, depuis « Mon soutien » : aucun autre paiement n’est pris, et tes avantages restent actifs jusqu’à la fin du mois déjà payé. Tu peux aussi changer de montant : le nouveau montant s’applique au paiement suivant.'],
+    ['Une seule fois', 'Un paiement unique pour 1 mois, 3 mois ou 1 an. Rien n’est prélevé ensuite et rien ne se renouvelle. Si tu soutiens de nouveau avant la fin, la nouvelle durée s’ajoute à la précédente.'],
+    ['Prix', 'Les montants sont indiqués en euros, toutes taxes comprises, avant le paiement.'],
+    ['Paiement', 'Sur le site, le paiement passe par Mollie B.V. (carte bancaire, PayPal ou Apple Pay), prestataire de paiement agréé : Embellie ne voit ni ne garde les numéros de ta carte. Ta banque peut te demander une validation (3D Secure). Dans l’appli Embellie, le paiement passe par l’App Store (Apple) ou Google Play, selon leurs propres conditions ; tu gères alors ton soutien depuis ton compte Apple ou Google.'],
+    ['Droit de rétractation', 'Tu disposes de 14 jours après ton paiement pour changer d’avis, sans avoir à te justifier. Depuis « Mon soutien », le bouton « Arrêter et me faire rembourser » te rembourse en entier, sur le moyen de paiement utilisé, et arrête aussitôt le soutien (la publicité revient). Tu peux aussi nous écrire à contact@embelliemeteo.com. Pour un soutien pris dans l’appli, le remboursement se demande à Apple ou à Google, selon leurs règles.'],
+    ['Paiement refusé', 'Si un prélèvement mensuel échoue, tes avantages restent actifs quelques jours, le temps de régler le souci ; sans nouveau paiement, ils s’arrêtent ensuite.'],
+    ['Ton compte', 'Le soutien est lié à ton compte Embellie (ton e-mail et un mot de passe), pour le retrouver sur tous tes appareils. Tu peux supprimer ton compte à tout moment depuis « Mon soutien » : le soutien mensuel est alors arrêté. Ce que nous faisons de tes données est décrit dans la politique de confidentialité.'],
+    ['Évolution d’Embellie', 'Nous faisons de notre mieux pour qu’Embellie fonctionne bien et sans interruption, sans pouvoir le garantir à tout instant. Si nous devions arrêter le soutien ou Embellie, les soutiens mensuels seraient arrêtés et ne seraient plus prélevés.'],
+    ['Litiges', 'Ces conditions sont soumises au droit français. En cas de souci, écris-nous d’abord : on cherche toujours une solution. Tu peux aussi recourir gratuitement à un médiateur de la consommation ou à la plateforme européenne de règlement des litiges.']];
+  return function Conditions() { useEffect(() => { document.title = 'Conditions du soutien · Embellie'; }, []);
+    return html`<main class="sx-pg sx-jur"><h1>Conditions du soutien</h1>${T.map(([t, x]) => html`<h2>${t}</h2><p>${x}</p>`)}<p style="margin-top:22px;font-size:12.5px;color:#8A94A8">Version du 20 décembre 2026</p></main>`; };
 };
 
 // ---------- #compte (connexion, création, mot de passe oublié, nouveau mot de passe) ----------
@@ -163,10 +269,10 @@ P['mon-soutien'] = E => { const L = lib(E); const { html, useState, useEffect, S
     useEffect(() => { document.title = 'Mon soutien · Embellie'; if (!SOUT.ses()) { go('compte', true); return; } SOUT.maj(); }, []);
     const x = SOUT.ses(), s = SOUT.etat() || {};
     if (!x) return null;
-    const rythme = s.formule === 'annuel' ? 'par an' : s.formule === 'mensuel' ? 'par mois' : s.periode_mois === 12 ? 'pour 1 an' : 'pour 1 mois';
+    const rythme = s.formule === 'annuel' ? 'par an' : s.formule === 'mensuel' ? 'par mois' : s.periode_mois === 12 ? 'pour 1 an' : s.periode_mois === 3 ? 'pour 3 mois' : 'pour 1 mois';
     const appli = s.source === 'apple' || s.source === 'google';
     const action = async (a, fin) => { setE(null); setOk(null); setOcc(true); const r = await SOUT.api(a === 'supprimer' ? '/api/compte' : '/api/soutien', { action: a }); setOcc(false); setConf(null);
-      if (!r.j || !r.j.ok) return setE(err(r.j)); if (r.j.etat) SOUT.garde({ soutien: r.j.etat }); fin && fin(r.j); };
+      if (!r.j || !r.j.ok) return setE(err(r.j)); if (r.j.etat || r.j.soutien) SOUT.garde({ soutien: r.j.etat || r.j.soutien }); fin && fin(r.j); };
     const restaurer = async () => { setE(null); setOcc(true); try { const Pu = window.Capacitor.Plugins.Purchases; await Pu.restorePurchases(); const r = await SOUT.api('/api/soutien', { action: 'synchro-appli' }); if (r.j && r.j.soutien) SOUT.garde({ soutien: r.j.soutien }); setOk('Achats vérifiés.'); } catch (er) { setE('La vérification n’a pas abouti.'); } setOcc(false); };
     const carte = s.actif ? html`<div class="sx-carte"><small>${s.statut === 'annule' ? 'SOUTIEN ARRÊTÉ' : s.statut === 'echec' ? 'PAIEMENT À REGARDER' : 'SOUTIEN ACTIF'}</small><b>${s.montant ? eur(s.montant) + ' ' + rythme : 'Soutien Embellie'}</b>
         <p>${s.renouvele ? `Merci ! Pas de pub sur tous tes appareils. Prochain paiement vers le ${dateL(s.jusqu_au)}.` : `Merci ! Tes avantages durent jusqu’au ${dateL(s.jusqu_au)}.`}${s.statut === 'echec' ? ' Le dernier paiement n’est pas passé : vérifie ta carte.' : ''}</p></div>`
@@ -174,15 +280,16 @@ P['mon-soutien'] = E => { const L = lib(E); const { html, useState, useEffect, S
       : html`<div class="sx-carte" style="background:#F7F9FC;color:#13224A"><small style="color:#C7660A">PAS DE SOUTIEN EN COURS</small><b>Embellie vit grâce à toi</b><p style="color:#4A5875">Plus aucune pub, et Embellie peut grandir.</p><p style="margin-top:12px"><a class="sx-cta" href="#soutenir">Je soutiens Embellie</a></p></div>`;
     return html`<main class="sx-pg"><span class="sx-pi">${SX_COEUR}</span><h1>Mon soutien</h1>${carte}
       ${s.actif && !appli && s.renouvele && html`<div class="sx-bloc"><p>Mon soutien</p><div class="sx-lst">
-        <a href="#soutenir" onClick=${() => keep('sx-choix', { formule: s.formule, montant: s.montant, mois: s.periode_mois })}>Changer de montant<span>Le nouveau montant s’applique au prochain paiement</span></a>
-        ${s.formule === 'mensuel' && html`<a href="#soutenir" onClick=${() => keep('sx-choix', { formule: 'annuel', montant: 3500, mois: 12 })}>Passer à l’année<span>2 mois offerts</span></a>`}</div></div>`}
-      ${s.actif && !appli && !s.renouvele && html`<div class="sx-bloc"><div class="sx-lst"><a href="#soutenir" onClick=${() => keep('sx-choix', { formule: 'mensuel', montant: s.montant && s.periode_mois === 1 ? s.montant : 350, mois: 1 })}>Soutenir à nouveau<span>Au mois, à l’année ou une fois</span></a></div></div>`}
+        <a href="#soutenir" onClick=${() => keep('sx-choix', { formule: s.formule, montant: s.montant, mois: s.periode_mois })}>Changer de montant<span>Le nouveau montant s’applique au prochain paiement</span></a></div></div>`}
+      ${s.actif && !appli && !s.renouvele && html`<div class="sx-bloc"><div class="sx-lst"><a href="#soutenir" onClick=${() => keep('sx-choix', { formule: 'mensuel', montant: s.montant && s.periode_mois === 1 ? s.montant : 350, mois: 1 })}>Soutenir à nouveau<span>Chaque mois ou une seule fois</span></a></div></div>`}
       ${appli && html`<div class="sx-bloc"><p>Mon soutien</p><div class="sx-lst"><a href=${s.source === 'apple' ? 'https://apps.apple.com/account/subscriptions' : 'https://play.google.com/store/account/subscriptions'} target="_blank" rel="noopener">Gérer dans ${s.source === 'apple' ? 'l’App Store' : 'Google Play'}<span>Changer ou arrêter ton soutien pris dans l’appli</span></a></div></div>`}
       ${NATIF && iapPret() && html`<div class="sx-bloc"><div class="sx-lst"><button type="button" onClick=${restaurer} disabled=${occ}>Restaurer un achat<span>Si ton soutien pris dans l’appli n’apparaît pas</span></button></div></div>`}
       <div class="sx-bloc"><p>Mon compte</p><div class="sx-lst"><div>${x.email}<span>Connecté avec ton e-mail et ton mot de passe</span></div><button type="button" onClick=${async () => { await SOUT.api('/api/compte', { action: 'deconnexion' }); SOUT.sort(); go('soutenir'); }}>Se déconnecter</button></div></div>
       ${e && html`<p class="sx-err" role="alert">${e}</p>`}${ok && html`<p class="sx-ok" role="status">${ok}</p>`}
       <div class="sx-dg">
         ${s.actif && s.renouvele && !appli && html`<button type="button" onClick=${() => setConf('arreter')}>Arrêter mon soutien</button>`}
+        ${s.remboursable && !appli && html`<button type="button" onClick=${() => setConf('rembourser')}>Arrêter et me faire rembourser</button>`}
+        ${conf === 'rembourser' && html`<div class="sx-conf"><p>Tu as changé d’avis ? Pendant 14 jours après ton paiement, on te rembourse en entier, sur le moyen de paiement utilisé. Le soutien s’arrête tout de suite et la publicité revient.</p><button type="button" class="sx-cta" disabled=${occ} onClick=${() => action('rembourser', () => setOk('C’est fait : tu vas être remboursé (quelques jours selon ta banque). Merci d’avoir essayé !'))}>Me faire rembourser</button></div>`}
         ${conf === 'arreter' && html`<div class="sx-conf"><p>Le soutien s’arrête : plus aucun paiement. Tu gardes tes avantages jusqu’au ${dateL(s.jusqu_au)}.</p><button type="button" class="sx-cta" disabled=${occ} onClick=${() => action('arreter', () => setOk('C’est fait : ton soutien est arrêté. Merci pour tout !'))}>Arrêter mon soutien</button></div>`}
         <button type="button" class="sx-mu" onClick=${() => setConf('supprimer')}>Supprimer mon compte</button>
         ${conf === 'supprimer' && html`<div class="sx-conf"><p>Ton compte et ton e-mail seront effacés${s.renouvele && !appli ? ', et ton soutien arrêté' : ''}. ${appli ? `Pense aussi à arrêter ton abonnement dans ${s.source === 'apple' ? 'l’App Store' : 'Google Play'}.` : ''} C’est définitif.</p><button type="button" class="sx-cta" disabled=${occ} onClick=${() => action('supprimer', () => { SOUT.sort(); go('soutenir'); })}>Supprimer définitivement</button></div>`}
