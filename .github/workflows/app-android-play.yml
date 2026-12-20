@@ -1,6 +1,7 @@
 name: Appli Android (Google Play)
 # Version Google Play de l'appli Embellie (dossier app/), SIGNÉE avec la clé d'envoi, puis envoyée sur Google Play.
-# Lancement à la main seulement (onglet Actions, « Run workflow » sur la branche app), ou en poussant une étiquette app-android-v*.
+# Lancement à la main (onglet Actions, « Run workflow » sur la branche app), en poussant une étiquette app-android-v*, ou en modifiant ce
+# fichier sur la branche app (test interne, brouillon).
 # Rien n'est publié tant que ce workflow n'est pas lancé. Piste choisie au lancement (internal par défaut = test interne).
 #
 # Secrets à créer (Settings > Secrets and variables > Actions) :
@@ -30,6 +31,9 @@ on:
         default: true
   push:
     tags: ['app-android-v*']
+    # modification de ce fichier sur la branche app : une version de test interne (brouillon) part toute seule (accord de Raph, 20/12)
+    branches: [app]
+    paths: ['.github/workflows/app-android-play.yml']
 permissions:
   contents: read
 concurrency:
