@@ -2177,7 +2177,7 @@ body.cielm:has(.tp-bd) .top{top:56px}body.pn-on.cielm:has(.tp-bd) .top{top:calc(
 .bq3-m .bq3-ou{left:12px;flex-wrap:wrap-reverse;justify-content:flex-end;row-gap:6px;pointer-events:none}.bq3-m .bq3-ou>*{pointer-events:auto}.bq3-m .bq3-ou>.bq3-ai{pointer-events:none}
 /* Carte principale sur téléphone : aide « Pincez pour zoomer » (comme sur les pages de suivi), jusqu'au premier pincement */
 .zai{display:none}
-@media(max-width:900px){.full .zai{display:block;position:absolute;right:12px;top:52px;z-index:3;padding:5px 10px;border-radius:999px;background:rgba(10,20,40,.7);color:#DCE6F5;font-size:12px;pointer-events:none}}
+@media(max-width:900px){.full .zai{display:block;position:absolute;right:12px;top:96px;z-index:3;padding:5px 10px;border-radius:999px;background:rgba(10,20,40,.7);color:#DCE6F5;font-size:12px;pointer-events:none}}
 /* page ville sur mobile : cartes Soleil, Lune, Air avec l'essentiel d'un coup d'œil (lever · coucher, phase, indice coloré, pollen du moment) */
 .vm-trio-m .vm-k strong.nw{display:flex;align-items:baseline;gap:4px;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .vm-trio-m .vm-slc::before{content:'';display:inline-block;width:3px;height:3px;border-radius:50%;background:#A39C8E;margin:0 4px 3px 0;vertical-align:middle}
@@ -2792,3 +2792,10 @@ b.s3-l{font-weight:700}
 
 /* 19/12 : icône de mise à jour devant l'heure d'actualisation (grise comme le texte : pas un bouton) */
 .mj-ic{display:inline-block;vertical-align:-1px;margin-right:4px;flex:none}
+/* bouton « Nuages » de la couche Pluie et nuages (20/12) : sous « Légende » (ou sous le zoom), sombre avec un nuage plein quand ils sont affichés, blanc et barré quand ils sont masqués */
+.nub{position:absolute;right:16px;top:68px;display:flex;align-items:center;gap:7px;height:36px;padding:0 12px 0 10px;border:0;border-radius:18px;font:inherit;font-size:13px;font-weight:600;color:#fff;pointer-events:auto;cursor:pointer}
+.nub.off{background:#fff;color:#13224A}
+@media(min-width:901px){.mapa .nub{top:116px}}
+@media(max-width:900px){.nub{right:12px;top:52px}.acc .acc-carte .nub{display:none}}
+.nut{position:absolute;left:50%;top:60px;transform:translateX(-50%);max-width:80%;margin:0;padding:7px 14px;border-radius:18px;background:#fff!important;color:#13224A;font-size:13px;font-weight:600;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none}
+@media(max-width:900px){.nut{top:118px}}
