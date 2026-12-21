@@ -1,4 +1,15 @@
 {
+// diagnostic (21/12, iPhone : « il ne se passe rien » en revenant aux Prévisions sans ville) : les 15 dernières erreurs JavaScript de cet appareil,
+// gardées sur l'appareil seulement ; embelliemeteo.com/?diag=1 les affiche (avec le navigateur) pour une capture d'écran. Rien d'autre ne change.
+(() => { const K = 'embellie-erreurs'; const note = m => { try { const L = JSON.parse(localStorage.getItem(K) || '[]'); L.push([new Date().toLocaleString('fr-FR'), location.pathname + location.hash, String(m).slice(0, 400)]); localStorage.setItem(K, JSON.stringify(L.slice(-15))); } catch (e) {} };
+  addEventListener('error', e => { if (e.message) note(e.message + ' @ ' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ':' + e.colno + (e.error && e.error.stack ? '\n' + String(e.error.stack).slice(0, 300) : '')); });
+  addEventListener('unhandledrejection', e => { const r = e.reason; if (r && r.name === 'AbortError') return; note('promesse : ' + (r && (r.stack || r.message) || r)); });
+  window.EMB_ERR = note;
+  if (/[?&]diag=1(&|$)/.test(location.search)) setTimeout(() => { let L = []; try { L = JSON.parse(localStorage.getItem(K) || '[]'); } catch (e) {} const d = document.createElement('pre');
+    d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;margin:0;background:#fff;color:#111;font:12px/1.45 ui-monospace,monospace;padding:16px 14px 40px;overflow:auto;white-space:pre-wrap;word-break:break-word';
+    d.textContent = 'Diagnostic Embellie\n' + navigator.userAgent + '\n' + screen.width + '×' + screen.height + ' · ' + (navigator.deviceMemory || '?') + ' Go\n\n' + (L.length ? L.reverse().map(x => x.join('\n')).join('\n\n') : 'Aucune erreur enregistrée sur cet appareil.');
+    const x = document.createElement('button'); x.textContent = 'Fermer'; x.style.cssText = 'position:fixed;right:12px;top:12px;z-index:2147483647;padding:8px 14px;font:600 14px system-ui'; x.onclick = () => { d.remove(); x.remove(); };
+    document.body.append(d, x); }, 2500); })();
 // animations du ciel : affichées figées, lancées seulement quand la page est chargée et que l'affichage est fluide (sinon saccades au démarrage)
 (() => { const h = document.documentElement; let ok = false; const go = () => { if (!ok) { ok = true; h.classList.add('anim-ok'); } };
   const mesure = () => { let n = 0, a = performance.now(); const t0 = a; const f = t => { const dt = t - a; a = t; n = dt < 24 ? n + 1 : 0; if (n >= 24 || t - t0 > 6000) return go(); requestAnimationFrame(f); }; requestAnimationFrame(f); };
