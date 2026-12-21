@@ -6443,11 +6443,11 @@ const CREDITS = () => html`Prévisions Météo-France (Licence Ouverte), NOAA et
 function CompteIco() { useSout(); if (!SOUT.on) return null; const x = SOUT.ses(), a = SOUT.actif(), e = x && x.email ? x.email[0].toUpperCase() : '';
   return html`<a class=${'sx-ico' + (x ? ' sx-co' : '') + (a ? ' sx-ac' : '')} href=${x ? '#mon-soutien' : '#compte'} aria-label=${x ? (a ? 'Mon soutien' : 'Mon compte') : 'Se connecter'}>${x ? html`<span>${e}</span>${a && html`<i aria-hidden="true">${SX_COEUR}</i>`}` : SX_PERSO}</a>`; }
 const MenuSoutien = ({ f }) => { useSout(); if (!SOUT.on || (NATIF && !SOUT.ses() && !window.EMB_IAP)) return null; const a = SOUT.actif();
-  return html`<a class="sx-ml" href=${a ? '#mon-soutien' : '#soutenir'} onClick=${f}>${SX_SCENE}<i aria-hidden="true">${SX_COEUR}</i><span><b>${a ? 'Merci pour ton soutien' : 'Soutenir Embellie'}</b>${a ? 'Mon soutien' : 'Sans pub · chaque mois ou une seule fois'}</span></a>`; };
+  return html`<a class="sx-ml" href=${a ? '#mon-soutien' : '#soutenir'} onClick=${f}>${SX_SCENE}<i aria-hidden="true">${SX_COEUR}</i><span><b>${a ? 'Merci pour ton soutien' : 'Soutenir Embellie'}</b>${a ? 'Mon soutien' : html`Enlève les pubs · dès 1${NB}€`}</span></a>`; };
 function EncartSoutien() { useSout(); if (!SOUT.on || (NATIF && !window.EMB_IAP) || sxPage(ANCR())) return null;
   if (SOUT.actif()) return html`<p class="sx-enc-m">${SX_COEUR} Merci : ton soutien fait grandir Embellie. <a href="#mon-soutien">Mon soutien</a></p>`;
-  return html`<aside class="sx-enc" aria-label="Soutenir Embellie">${SX_SCENE}<p class="sx-k"><i aria-hidden="true">${SX_COEUR}</i>Soutenir Embellie</p><h2>Embellie vit grâce <em>à toi</em></h2>
-    <p>Embellie est un projet indépendant, gratuit et sans compte. Si sa météo t’est utile, aide-le à grandir : en échange, plus aucune pub, et bientôt un accueil à ta façon.</p>
+  return html`<aside class="sx-enc" aria-label="Soutenir Embellie">${SX_SCENE}<p class="sx-k"><i aria-hidden="true">${SX_COEUR}</i>Soutenir Embellie</p><h2>Embellie <em>sans pub</em>, grâce à toi</h2>
+    <p><b>Plus aucune pub</b>, sur le site comme dans l’appli, dès 1${NB}€. Et ton soutien aide Embellie, projet indépendant, à grandir : bientôt, un accueil à ta façon.</p>
     <a class="sx-b sx-or" href="#soutenir">${SX_COEUR}Je soutiens Embellie · dès 1${NB}€</a><p class="sx-r">Chaque mois ou une seule fois. Sans engagement, tu arrêtes quand tu veux.</p></aside>`; }
 const SX_PAGES = ['soutenir', 'soutien-paiement', 'compte', 'mon-soutien', 'soutien-merci', 'conditions-soutien'], sxPage = h => SX_PAGES.includes(h) || /^compte-mdp-/.test(h || '');
 function PopSoutien({ hash }) { useSout(); const [o, setO] = useState(false);
@@ -6461,7 +6461,7 @@ function PopSoutien({ hash }) { useSout(); const [o, setO] = useState(false);
   if (!o) return null; const f = () => setO(false);
   return html`<div class="sx-pop" role="dialog" aria-modal="true" aria-labelledby="sx-pt" onClick=${e => { if (e.target === e.currentTarget) f(); }}><div class="sx-ps sx-nuit"><button type="button" class="sx-px" aria-label="Fermer" onClick=${f}>✕</button>
     <div class="sx-ph">${SX_SCENE}<h2 id="sx-pt">Tu aimes <em>Embellie</em>${NB}?</h2></div>
-    <div class="sx-pc"><p>Embellie est gratuit et sans compte. Pour qu’il le reste, on a besoin de toi.</p>
+    <div class="sx-pc"><p>Soutiens Embellie dès 1${NB}€ et profite du site et de l’appli <b>sans aucune pub</b>.</p>
     <ul class="sx-av3">${[[0, 'Plus aucune pub'], [1, 'Ton accueil, à ta façon', 'Bientôt'], [2, 'Embellie grandit']].map(([i, t, b]) => html`<li><i aria-hidden="true">${SX_IC[i]}</i>${t}${b && html`<em>${b}</em>`}</li>`)}</ul>
     <a class="sx-b sx-or" href="#soutenir" onClick=${f}>${SX_COEUR}Je soutiens Embellie · dès 1${NB}€</a><button type="button" class="sx-pm" onClick=${f}>Pas maintenant</button>
     <p class="sx-r">Sans engagement</p></div></div></div>`; }

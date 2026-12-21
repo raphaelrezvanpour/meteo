@@ -11,7 +11,7 @@
 const P = window.EMB_PAGES = window.EMB_PAGES || {};
 let LIB = null;
 const lib = E => LIB || (LIB = (() => {
-  const { html, useState, useEffect, NB, SOUT, NATIF, go, mem, keep, QS, SX_AVANT, SX_COEUR } = E, SCENE = E.SX_SCENE || null, IC = E.SX_IC || [];
+  const { html, useState, useEffect, NB, SOUT, NATIF, go, mem, keep, QS, SX_AVANT, SX_COEUR } = E, SCENE = E.SX_SCENE || null, IC = E.SX_IC || [], IC0 = IC[0] || null;
   // en-tête commun (21/12) : la scène du ciel de nuit d'app.js derrière l'icône et le titre
   const Tete = ({ ic, bl, children }) => html`<div class="sx-hd">${SCENE}${ic && html`<span class=${'sx-pi' + (bl ? ' bl' : '')}>${ic}</span>`}<h1>${children}</h1></div>`;
   // paliers (en centimes) : Raph hésite pour le premier (1 €, 1,99 € ou 2 €) : ?p1=100|199|200 pour comparer (retenu sur l'appareil)
@@ -166,17 +166,19 @@ const lib = E => LIB || (LIB = (() => {
 .sx-ong button[aria-pressed=true]{box-shadow:inset 0 -3px 0 #F0AE2E}
 .sx-qui{display:flex;align-items:center;gap:12px;margin:-46px 0 16px;position:relative;font-size:15px;line-height:1.4;color:#33405C}
 .sx-qui img{flex:none;width:56px;height:56px;border-radius:999px;object-fit:cover;object-position:50% 18%;border:3px solid #fff;box-shadow:0 0 0 2px #F5B23A,0 6px 16px rgba(19,34,74,.25)}
-.sx-qui span{padding-top:30px}.sx-qui b{color:#13224A}`;
+.sx-qui span{padding-top:30px}
+.sx-pub{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:12px 14px;border-radius:14px;background:linear-gradient(180deg,#FFF6DE,#FFEFC7);border:1px solid #F6D58E;font-size:15.5px;line-height:1.4;color:#13224A}
+.sx-pub i{flex:none;width:36px;height:36px;border-radius:11px;background:linear-gradient(180deg,#FFD06A,#F5B23A);color:#13224A;display:inline-flex;align-items:center;justify-content:center}.sx-qui b{color:#13224A}`;
   if (!document.getElementById('sx-css')) { const st = document.createElement('style'); st.id = 'sx-css'; st.textContent = CSS; document.head.appendChild(st); }
   const PERSO = html`<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c0-4.1 3.4-6.5 7.5-6.5s7.5 2.4 7.5 6.5"/></svg>`;
   const Avant = () => html`<ul class="sx-avb">${SX_AVANT.map(([t, d, b], i) => html`<li>${IC[i] && html`<i aria-hidden="true">${IC[i]}</i>`}<div><b>${t}${b && html`<em>${b}</em>`}</b><span>${d}</span></div></li>`)}</ul>`;
   const OK = html`<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
   const CADENAS = html`<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
-  return { html, useState, useEffect, NB, SOUT, NATIF, go, mem, keep, SX_COEUR, MOIS, FOIS, SUGG, DUREE, rythmeDe, eur, dateL, err, payer, paieMollie, mollieJs, iapPret, PERSO, Avant, OK, CADENAS, Tete };
+  return { html, useState, useEffect, NB, SOUT, NATIF, go, mem, keep, SX_COEUR, MOIS, FOIS, SUGG, DUREE, rythmeDe, eur, dateL, err, payer, paieMollie, mollieJs, iapPret, PERSO, Avant, OK, CADENAS, Tete, IC0 };
 })());
 
 // ---------- #soutenir ----------
-P.soutenir = E => { const L = lib(E); const { html, useState, useEffect, SOUT, NATIF, go, mem, keep, SX_COEUR, MOIS, FOIS, SUGG, DUREE, rythmeDe, eur, err, payer, iapPret, Avant, OK } = L;
+P.soutenir = E => { const L = lib(E); const { html, useState, useEffect, SOUT, NATIF, go, mem, keep, SX_COEUR, MOIS, FOIS, SUGG, DUREE, rythmeDe, eur, err, payer, iapPret, Avant, OK, IC0 } = L;
   return function Soutenir() { E.useSout();
     const ch0 = mem('sx-choix', null) || {}, [mode, setMode] = useState(ch0.formule === 'ponctuel' ? 'fois' : 'mois');
     const [duree, setDuree] = useState(FOIS[ch0.mois] && ch0.formule === 'ponctuel' ? ch0.mois : 1), liste = mode === 'mois' ? MOIS : FOIS[duree];
@@ -191,6 +193,7 @@ P.soutenir = E => { const L = lib(E); const { html, useState, useEffect, SOUT, N
     if (NATIF && !iapPret()) return html`<main class="sx-pg"><${L.Tete} ic=${SX_COEUR}>Aide Embellie à grandir</${L.Tete}><p class="sx-in">Le soutien arrive bientôt dans l’appli : il faudra la mettre à jour depuis ${NATIF.os === 'ios' ? 'l’App Store' : 'Google Play'}.</p></main>`;
     return html`<main class="sx-pg"><${L.Tete} ic=${SX_COEUR}>Aide Embellie à grandir</${L.Tete}>
       <p class="sx-qui"><img src="img/fondateur.webp" srcset="img/fondateur@2x.webp 2x" alt="" width="48" height="48" decoding="async"/><span><b>Embellie, c’est Raphaël</b>, depuis la Chartreuse.</span></p>
+      <p class="sx-pub"><i aria-hidden="true">${IC0}</i><span>En échange : <b>plus aucune pub</b>, sur le site comme dans l’appli.</span></p>
       <p class="sx-in">Ton soutien paie l’hébergement, les données météo, les nouveautés et les corrections. Embellie reste gratuit pour tout le monde.</p>
       <div class="sx-tog" role="group" aria-label="Type de soutien">${[['mois', 'Chaque mois'], ['fois', 'Une seule fois']].map(([k, t]) => html`<button type="button" aria-pressed=${mode === k} onClick=${() => setMode(k)}>${t}</button>`)}</div>
       ${mode === 'fois' && html`<p style="margin:0 0 8px;font-size:13.5px;font-weight:600">Pour combien de temps${E.NB}?</p><div class="sx-dur" role="group" aria-label="Durée">${[1, 3, 12].map(k => html`<button type="button" aria-pressed=${duree === k} onClick=${() => setDuree(k)}>${DUREE[k]}</button>`)}</div>`}
