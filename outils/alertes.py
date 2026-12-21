@@ -578,9 +578,9 @@ EXC_VILLES = {'Cozes', 'Bourcq', 'Veuxhaulles-sur-Aube', 'Houplines', 'Mouthiers
               'Saint-Martin-Lestra', 'Le Puy-en-Velay', 'Saint-Contest', 'Meaux', 'Souillac'}
 EXC_TITRE = 'Désolé : fausse alerte ce soir'
 EXC_PUSH = 'Vers 20 h, tu as reçu par erreur une alerte de vent (255 km/h) ou de neige. Un bug avait mal lu nos données : aucune tempête ni neige n’est prévue. C’est corrigé, désolé !'
-EXC_MAIL = ('Vers 20 h, tu as reçu de la part d’Embellie une alerte annonçant des rafales jusqu’à 255 km/h et/ou de la neige. Cette alerte était fausse : aucune tempête '
-            'ni chute de neige n’est prévue chez toi. Un bug a fait lire à notre outil des données mal assemblées ; nous l’avons corrigé dans la soirée et ajouté des '
-            'vérifications : une valeur impossible ne peut plus déclencher d’alerte. Toutes nos excuses, et merci de ta confiance. Raph, Embellie')
+EXC_MAIL = ('Hier soir vers 20 h, Embellie t’a envoyé par erreur une alerte de rafales à 255 km/h et/ou de neige. Aucune tempête ni neige n’était prévue '
+            'chez toi : un bug avait mal lu nos données. C’est corrigé, avec des vérifications en plus. Toutes nos excuses ! Raph, Embellie')
+EXC_TITRE_MAIL = 'Désolé : fausse alerte hier soir'
 def excuses(a):
     now = dt.datetime.now(dt.timezone.utc); jeton = jeton_oidc()
     r = service(jeton, {'action': 'liste'})
@@ -599,7 +599,7 @@ def excuses(a):
             typ = next((k for k in ('vent', 'neige') if m.get(k) == jour), None)
             if typ:
                 M_.append({'id': abo['id'], 'priorite': 3, 'expire': iso(now + dt.timedelta(hours=12)),
-                           'alertes': [dict(type=os.environ.get('EXCUSES_TYPE', typ), ville=v['id'], nom=v['n'], titre=EXC_TITRE, texte=EXC_MAIL, expire=iso(now + dt.timedelta(hours=12)))]}); break
+                           'alertes': [dict(type=typ, ville=v['id'], nom=v['n'], titre=EXC_TITRE_MAIL, texte=EXC_MAIL, expire=iso(now + dt.timedelta(hours=12)))]}); break
     print(f'excuses : {len(P)} notification(s), {len(M_)} email(s) ;', sorted({n["ville"] for _, n in P}), [x['alertes'][0]['nom'] for x in M_])
     if len(P) > 30 or len(M_) > 8: raise SystemExit('excuses : plus de destinataires que prévu, rien envoyé')
     fcm = FCM.depuis_env(None); ok = 0

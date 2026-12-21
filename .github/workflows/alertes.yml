@@ -48,7 +48,6 @@ jobs:
         run: python outils/alertes.py --excuses
         env:
           EXCUSES_EMAILS_SEULS: '1'
-          EXCUSES_TYPE: info
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
       - name: Qui prévenir, et envoyer
         if: ${{ !inputs.ses && !inputs.excuses }}
