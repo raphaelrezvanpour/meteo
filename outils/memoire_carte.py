@@ -18,9 +18,13 @@ await pg.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Ap
 await pg.setViewport({width:390,height:844,deviceScaleFactor:3,isMobile:true,hasTouch:true});
 await pg.goto(url,{waitUntil:'domcontentloaded',timeout:90000}).catch(e=>console.log('goto',e.message));
 const rss=()=>{try{return execSync("ps -eo rss,args | grep -i chrome | grep -v grep").toString().split('\n').filter(Boolean).map(l=>{const m=l.trim().split(/\s+/);const t=(l.match(/--type=([a-z-]+)/)||[,'browser'])[1];return [t,+m[0]]}).reduce((o,[t,r])=>(o[t]=(o[t]||0)+Math.round(r/1024),o),{})}catch(e){return {}}};
-for(let k=0;k<16;k++){await new Promise(r=>setTimeout(r,5000)); const m=await pg.metrics();
+const NB=+(process.env.NB||8); for(let k=0;k<NB;k++){await new Promise(r=>setTimeout(r,5000)); const m=await pg.metrics();
  const x=await pg.evaluate(()=>{const S=window.__S;let t=0;S.live.forEach(v=>t+=v);const c=document.querySelector('.clk strong');return {tex:S.live.size,texMo:+(t/1e6).toFixed(1),bitmaps:S.ib,bitmapsMo:+(S.ibLive/1e6).toFixed(1),bitmapsMaxMo:+(S.ibMax/1e6).toFixed(1),heure:c&&c.textContent,canvas:[...document.querySelectorAll('canvas')].map(c=>c.width+'x'+c.height).join(' ')}});
  console.log(JSON.stringify({s:(k+1)*5,tasJS:+(m.JSHeapUsedSize/1e6).toFixed(1),...x,rssMo:rss()}));}
+const c=await pg.target().createCDPSession(); let chunks=[]; c.on('HeapProfiler.addHeapSnapshotChunk',e=>chunks.push(e.chunk)); await c.send('HeapProfiler.takeHeapSnapshot',{reportProgress:false});
+const S=JSON.parse(chunks.join('')); const m=S.snapshot.meta, F=m.node_fields, nf=F.length, types=m.node_types[0], it=F.indexOf('type'), ii=F.indexOf('name'), is=F.indexOf('self_size'); const agg={}; let tot=0;
+for(let i=0;i<S.nodes.length;i+=nf){const t=types[S.nodes[i+it]], n=S.strings[S.nodes[i+ii]], z=S.nodes[i+is]; tot+=z; const k=t+' | '+(t==='native'||t==='hidden'||t==='array'||t==='code'?n.slice(0,60):n.slice(0,40)); agg[k]=(agg[k]||0)+z;}
+console.log('INSTANTANE total Mo', (tot/1e6).toFixed(1)); Object.entries(agg).sort((a,b)=>b[1]-a[1]).slice(0,25).forEach(([k,v])=>console.log('  ',(v/1e6).toFixed(1),'Mo',k));
 await b.close();})();
 '''
 open('/tmp/pp/m.js', 'w').write(JS)
