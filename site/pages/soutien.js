@@ -21,6 +21,8 @@ const lib = E => LIB || (LIB = (() => {
   // « une seule fois » : montants par durée (mois) ; le serveur refuse tout autre montant
   const FOIS = { 1: MOIS, 3: P1 === 100 ? [300, 600, 1000, 1500] : [600, 1000, 1500], 12: P1 === 100 ? [1000, 2000, 3500, 5000] : [2000, 3500, 5000] };
   const SUGG = { 1: 350, 3: 1000, 12: 3500 };
+  // nom de chaque palier (21/12, Raph) : l'ampleur du coup de main, pour que le premier paraisse petit et le conseillé, le bon choix
+  const SX_NOMS = [['Petit geste', 'Merci, chaque euro compte'], ['Coup de pouce', 'Tu aides à payer les serveurs'], ['Beau soutien', 'Ce qui fait vraiment avancer Embellie'], ['Grand soutien', 'Pour qu’Embellie grandisse plus vite']];
   const DUREE = { 1: '1 mois', 3: '3 mois', 12: '1 an' };
   const rythmeDe = ch => ch.formule === 'mensuel' ? 'par mois' : ch.formule === 'annuel' ? 'par an' : 'pour ' + (DUREE[ch.mois] || '1 mois');
   const eur = c => (c % 100 ? (c / 100).toFixed(2).replace('.', ',') : String(c / 100)) + NB + '€';
@@ -156,8 +158,10 @@ const lib = E => LIB || (LIB = (() => {
 .sx-dur button[aria-pressed=true]{border-color:#E9A320;color:#8A5A00;background:#FFF6E0}
 .sx-pal button{transition:border-color .15s,background .15s,transform .15s}.sx-pal button:hover{border-color:#F2C66B}
 .sx-pal button[aria-pressed=true]{border:2px solid #F0AE2E;background:linear-gradient(180deg,#FFF9EA,#FFF1CF);box-shadow:0 8px 20px rgba(240,174,46,.20)}
-.sx-pal button[aria-pressed=true]::after{content:"";position:absolute;top:8px;left:8px;width:18px;height:18px;border-radius:999px;background:#F0AE2E url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%2313224A' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat}
+.sx-pal button[aria-pressed=true]::after{content:"";position:absolute;bottom:8px;right:8px;width:18px;height:18px;border-radius:999px;background:#F0AE2E url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%2313224A' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat}
 .sx-pal em{background:#13224A;color:#FFCB5C}
+.sx-pal button{padding:12px 10px 12px}.sx-pal .sx-nm{font-style:normal;font-size:12.5px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:#8A5A00;margin-bottom:2px}
+.sx-pal small{margin-top:4px;font-size:12px;line-height:1.3;color:#5B6680;text-align:center}
 .sx-avb{gap:10px;padding:0;background:none}
 .sx-avb li{flex-direction:row;align-items:flex-start;gap:12px;padding:12px;border-radius:14px;background:#F6F8FC;border:1px solid #EDF1F7}
 .sx-avb li>i{flex:none;width:36px;height:36px;border-radius:11px;background:linear-gradient(180deg,#FFE3A8,#FDD27E);color:#7A4A00;display:inline-flex;align-items:center;justify-content:center}
@@ -174,7 +178,7 @@ const lib = E => LIB || (LIB = (() => {
   const Avant = () => html`<ul class="sx-avb">${SX_AVANT.map(([t, d, b], i) => html`<li>${IC[i] && html`<i aria-hidden="true">${IC[i]}</i>`}<div><b>${t}${b && html`<em>${b}</em>`}</b><span>${d}</span></div></li>`)}</ul>`;
   const OK = html`<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
   const CADENAS = html`<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
-  return { html, useState, useEffect, NB, SOUT, NATIF, go, mem, keep, SX_COEUR, MOIS, FOIS, SUGG, DUREE, rythmeDe, eur, dateL, err, payer, paieMollie, mollieJs, iapPret, PERSO, Avant, OK, CADENAS, Tete, IC0 };
+  return { html, useState, useEffect, NB, SOUT, NATIF, go, mem, keep, SX_COEUR, MOIS, FOIS, SUGG, DUREE, rythmeDe, eur, dateL, err, payer, paieMollie, mollieJs, iapPret, PERSO, Avant, OK, CADENAS, SX_NOMS, Tete, IC0 };
 })());
 
 // ---------- #soutenir ----------
@@ -197,7 +201,7 @@ P.soutenir = E => { const L = lib(E); const { html, useState, useEffect, SOUT, N
       <p class="sx-in">Ton soutien paie l’hébergement, les données météo, les nouveautés et les corrections. Embellie reste gratuit pour tout le monde.</p>
       <div class="sx-tog" role="group" aria-label="Type de soutien">${[['mois', 'Chaque mois'], ['fois', 'Une seule fois']].map(([k, t]) => html`<button type="button" aria-pressed=${mode === k} onClick=${() => setMode(k)}>${t}</button>`)}</div>
       ${mode === 'fois' && html`<p style="margin:0 0 8px;font-size:13.5px;font-weight:600">Pour combien de temps${E.NB}?</p><div class="sx-dur" role="group" aria-label="Durée">${[1, 3, 12].map(k => html`<button type="button" aria-pressed=${duree === k} onClick=${() => setDuree(k)}>${DUREE[k]}</button>`)}</div>`}
-      <div class="sx-pal" role="group" aria-label="Montant">${liste.map(c => html`<button type="button" aria-pressed=${m === c} onClick=${() => setM(c)}><b>${eur(c)}</b><span>${rythmeDe({ ...ch, montant: c })}</span>${c === sugg && html`<em>Suggéré</em>`}</button>`)}</div>
+      <div class="sx-pal" role="group" aria-label="Montant">${liste.map((c, i) => { const nm = L.SX_NOMS[i + 4 - liste.length] || []; return html`<button type="button" aria-pressed=${m === c} onClick=${() => setM(c)}>${nm[0] && html`<i class="sx-nm">${nm[0]}</i>`}<b>${eur(c)}</b><span>${rythmeDe({ ...ch, montant: c })}</span>${nm[1] && html`<small>${nm[1]}</small>`}${c === sugg && html`<em>Suggéré</em>`}</button>`; })}</div>
       <p class="sx-vert">${OK}<span>${mode === 'fois' ? 'Un seul paiement, rien n’est prélevé ensuite. Tu pourras soutenir à nouveau quand tu veux.' : 'Sans engagement : tu arrêtes quand tu veux, en un clic, depuis « Mon soutien ».'}</span></p>
       <${Avant}/>
       <button type="button" class="sx-cta" disabled=${occ} onClick=${go2}>${occ ? 'Un instant…' : `Soutenir · ${eur(m)} ${rythmeDe(ch)}`}</button>
