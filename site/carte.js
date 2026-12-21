@@ -33,7 +33,10 @@ let WK = (() => { try { if (typeof Worker === 'undefined' || typeof OffscreenCan
 const wEnvoie = m => new Promise(ok => { const P = WK; let i = 0; for (let k = 1; k < P.w.length; k++) if (P.n[k] < P.n[i]) i = k; const id = ++P.id, c = r => ok(r); c.w = i; P.cb.set(id, c); P.n[i]++; P.w[i].postMessage(Object.assign(m, { id })); });
 // image décodée en octets bruts : DEC.get(id) = { w, h, px, b (image source), vu } ; DECA[id] : en cours ; au plus 2 décodages par worker à la fois, les demandes
 // sont refaites à chaque image dessinée (les plus urgentes d'abord) ; mémoire bornée (DECMAX octets, les moins récemment utilisées partent)
-const DEC = new Map(), DECA = {}, DECMAX = 12e7; let DECO = 0, DECN = 0;
+// iPhone et iPad (21/12) : Safari ferme la page qui dépasse sa mémoire (« Un problème est survenu à plusieurs reprises », l'appli recharge en boucle
+// quand la carte animée est à l'écran) : moins d'heures gardées décodées et moins de textures d'avance ; ailleurs, rien ne change
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const DEC = new Map(), DECA = {}, DECMAX = IOS ? 4e7 : 12e7; let DECO = 0, DECN = 0;
 const decB = (id, b, o, ko) => { const e = DEC.get(id); if (e && e.b === b) { e.vu = performance.now(); return e; } if (e) { DECO -= e.px.length; DEC.delete(id); }
   if (!WK || !b || DECA[id] || DECN >= 2 * WK.w.length) return null; DECA[id] = 1; DECN++;
   wEnvoie(Object.assign({ op: 'img', b, c: 1 }, o)).then(m => { DECN--; delete DECA[id]; const P = WK;
@@ -288,7 +291,7 @@ function lot(dir, c) { const id = dir + c; if (c < 0 || c * LOT + 1 > DB.nh) ret
 // image décodée (ImageBitmap) de l'heure h, ou null en attendant ; image illisible : nouveaux essais, puis paquet rechargé une fois, puis heure manquante
 function image(dir, h) { const id = dir + h, q = DB.im[id]; if (q) { q.vu = performance.now(); return q.b; } if (!brut[id] || DB.mq[id]) return null; const o = DB.im[id] = { b: null, vu: performance.now() };
   bmp(brut[id]).then(b => { if (DB.im[id] !== o) { b.close(); return; } o.b = b; delete DB.ie[id]; dit(); }, e => { if (DB.im[id] === o) delete DB.im[id]; illisible(dir, h, e); });
-  const L = Object.keys(DB.im).filter(k => DB.im[k].b); if (L.length > 14) { L.sort((a, b) => DB.im[a].vu - DB.im[b].vu).slice(0, L.length - 14).forEach(k => { DB.im[k].b.close(); delete DB.im[k]; }); } return null; }
+  const L = Object.keys(DB.im).filter(k => DB.im[k].b), IM = IOS ? 6 : 14; if (L.length > IM) { L.sort((a, b) => DB.im[a].vu - DB.im[b].vu).slice(0, L.length - IM).forEach(k => { DB.im[k].b.close(); delete DB.im[k]; }); } return null; }
 // relevés des stations en carte : obsc.json puis ses images (relu à chaque demande s'il a plus de 10 min : un nouveau passage du radar l'a peut-être remplacé)
 function chargeObsC() { if (OBCP && !(OBC && Date.now() - OBC.lu > 6e5)) return OBCP; const av = OBCP; return OBCP = prendre('d/obsc.json', { cache: 'no-cache', est: 3e4, lire: jsonDe }).then(j => {
     if (!j || !j.t) throw 'vide'; if (OBC && OBC.j.t === j.t && OBC.j.tv === j.tv) { OBC.lu = Date.now(); return OBC; } const q = x => encodeURIComponent(x || '');
@@ -301,7 +304,7 @@ const un = document.createElement('canvas'); un.width = un.height = 1; const ux 
 const pixel = (b, x, y, k = 0, n = 1) => { const H = b.height / n; ux.drawImage(b, -Math.max(0, Math.min(b.width - 1, Math.floor(x * b.width))), -Math.floor(k * H + Math.max(0, Math.min(H - 1, y * H)))); return ux.getImageData(0, 0, 1, 1).data; };
 let FLX, TER; const FOND = {};
 // textures de données (worker) : bandes de BANDE octets ; décodées d'avance jusqu'à a + DAV, envoyées d'avance jusqu'à a + TAV ; au plus TXMAX textures par carte
-const BANDE = 5e5, DAV = 5, TAV = 3, TXMAX = 18;
+const BANDE = 5e5, DAV = IOS ? 3 : 5, TAV = 3, TXMAX = IOS ? 12 : 18;
 // mouvement de la prévision (flux.webp : tuiles de 224 x 140, une par heure ; x = moitié gauche, y = moitié droite, valeur + 128 dans le rouge ; rangées 0 à 69 = pluie,
 // 70 à 139 = nuages), préparé une fois au chargement (prepFlux), en trois temps, pour la pluie et les nuages (PANS) :
 // 1. sens inversés gommés (sensUnique). Quand une averse naît à l'ouest d'une zone de pluie, le flot optique (collecte.py, flux2) croit à un glissement vers l'ouest :
@@ -353,7 +356,7 @@ const chargeFlux = () => DB.flx || (DB.flx = prendre('d/flux.webp' + VER, { lire
 const FMOB = { 'terrain.webp': 'terrain-m.webp', 'jour.jpg': 'jour-m.webp', 'lumieres.jpg': 'lumieres-m.webp' };
 // radar observé : chaque image (2 panneaux de 2250 x 1406, le 2e vide) est décodée recadrée sur le 1er panneau et réduite à 1500 px de large,
 // hors du fil principal (createImageBitmap) et en avance ; la carte en fait une texture dédiée puis libère l'image (fenêtre glissante, voir Carte.radar)
-const RW = 1500, RH = 938, RAV = 8, RDEC = {}, RCARTES = new Set(), RKO = {}; let RENC = 0, RATT = 0, RBOU = null;   // RBOU : début de la boucle de lecture (ms) quand elle ne part pas de la première image (lecture automatique de la page Carte : 2 dernières heures)   // RKO[k] : essais de décodage ratés (3 : image sautée)   // RDEC[k] : { b : image décodée (null en cours) } ; RENC : décodages en cours ; RATT : lecture retenue (mesure)
+const RW = 1500, RH = 938, RAV = IOS ? 4 : 8, RDEC = {}, RCARTES = new Set(), RKO = {}; let RENC = 0, RATT = 0, RBOU = null;   // RBOU : début de la boucle de lecture (ms) quand elle ne part pas de la première image (lecture automatique de la page Carte : 2 dernières heures)   // RKO[k] : essais de décodage ratés (3 : image sautée)   // RDEC[k] : { b : image décodée (null en cours) } ; RENC : décodages en cours ; RATT : lecture retenue (mesure)
 // image recadrée sur le premier panneau (2250 x 1406) et réduite à RW x RH ; avec worker : octets bruts { px, w, h, c, close } envoyés ensuite par bandes (mêmes octets
 // qu'avant, vérifié), sinon ImageBitmap envoyée d'un bloc
 const decPan = (b, c) => WK ? wEnvoie({ op: 'img', b, c, cr: [0, 0, 2250, 1406], rs: [RW, RH] }).then(m => { if (m.err) throw m.err; return { px: m.px, w: m.w, h: m.h, c, close() {} }; })
@@ -376,7 +379,7 @@ const fluxObs = (b, n) => !b ? Promise.resolve(null) : createImageBitmap(b, { co
 // AROME-PI (d/pi.json) : pluie au quart d'heure des ~5 prochaines heures, mêlée à la prévision sur les couches pluie en mode Prévision.
 // Images chargées à la demande (fenêtre glissante autour de la tête de lecture), décodées hors du fil principal recadrées sur le panneau pluie et réduites
 // comme le radar, puis téléversées en textures dédiées (Carte.pi) ; poids AROME-PI : 1 jusqu'à +3 h, puis décroissant jusqu'à 0 à min(+6 h, dernière échéance)
-let PI = null, PIG = 0, PENC = 0, PGET = 0, PATT = 0; const PDEC = {}, PBLOB = {}, PCARTES = new Set(), PAV = 8, PKO = {};
+let PI = null, PIG = 0, PENC = 0, PGET = 0, PATT = 0; const PDEC = {}, PBLOB = {}, PCARTES = new Set(), PAV = IOS ? 4 : 8, PKO = {};
 const TYC = {};
 // neige vue par les stations (outils/obs_carte.py, neige_obs ; 19/12, Raph : neige à Saint-Pierre-de-Chartreuse et au Col de Porte, carte radar en pluie
 // parce qu'AROME-PI ne la voyait pas) : d/obsc_ne.json, h = [[heure du relevé, fichier ou null]] des 5 dernières heures (un calcul par heure), relu toutes

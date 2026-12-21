@@ -1010,6 +1010,14 @@ const Traits = ({ L }) => { const [, up] = useState(0); useEffect(() => { if (!C
 const LARG = new Map(); let LCV = null; const larg = (s, f) => { const k = f + '|' + s; let x = LARG.get(k); if (x == null) { LCV = LCV || document.createElement('canvas').getContext('2d'); LCV.font = f; x = LCV.measureText(s).width; if (LARG.size > 3000) LARG.clear(); LARG.set(k, x); } return x; }, FONTE = () => FONTE.f || (FONTE.f = getComputedStyle(document.body).fontFamily || 'sans-serif');
 // rendu WebGL logiciel (SwiftShader, llvmpipe…) : pas de lecture automatique des cartes (lu une fois, petit canevas jetable)
 const CARTE_LENTE = { v: (() => { try { const c = document.createElement('canvas').getContext('webgl'), e = c && c.getExtension('WEBGL_debug_renderer_info'), r = e ? String(c.getParameter(e.UNMASKED_RENDERER_WEBGL)) : '', x = c && c.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(r); } catch (e) { return false; } })() };
+// garde-fou (21/12, iPhone) : la page qui s'est fermée toute seule pendant l'animation de la carte (Safari qui la tue faute de mémoire, puis la recharge)
+// ne relance plus l'animation pendant 3 jours sur cet appareil : la carte reste sur l'heure actuelle (comme « réduire les animations »), au lieu de recharger en boucle.
+// Témoin écrit toutes les 2 s pendant l'animation, effacé quand la page se ferme normalement ou passe en arrière-plan.
+const ANIM_VIE = (() => { const K = 'embellie-anim-vie', KO = 'embellie-anim-ko'; let ko = 0;
+  try { const v = +localStorage.getItem(K) || 0; if (v && Date.now() - v < 2e4) { localStorage.setItem(KO, String(Date.now())); } localStorage.removeItem(K); ko = +localStorage.getItem(KO) || 0; } catch (e) {}
+  if (ko && Date.now() - ko < 3 * 864e5) CARTE_LENTE.v = true;
+  const efface = () => { try { localStorage.removeItem(K); } catch (e) {} }; addEventListener('pagehide', efface); document.addEventListener('visibilitychange', () => { if (document.hidden) efface(); });
+  let t = 0; return () => { const n = Date.now(); if (n - t < 2000 || document.hidden) return; t = n; try { localStorage.setItem(K, String(n)); } catch (e) {} }; })();
 // ---------- mode Observé (page En direct) : les stations au premier plan, inspiré des cartes d'observation de ROMMA, Infoclimat et Meteociel ----------
 // Chaque station : un petit triangle au point exact et une étiquette chiffrée décalée, colorée selon la valeur mesurée ; on n'en garde, à chaque zoom, que ce qui tient
 // sans chevauchement (station la plus proche de la ville, extrêmes de la vue et stations principales d'abord). Fond : relief en teintes d'altitude ; l'aplat estimé
@@ -1366,7 +1374,7 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
       // fin de la boucle : fondu au noir, retour au début une fois ses images prêtes (préparées pendant le fondu ; au plus 3 s d'attente de plus)
       if (A.fin) { A.fin += dt; A.f = cl((A.fin - .9) / .35, 0, 1); const r0 = Math.min(piPret(t0), MOTEUR.prevPret(m.L, OFF + t0)); if (A.fin >= 1.25 && (r0 || A.fin > 4.25)) { A.t = t0; A.fin = 0; A.ret = 1e-6; } }
       else { const ac = ACC(A.t - t0, 3); A.t = avanceDoux(A, m.L, A.t, dt * PIV(A.t) * ac, dt);   /* animation automatique de l'accueil : 1 h par seconde (2 fois moins vite qu'avant, choix de Raph) ; lecture douce comme la page Carte */ if (A.t >= t1) { A.t = t1; A.fin = 1e-6; } if (A.ret) { A.ret += dt; A.f = 1 - cl(A.ret / .4, 0, 1); if (A.ret >= .4) A.ret = 0; } else A.f = 0; }
-      barre(A.t);
+      barre(A.t); ANIM_VIE();
       const hh = Math.round(A.t * 4); if (hh !== hAff) { hAff = hh; ecrit(clock(A.t).join(' '), A.t - t0 < .5 ? 'Maintenant, selon la prévision' : 'Prévision'); }
       return A.t; };
     let nV = 0, cV = '', tV = 0;   // nV : image précédente ; cV, tV : vue visée et depuis quand
