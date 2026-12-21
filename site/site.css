@@ -2839,3 +2839,46 @@ body.cielm .sx-ico,body.cield .sx-ico{color:#fff;filter:drop-shadow(0 1px 2px rg
 .sx-av{display:flex;flex-direction:column;gap:12px;margin:16px 0 4px}.sx-av li{display:flex;flex-direction:column;gap:2px;padding-left:14px;border-left:3px solid #F5B841}
 .sx-av b{font-size:15px}.sx-av span{font-size:13.5px;color:#4A5875}.sx-av em{font-style:normal;margin-left:6px;padding:2px 8px;border-radius:999px;background:#E8EEFC;color:#1F4FB8;font-size:11px;font-weight:700}
 .sx-pm{display:block;width:100%;min-height:46px;margin-top:6px;border:0;background:none;color:#33405C;font-weight:600}
+/* 21/12 (Raph : « un peu terne, un peu fade ») : soutien habillé comme le haut du site — ciel de nuit qui s'éclaircit, soleil d'Embellie
+   qui se lève derrière la Chartreuse enneigée (SX_SCENE dans app.js), étoiles, flocons, bouton doré. --sx-sol : couleur du premier plan (neige) */
+.sx-dc{position:absolute;inset:0;overflow:hidden;pointer-events:none;border-radius:inherit}
+.sx-sc{position:absolute;left:0;right:0;bottom:0;width:100%;height:100%;display:block}
+.sx-sc .sx-sol{fill:var(--sx-sol,#fff)}
+.sx-sc .sx-su{filter:drop-shadow(0 0 10px rgba(255,190,80,.7))}
+.sx-sc .sx-et{animation:sx-scint 5s ease-in-out infinite alternate}
+@keyframes sx-scint{from{opacity:.65}to{opacity:1}}
+.sx-nv{position:absolute;inset:-100% 0 0;background-image:radial-gradient(1.6px 1.6px at 18px 22px,rgba(255,255,255,.8),transparent 70%),radial-gradient(1.2px 1.2px at 74px 58px,rgba(255,255,255,.6),transparent 70%),radial-gradient(2px 2px at 118px 12px,rgba(255,255,255,.7),transparent 70%),radial-gradient(1.4px 1.4px at 160px 80px,rgba(255,255,255,.55),transparent 70%),radial-gradient(1.8px 1.8px at 46px 104px,rgba(255,255,255,.65),transparent 70%),radial-gradient(1.2px 1.2px at 140px 134px,rgba(255,255,255,.5),transparent 70%);background-size:180px 150px;animation:sx-neige 22s linear infinite;opacity:.8}
+@keyframes sx-neige{from{transform:translateY(0)}to{transform:translateY(50%)}}
+@media(prefers-reduced-motion:reduce){.sx-nv,.sx-sc .sx-et,.sx-b.sx-or::after{animation:none}}
+/* bouton doré, avec un reflet qui passe de temps en temps */
+.sx-b.sx-or{position:relative;overflow:hidden;gap:9px;background:linear-gradient(180deg,#FFD06A 0%,#F5B23A 100%);color:#13224A;box-shadow:0 10px 26px rgba(245,178,58,.35),inset 0 1px 0 rgba(255,255,255,.55);transition:transform .15s ease,box-shadow .15s ease}
+.sx-b.sx-or::after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:30%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-18deg);animation:sx-reflet 5.5s ease-in-out 1.2s infinite}
+@keyframes sx-reflet{0%{left:-40%}22%,100%{left:120%}}
+.sx-b.sx-or:hover{transform:translateY(-1px);box-shadow:0 14px 30px rgba(245,178,58,.45),inset 0 1px 0 rgba(255,255,255,.55)}
+.sx-b.sx-or svg{flex:none}
+/* encart avant le pied de page */
+.sx-enc{position:relative;overflow:hidden;background:linear-gradient(180deg,#0C1838 0%,#1A2D62 50%,#33478A 80%,#5E5C93 100%);padding-bottom:132px;--sx-sol:#0F1B3D;box-shadow:0 16px 40px rgba(12,24,56,.22)}
+.sx-enc>*:not(.sx-dc){position:relative}.sx-enc .sx-dc{top:auto;height:160px}
+.sx-enc h2 em,.sx-ph h2 em{font-style:italic;color:#FFCB5C}
+.sx-enc .sx-b.sx-or{color:#13224A}.sx-enc .sx-r{color:#C3CDE3}
+/* fenêtre « Tu aimes Embellie ? » : toute en ciel de nuit */
+.sx-ps.sx-nuit{padding:0;overflow:hidden auto;background:#14224B;color:#fff;--sx-sol:#14224B;box-shadow:0 -20px 60px rgba(4,10,30,.45)}
+.sx-ph{position:relative;height:184px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:30px 20px 0;background:linear-gradient(180deg,#0B1636 0%,#1A2D62 50%,#33478A 78%,#62609A 100%);overflow:hidden}
+.sx-ph>*:not(.sx-dc){position:relative}
+.sx-ph h2{margin:0;color:#fff;font-family:Fraunces,Georgia,serif;font-size:31px;letter-spacing:-.01em;text-align:center;text-shadow:0 2px 16px rgba(8,16,40,.45)}
+.sx-nuit .sx-px{z-index:2;background:rgba(255,255,255,.14);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);backdrop-filter:blur(4px)}.sx-nuit .sx-px:hover{background:rgba(255,255,255,.24)}
+.sx-pc{padding:2px 22px calc(18px + env(safe-area-inset-bottom))}.sx-nuit .sx-pc>p{color:#C9D3E8;line-height:1.5;margin:0;text-align:center}
+.sx-nuit .sx-pc>p.sx-sig{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;font-size:13.5px;font-style:italic;color:#AFBCD8}
+.sx-sig img{flex:none;width:34px;height:34px;border-radius:999px;object-fit:cover;object-position:50% 18%;box-shadow:0 0 0 2px #F5B23A,0 4px 12px rgba(0,0,0,.3)}
+.sx-av3{display:flex;flex-direction:column;align-items:flex-start;gap:10px;width:max-content;max-width:100%;margin:16px auto 6px;padding:0;list-style:none}
+.sx-av3 em{font-style:normal;margin-left:2px;padding:2px 8px;border-radius:999px;background:rgba(255,203,92,.16);color:#FFCB5C;font-size:11px;font-weight:700}
+.sx-av3 li{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:#fff}
+.sx-av3 i{flex:none;width:30px;height:30px;border-radius:10px;background:linear-gradient(180deg,#FFD06A,#F5B23A);color:#13224A;display:inline-flex;align-items:center;justify-content:center}.sx-av3 svg{width:17px;height:17px}
+.sx-av2{margin:16px 0 6px;gap:8px}
+.sx-av2 li{flex-direction:row;align-items:center;gap:12px;padding:10px 12px;border-left:0;border-radius:14px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.sx-av2 li>i{flex:none;width:38px;height:38px;border-radius:12px;background:linear-gradient(180deg,#FFD06A,#F5B23A);color:#13224A;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(245,178,58,.25)}
+.sx-av2 li>div{display:flex;flex-direction:column;gap:2px}
+.sx-nuit .sx-av b{color:#fff}.sx-nuit .sx-av span{color:#AFBCD8}.sx-nuit .sx-av em{background:rgba(255,203,92,.16);color:#FFCB5C}
+.sx-nuit .sx-pm{color:#C9D3E8}.sx-nuit .sx-pm:hover{color:#fff}.sx-nuit .sx-r{color:#8D9BBC}
+/* fenêtre des écrans du soutien (ordinateur) : boutons lisibles sur le ciel comme sur le blanc */
+.sxm-t button{background:rgba(15,27,61,.42);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);backdrop-filter:blur(6px)}.sxm-t button:hover{background:rgba(15,27,61,.6)}

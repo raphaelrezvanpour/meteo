@@ -11,7 +11,9 @@
 const P = window.EMB_PAGES = window.EMB_PAGES || {};
 let LIB = null;
 const lib = E => LIB || (LIB = (() => {
-  const { html, useState, useEffect, NB, SOUT, NATIF, go, mem, keep, QS, SX_AVANT, SX_COEUR } = E;
+  const { html, useState, useEffect, NB, SOUT, NATIF, go, mem, keep, QS, SX_AVANT, SX_COEUR } = E, SCENE = E.SX_SCENE || null, IC = E.SX_IC || [];
+  // en-tête commun (21/12) : la scène du ciel de nuit d'app.js derrière l'icône et le titre
+  const Tete = ({ ic, bl, children }) => html`<div class="sx-hd">${SCENE}${ic && html`<span class=${'sx-pi' + (bl ? ' bl' : '')}>${ic}</span>`}<h1>${children}</h1></div>`;
   // paliers (en centimes) : Raph hésite pour le premier (1 €, 1,99 € ou 2 €) : ?p1=100|199|200 pour comparer (retenu sur l'appareil)
   const q1 = QS.get('p1'); if (['100', '199', '200'].includes(q1)) keep('sx-p1', +q1);
   const P1 = mem('sx-p1', 100);
@@ -93,7 +95,7 @@ const lib = E => LIB || (LIB = (() => {
 .sx-pal em{position:absolute;top:-9px;right:10px;padding:2px 8px;border-radius:999px;background:#F5B841;color:#13224A;font:700 11px Geist,sans-serif}
 .sx-avb{display:flex;flex-direction:column;gap:12px;margin:18px 0;padding:16px;border-radius:16px;background:#F7F9FC}
 .sx-avb li{display:flex;flex-direction:column;gap:2px}.sx-avb b{font-size:15px}.sx-avb span{font-size:13.5px;color:#4A5875}
-.sx-avb em{font-style:normal;margin-left:6px;padding:2px 8px;border-radius:999px;background:#E8EEFC;color:#1F4FB8;font-size:11px;font-weight:700}
+.sx-avb em{font-style:normal;margin-left:6px;padding:2px 8px;border-radius:999px;background:#FFF1CF;color:#8A5A00;font-size:11px;font-weight:700}
 .sx-cta{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;border:0;border-radius:14px;background:#1F5FD6;color:#fff;font-size:16px;font-weight:700;text-decoration:none}
 .sx-cta[disabled]{opacity:.6}.sx-cta.sec{background:#fff;color:#13224A;border:1.5px solid #C9CED8}
 .sx-rs{margin-top:10px;text-align:center;font-size:13px;line-height:1.5;color:#5B6883}
@@ -139,13 +141,38 @@ const lib = E => LIB || (LIB = (() => {
 .sx-acc input{flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:#1F5FD6}.sx-acc.ko{background:#FDECEC;color:#9B1C1C}
 .sx-pay{margin-top:14px;gap:8px}
 .sx-sec{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;font-size:12px;color:#8A94A8}
-.sx-jur h2{margin:22px 0 6px;font-size:16px}.sx-jur p{margin:0;font-size:14px;line-height:1.55;color:#33405C}`;
+.sx-jur h2{margin:22px 0 6px;font-size:16px}.sx-jur p{margin:0;font-size:14px;line-height:1.55;color:#33405C}
+/* 21/12 : écrans du soutien habillés comme le haut du site (en-tête ciel de nuit + soleil qui se lève, boutons dorés) */
+.sx-hd{position:relative;overflow:hidden;margin:-22px -20px 18px;padding:28px 22px 128px;background:radial-gradient(1.2px 1.2px at 12% 18%,rgba(255,255,255,.8),transparent 70%),radial-gradient(1px 1px at 31% 9%,rgba(255,255,255,.6),transparent 70%),radial-gradient(1.4px 1.4px at 57% 22%,rgba(255,255,255,.7),transparent 70%),radial-gradient(1px 1px at 78% 12%,rgba(255,255,255,.55),transparent 70%),radial-gradient(1.3px 1.3px at 91% 30%,rgba(255,255,255,.75),transparent 70%),radial-gradient(1px 1px at 44% 38%,rgba(255,255,255,.45),transparent 70%),linear-gradient(180deg,#0C1838 0%,#1A2D62 46%,#33478A 74%,#6A6398 100%);color:#fff;--sx-sol:#fff}
+.sx-hd>*:not(.sx-dc){position:relative}.sx-hd .sx-dc{top:auto;height:150px}
+.sx-hd h1{margin:14px 0 0;color:#fff;font-size:31px;text-shadow:0 2px 14px rgba(8,16,40,.35);max-width:22ch}
+.sx-hd .sx-pi,.sx-hd .sx-pi.bl{background:rgba(255,255,255,.12);color:#FFCB5C;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);backdrop-filter:blur(4px)}
+@media(min-width:761px){.sx-pg>.sx-hd{border-radius:24px;margin:0 -20px 18px}}
+.sxm-b .sx-pg:has(>.sx-hd){padding-top:22px}.sxm-b .sx-pg>.sx-hd{margin:-22px -20px 18px;border-radius:0;padding-top:34px}
+.sx-cta{gap:9px;background:linear-gradient(180deg,#FFD06A 0%,#F5B23A 100%);color:#13224A;box-shadow:0 10px 24px rgba(240,170,50,.30),inset 0 1px 0 rgba(255,255,255,.55);transition:transform .15s ease,box-shadow .15s ease}
+.sx-cta:not([disabled]):hover{transform:translateY(-1px);box-shadow:0 14px 30px rgba(240,170,50,.40),inset 0 1px 0 rgba(255,255,255,.55)}
+.sx-cta.sec{box-shadow:none}
+.sx-tog{background:#EEF2F8}.sx-tog button[aria-pressed=true]{color:#13224A;box-shadow:0 2px 8px rgba(19,34,74,.12)}
+.sx-dur button[aria-pressed=true]{border-color:#E9A320;color:#8A5A00;background:#FFF6E0}
+.sx-pal button{transition:border-color .15s,background .15s,transform .15s}.sx-pal button:hover{border-color:#F2C66B}
+.sx-pal button[aria-pressed=true]{border:2px solid #F0AE2E;background:linear-gradient(180deg,#FFF9EA,#FFF1CF);box-shadow:0 8px 20px rgba(240,174,46,.20)}
+.sx-pal button[aria-pressed=true]::after{content:"";position:absolute;top:8px;left:8px;width:18px;height:18px;border-radius:999px;background:#F0AE2E url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%2313224A' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat}
+.sx-pal em{background:#13224A;color:#FFCB5C}
+.sx-avb{gap:10px;padding:0;background:none}
+.sx-avb li{flex-direction:row;align-items:flex-start;gap:12px;padding:12px;border-radius:14px;background:#F6F8FC;border:1px solid #EDF1F7}
+.sx-avb li>i{flex:none;width:36px;height:36px;border-radius:11px;background:linear-gradient(180deg,#FFE3A8,#FDD27E);color:#7A4A00;display:inline-flex;align-items:center;justify-content:center}
+.sx-avb li>div{display:flex;flex-direction:column;gap:2px}
+.sx-carte{background:linear-gradient(160deg,#1A2D62,#0F1B3D);box-shadow:0 12px 30px rgba(15,27,61,.25)}
+.sx-ong button[aria-pressed=true]{box-shadow:inset 0 -3px 0 #F0AE2E}
+.sx-qui{display:flex;align-items:center;gap:12px;margin:-46px 0 16px;position:relative;font-size:15px;line-height:1.4;color:#33405C}
+.sx-qui img{flex:none;width:56px;height:56px;border-radius:999px;object-fit:cover;object-position:50% 18%;border:3px solid #fff;box-shadow:0 0 0 2px #F5B23A,0 6px 16px rgba(19,34,74,.25)}
+.sx-qui span{padding-top:30px}.sx-qui b{color:#13224A}`;
   if (!document.getElementById('sx-css')) { const st = document.createElement('style'); st.id = 'sx-css'; st.textContent = CSS; document.head.appendChild(st); }
   const PERSO = html`<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c0-4.1 3.4-6.5 7.5-6.5s7.5 2.4 7.5 6.5"/></svg>`;
-  const Avant = () => html`<ul class="sx-avb">${SX_AVANT.map(([t, d, b]) => html`<li><b>${t}${b && html`<em>${b}</em>`}</b><span>${d}</span></li>`)}</ul>`;
+  const Avant = () => html`<ul class="sx-avb">${SX_AVANT.map(([t, d, b], i) => html`<li>${IC[i] && html`<i aria-hidden="true">${IC[i]}</i>`}<div><b>${t}${b && html`<em>${b}</em>`}</b><span>${d}</span></div></li>`)}</ul>`;
   const OK = html`<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
   const CADENAS = html`<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
-  return { html, useState, useEffect, NB, SOUT, NATIF, go, mem, keep, SX_COEUR, MOIS, FOIS, SUGG, DUREE, rythmeDe, eur, dateL, err, payer, paieMollie, mollieJs, iapPret, PERSO, Avant, OK, CADENAS };
+  return { html, useState, useEffect, NB, SOUT, NATIF, go, mem, keep, SX_COEUR, MOIS, FOIS, SUGG, DUREE, rythmeDe, eur, dateL, err, payer, paieMollie, mollieJs, iapPret, PERSO, Avant, OK, CADENAS, Tete };
 })());
 
 // ---------- #soutenir ----------
@@ -160,9 +187,10 @@ P.soutenir = E => { const L = lib(E); const { html, useState, useEffect, SOUT, N
     const ch = { formule: mode === 'mois' ? 'mensuel' : 'ponctuel', montant: m, mois: mode === 'mois' ? 1 : duree };
     const go2 = async () => { setE(null); keep('sx-choix', ch); if (!SOUT.ses()) { go('compte'); return; } setOcc(true); const r = await payer(ch); setOcc(false);
       if (r) setE(r.erreur === 'appli' ? 'Cette version de l’appli ne permet pas encore de soutenir : mets-la à jour.' : r.erreur === 'appli-achat' ? 'L’achat n’a pas abouti. Réessaie dans un instant.' : err(r)); };
-    if (SOUT.actif() && (SOUT.etat() || {}).statut !== 'echec' && !mem('sx-choix', null) && !E.QS.get('changer')) return html`<main class="sx-pg"><span class="sx-pi">${SX_COEUR}</span><h1>Merci, tu soutiens déjà Embellie</h1><p class="sx-in">Tu peux changer de montant depuis ton espace.</p><p style="margin-top:20px"><a class="sx-cta" href="#mon-soutien">Mon soutien</a></p></main>`;
-    if (NATIF && !iapPret()) return html`<main class="sx-pg"><span class="sx-pi">${SX_COEUR}</span><h1>Aide Embellie à grandir</h1><p class="sx-in">Le soutien arrive bientôt dans l’appli : il faudra la mettre à jour depuis ${NATIF.os === 'ios' ? 'l’App Store' : 'Google Play'}.</p></main>`;
-    return html`<main class="sx-pg"><span class="sx-pi">${SX_COEUR}</span><h1>Aide Embellie à grandir</h1>
+    if (SOUT.actif() && (SOUT.etat() || {}).statut !== 'echec' && !mem('sx-choix', null) && !E.QS.get('changer')) return html`<main class="sx-pg"><${L.Tete} ic=${SX_COEUR}>Merci, tu soutiens déjà Embellie</${L.Tete}><p class="sx-in">Tu peux changer de montant depuis ton espace.</p><p style="margin-top:20px"><a class="sx-cta" href="#mon-soutien">Mon soutien</a></p></main>`;
+    if (NATIF && !iapPret()) return html`<main class="sx-pg"><${L.Tete} ic=${SX_COEUR}>Aide Embellie à grandir</${L.Tete}><p class="sx-in">Le soutien arrive bientôt dans l’appli : il faudra la mettre à jour depuis ${NATIF.os === 'ios' ? 'l’App Store' : 'Google Play'}.</p></main>`;
+    return html`<main class="sx-pg"><${L.Tete} ic=${SX_COEUR}>Aide Embellie à grandir</${L.Tete}>
+      <p class="sx-qui"><img src="img/fondateur.webp" srcset="img/fondateur@2x.webp 2x" alt="" width="48" height="48" decoding="async"/><span><b>Embellie, c’est Raphaël</b>, depuis la Chartreuse.</span></p>
       <p class="sx-in">Ton soutien paie l’hébergement, les données météo, les nouveautés et les corrections. Embellie reste gratuit pour tout le monde.</p>
       <div class="sx-tog" role="group" aria-label="Type de soutien">${[['mois', 'Chaque mois'], ['fois', 'Une seule fois']].map(([k, t]) => html`<button type="button" aria-pressed=${mode === k} onClick=${() => setMode(k)}>${t}</button>`)}</div>
       ${mode === 'fois' && html`<p style="margin:0 0 8px;font-size:13.5px;font-weight:600">Pour combien de temps${E.NB}?</p><div class="sx-dur" role="group" aria-label="Durée">${[1, 3, 12].map(k => html`<button type="button" aria-pressed=${duree === k} onClick=${() => setDuree(k)}>${DUREE[k]}</button>`)}</div>`}
@@ -204,7 +232,7 @@ P['soutien-paiement'] = E => { const L = lib(E); const { html, useState, useEffe
     const pp = !!(moy && moy.includes('paypal'));
     const fin = ch.formule === 'mensuel' ? (() => { const d = new Date(); d.setMonth(d.getMonth() + 1); return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }); })() : null;
     const champ = (k, t) => html`<label class=${'sx-ch' + (ko[k] ? ' ko' : '')}>${t}<div><div ref=${refs[k]}/></div></label>`;
-    return html`<main class="sx-pg"><h1>Finaliser ton soutien</h1>
+    return html`<main class="sx-pg"><${L.Tete} ic=${CADENAS}>Finaliser ton soutien</${L.Tete}>
       <div class="sx-rsm"><span class="sx-pi">${SX_COEUR}</span><span><b>${montant} ${rythme}</b><small>${ch.formule === 'mensuel' ? 'Sans pub · sans engagement' : 'Sans pub · un seul paiement'}</small></span><a class="sx-lk" href="#soutenir">Modifier</a></div>
       ${(ap || pp) && html`<div class=${'sx-wal' + (ap && pp ? '' : ' un')}>${ap && html`<button type="button" class="ap" disabled=${occ} onClick=${() => autre('applepay')}>Apple Pay</button>`}${pp && html`<button type="button" class="pp" disabled=${occ} onClick=${() => autre('paypal')}>Pay<i>Pal</i></button>`}</div><p class="sx-ou">ou par carte</p>`}
       <div class="sx-cb"><div>Carte bancaire<em><span>VISA</span><span style="color:#EB001B">MC</span><span style="color:#1F5FD6">CB</span></em></div>
@@ -248,7 +276,7 @@ P.compte = E => { const L = lib(E); const { html, useState, useEffect, SOUT, go,
       if (onglet === 'oubli') return setOk('Si un compte existe avec cette adresse, tu vas recevoir un e-mail pour choisir un nouveau mot de passe (pense à regarder dans les indésirables).');
       SOUT.garde(r.j, email); SOUT.maj(); suite(); };
     const titre = { connexion: 'Connecte-toi', inscription: 'Crée ton compte', oubli: 'Mot de passe oublié', nouveau: 'Nouveau mot de passe' }[onglet];
-    return html`<main class="sx-pg"><span class="sx-pi bl">${PERSO}</span><h1>${titre}</h1>
+    return html`<main class="sx-pg"><${L.Tete} ic=${PERSO} bl>${titre}</${L.Tete}>
       <p class="sx-in">${onglet === 'oubli' ? 'Indique ton e-mail : on t’envoie un lien pour choisir un nouveau mot de passe.' : onglet === 'nouveau' ? 'Choisis ton nouveau mot de passe (8 caractères au moins).' : 'Pour retrouver ton soutien sur tous tes appareils. Pas besoin de compte pour la météo.'}</p>
       ${(onglet === 'connexion' || onglet === 'inscription') && html`<div class="sx-ong" role="group">${[['connexion', 'Se connecter'], ['inscription', 'Créer un compte']].map(([k, t]) => html`<button type="button" aria-pressed=${onglet === k} onClick=${() => { setOng(k); setE(null); }}>${t}</button>`)}</div>`}
       <form class="sx-f" onSubmit=${envoie}>
@@ -278,7 +306,7 @@ P['mon-soutien'] = E => { const L = lib(E); const { html, useState, useEffect, S
         <p>${s.renouvele ? `Merci ! Pas de pub sur tous tes appareils. Prochain paiement vers le ${dateL(s.jusqu_au)}.` : `Merci ! Tes avantages durent jusqu’au ${dateL(s.jusqu_au)}.`}${s.statut === 'echec' ? ' Le dernier paiement n’est pas passé : vérifie ta carte.' : ''}</p></div>`
       : s.statut === 'en_attente' ? html`<div class="sx-carte"><small>PAIEMENT EN COURS</small><b>On vérifie ton paiement</b><p>Ça prend en général quelques secondes. <a href="#soutien-merci" style="color:#fff">Actualiser</a></p></div>`
       : html`<div class="sx-carte" style="background:#F7F9FC;color:#13224A"><small style="color:#C7660A">PAS DE SOUTIEN EN COURS</small><b>Embellie vit grâce à toi</b><p style="color:#4A5875">Plus aucune pub, et Embellie peut grandir.</p><p style="margin-top:12px"><a class="sx-cta" href="#soutenir">Je soutiens Embellie</a></p></div>`;
-    return html`<main class="sx-pg"><span class="sx-pi">${SX_COEUR}</span><h1>Mon soutien</h1>${carte}
+    return html`<main class="sx-pg"><${L.Tete} ic=${SX_COEUR}>Mon soutien</${L.Tete}>${carte}
       ${s.actif && !appli && s.renouvele && html`<div class="sx-bloc"><p>Mon soutien</p><div class="sx-lst">
         <a href="#soutenir" onClick=${() => keep('sx-choix', { formule: s.formule, montant: s.montant, mois: s.periode_mois })}>Changer de montant<span>Le nouveau montant s’applique au prochain paiement</span></a></div></div>`}
       ${s.actif && !appli && !s.renouvele && html`<div class="sx-bloc"><div class="sx-lst"><a href="#soutenir" onClick=${() => keep('sx-choix', { formule: 'mensuel', montant: s.montant && s.periode_mois === 1 ? s.montant : 350, mois: 1 })}>Soutenir à nouveau<span>Chaque mois ou une seule fois</span></a></div></div>`}
@@ -304,10 +332,10 @@ P['soutien-merci'] = E => { const L = lib(E); const { html, useState, useEffect,
         const s = r.j && r.j.soutien; if ((s && s.actif) || k >= 8 || (s && s.statut === 'aucun' && k >= 3)) setFini(true); else setTimeout(tour, 2500); });
       tour(); return () => { stop = true; }; }, []);
     const s = SOUT.etat() || {};
-    if (!fini) return html`<main class="sx-pg"><span class="sx-pi">${SX_COEUR}</span><h1>On vérifie ton paiement</h1><p class="sx-att"><i aria-hidden="true"/>Quelques secondes…</p></main>`;
-    if (!s.actif) return html`<main class="sx-pg"><span class="sx-pi">${SX_COEUR}</span><h1>Le paiement n’a pas abouti</h1><p class="sx-in">Rien n’a été prélevé${s.statut === 'en_attente' ? ' pour l’instant : si tu as bien payé, ton soutien apparaîtra dans quelques minutes dans « Mon soutien »' : ''}.</p><p style="margin-top:20px"><a class="sx-cta" href="#soutenir">Réessayer</a></p><p style="margin-top:10px"><a class="sx-cta sec" href="#mon-soutien">Mon soutien</a></p></main>`;
+    if (!fini) return html`<main class="sx-pg"><${L.Tete} ic=${SX_COEUR}>On vérifie ton paiement</${L.Tete}><p class="sx-att"><i aria-hidden="true"/>Quelques secondes…</p></main>`;
+    if (!s.actif) return html`<main class="sx-pg"><${L.Tete} ic=${SX_COEUR}>Le paiement n’a pas abouti</${L.Tete}><p class="sx-in">Rien n’a été prélevé${s.statut === 'en_attente' ? ' pour l’instant : si tu as bien payé, ton soutien apparaîtra dans quelques minutes dans « Mon soutien »' : ''}.</p><p style="margin-top:20px"><a class="sx-cta" href="#soutenir">Réessayer</a></p><p style="margin-top:10px"><a class="sx-cta sec" href="#mon-soutien">Mon soutien</a></p></main>`;
     try { window.adsbygoogle = window.adsbygoogle || []; window.adsbygoogle.pauseAdRequests = 1; document.querySelectorAll('ins.adsbygoogle, .google-auto-placed').forEach(el => el.remove()); } catch (e) {}
-    return html`<main class="sx-pg"><span class="sx-pi">${SX_COEUR}</span><h1>Merci, tu fais grandir Embellie${E.NB}!</h1>
+    return html`<main class="sx-pg"><${L.Tete} ic=${SX_COEUR}>Merci, tu fais grandir Embellie${E.NB}!</${L.Tete}>
       <p class="sx-in">Ton soutien${s.montant ? ' de ' + eur(s.montant) + (s.formule === 'mensuel' ? ' par mois' : s.formule === 'annuel' ? ' par an' : '') : ''} est actif${s.renouvele ? '' : ' jusqu’au ' + dateL(s.jusqu_au)}. La pub a disparu, et l’accueil personnalisable arrive bientôt : on te prévient dès qu’il est prêt. Sur tes autres appareils, connecte-toi avec ton e-mail et ton mot de passe.</p>
       <${Avant}/><p><a class="sx-cta" href="#" onClick=${e => { e.preventDefault(); if (!(E.fermeSoutien && E.fermeSoutien())) E.go(''); }}>Retour à la météo</a></p><p style="margin-top:10px;text-align:center"><a class="sx-lk" href="#mon-soutien">Gérer mon soutien</a></p></main>`; };
 };
