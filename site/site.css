@@ -2810,9 +2810,10 @@ b.s3-l{font-weight:700}
 .sx-ico.sx-ac span{background:#F5B841;color:#0F1B2D}
 .sx-ico i{position:absolute;right:5px;bottom:5px;width:16px;height:16px;border-radius:999px;background:#0F1B2D;color:#F5B841;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #fff}.sx-ico i svg{width:10px;height:10px;stroke-width:3}
 body.cielm .sx-ico,body.cield .sx-ico{color:#fff;filter:drop-shadow(0 1px 2px rgba(8,18,40,.4))}body.cielm .sx-ico.sx-co,body.cield .sx-ico.sx-co{filter:none}
-.sx-ml{display:flex;align-items:center;gap:12px;margin:4px 0 10px;padding:12px 14px;border-radius:12px;background:#FFF4DE;border:1px solid #F6D58E;color:#0F1B2D;text-decoration:none}
-.sx-ml i{flex:none;width:34px;height:34px;border-radius:999px;background:#F5B841;color:#0F1B2D;display:inline-flex;align-items:center;justify-content:center}
-.sx-ml span{display:flex;flex-direction:column;font-size:13px;color:#6B4A12}.sx-ml b{font-size:15px;color:#0F1B2D}
+.sx-ml{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;margin:4px 0 10px;padding:13px 14px;min-height:64px;box-sizing:border-box;border-radius:14px;background:linear-gradient(100deg,#0C1838 0%,#1A2D62 60%,#33478A 100%);color:#fff;text-decoration:none;box-shadow:0 6px 18px rgba(12,24,56,.22);--sx-sol:#22366E}
+.sx-ml>*:not(.sx-dc){position:relative}a.sx-ml>span:last-child{padding-right:86px}.sx-ml .sx-dc{left:auto;width:104px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 35%);mask-image:linear-gradient(90deg,transparent,#000 35%)}.sx-ml .sx-nv{display:none}
+.sx-ml i{flex:none;width:36px;height:36px;border-radius:999px;background:linear-gradient(180deg,#FFD06A,#F5B23A);color:#13224A;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(245,178,58,.35)}
+.sx-ml span{display:flex;flex-direction:column;font-size:13px;color:#C9D3E8}.sx-ml b{font-size:15px;color:#fff}
 .sx-enc{max-width:720px;margin:28px auto 8px;padding:22px 22px 20px;border-radius:20px;background:#0F1B2D;color:#fff}
 @media(max-width:760px){.sx-enc{margin:24px 14px 8px}}
 .sx-enc .sx-k{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#F5B841}
