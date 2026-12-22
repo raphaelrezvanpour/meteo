@@ -244,7 +244,7 @@ jobs:
     needs: [prep, annexes, modele]
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 24
     steps:
       - uses: actions/checkout@v4
         with: { ref: '${{ inputs.code }}' }
@@ -278,7 +278,8 @@ jobs:
       - name: Mélange, communes, sommets, previsions.json
         id: melange
         continue-on-error: true
-        timeout-minutes: 14
+        # 22/12 : 14 -> 18 min (le mélange prenait déjà 11 à 14 min ; les jours 8 à 10 au pas de 3 h ajoutent environ 1 min ; coupé à 14 min à 21 h 42 UTC)
+        timeout-minutes: 18
         shell: bash
         run: python parallele.py melange 2>&1 | tee journal_melange.txt; exit ${PIPESTATUS[0]}
       - name: Sans mélange possible, republier la prévision précédente (avec les annexes du jour)
