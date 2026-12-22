@@ -1182,8 +1182,6 @@ body.vm-mo{overflow:hidden}
 .vm-md{position:fixed;inset:0;top:0;right:0;z-index:200;min-width:0;border-radius:0;box-shadow:none;background:#FCFAF6;padding:14px 20px 40px;overflow-y:auto;display:block}
 .vm-mh{display:flex;justify-content:space-between;align-items:center}.vm-mh b{font-size:20px;font-weight:800}
 .vm-mx{width:44px;height:44px;border:0;background:none;font-size:22px;color:#13224A;margin-right:-10px}
-.vm-mr{display:flex;gap:8px;margin-top:10px}
-.vm-md .vm-mr a{flex:1;text-align:center;background:#fff;border:1px solid #E6E2DA;border-radius:10px;padding:10px 4px;font-size:13.5px;font-weight:600}
 .vm-mg{margin-top:16px}.vm-mg p{margin:0 0 2px;font-size:12px;font-weight:700}
 .vm-md .vm-mg .nd-it{padding:7px 0;border-radius:0;border-top:1px solid #F0ECE5;font-size:15px}
 .vm-md .vm-mg .nd-ic{width:30px;height:30px;border-radius:8px}
@@ -2152,7 +2150,7 @@ body.pn-on.cielm .top,body.pn-on.cield .top{top:var(--pnh)}
 @media(min-width:901px){.tp-bd{display:none}}
 
 /* barre du bas (V2-bis) : Alertes en tête du menu ☰ ; « Près de chez toi » en tête de la feuille Suivis (ce qui allume la pastille rouge) */
-.vm-al{display:flex;align-items:center;gap:12px;margin:4px 0 10px;padding:12px 14px;border-radius:12px;background:#EEF3FC;border:1px solid #CFDDF6;color:#0F1B2D;text-decoration:none}
+.vm-al{display:flex;align-items:center;gap:12px;margin:10px 0;padding:12px 14px;border-radius:12px;background:#EEF3FC;border:1px solid #CFDDF6;color:#0F1B2D;text-decoration:none}
 .vm-al svg{flex:none;color:#2563C9}.vm-al span{display:flex;flex-direction:column;font-size:13px;color:#4A5A70}.vm-al b{font-size:15px;color:#0F1B2D}
 .vm-pres{margin:4px 0 12px;padding:10px 12px 6px;border-radius:12px;background:#FFF4F2;border:1px solid #F4CFC7}
 .vm-pres>p{margin:0 0 4px;font-size:12px;font-weight:700;color:#B3261E}
