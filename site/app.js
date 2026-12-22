@@ -50,8 +50,13 @@ const PUB = {
   /* pub à l'ouverture de l'appli (blocs « Annonce à l'ouverture » d'AdMob ; identifiants de TEST de Google dans la version de test) */
   ouv: { android: 'ca-app-pub-6047115060954947/8908217103', ios: 'ca-app-pub-6047115060954947/8855091267' },
   ouvEssai: { android: 'ca-app-pub-3940256099942544/9257395921', ios: 'ca-app-pub-3940256099942544/5575463023' },
-  ecart: 3 * 60e3, parJour: 2, apresLancement: 3 * 60e3, ouvParJour: 2, ouvAttente: 4000,
+  /* règles validées par Raph le 22/12 : 1 pub à l'ouverture par jour, puis au plus 2 pubs entre deux pages par jour, la 1re à un
+     changement de page après 3 min d'utilisation, la 2de après 10 min ; images seulement (réglé dans les blocs AdMob) ;
+     aucune pub, de quelque sorte, pendant la toute première utilisation de l'appli. seuils[n] = délai depuis le lancement
+     pour la (n+1)e pub entre deux pages du jour. */
+  ecart: 3 * 60e3, seuils: [3 * 60e3, 10 * 60e3], ouvParJour: 1, ouvAttente: 4000,
 };
+PUB.parJour = PUB.seuils.length;
 const NATIF = (() => {
   const C = window.Capacitor;
   if (!C || typeof C.isNativePlatform !== 'function' || !C.isNativePlatform() || typeof C.nativePromise !== 'function') return null;
@@ -231,7 +236,8 @@ const NATIF = (() => {
     if (noteTente()) return;
     const t = Date.now(), j = jour(), c = lit('pub-jour', {});
     if (!PUB.actif || !pubPrete || !pubChargee || document.visibilityState !== 'visible' || /alertes|noel/.test(location.hash)) return;
-    if (t - debut < PUB.apresLancement || t - derniere < PUB.ecart || t - lit('pub-derniere', 0) < PUB.ecart || t - touche < 120e3 || (c.d === j ? c.n : 0) >= PUB.parJour) return;
+    const nj = c.d === j ? c.n : 0;
+    if ((lit('appli-note', {}).ouv || 0) < 2 || nj >= PUB.parJour || t - debut < PUB.seuils[nj] || t - derniere < PUB.ecart || t - lit('pub-derniere', 0) < PUB.ecart || t - touche < 120e3 || (c.d === j ? c.n : 0) >= PUB.parJour) return;
     if (document.querySelector('[aria-modal="true"],dialog[open]')) return;
     pubChargee = false; vue(t); garde('pub-jour', { d: j, n: (c.d === j ? c.n : 0) + 1 });
     appel('AdMob', 'showInterstitial').catch(() => setTimeout(prepare, 60e3)); }, 1000);
