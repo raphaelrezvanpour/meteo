@@ -222,7 +222,8 @@ jobs:
             cat /tmp/relance.txt
             if tail -1 /tmp/relance.txt | grep -q '^RELANCE'; then gh workflow run historique.yml --ref main --repo ${{ github.repository }} && echo "historique.yml relancé"; fi
           else
-            cat /tmp/relance.txt 2>/dev/null; echo "relance par modèle impossible : règle d'avant (nouveau run AROME ou 2 h 30)"
+            # 22/12 : sans « || true », un journal absent (publication précédente republiée après une panne) arrêtait l'étape (bash -e) avant la règle d'avant
+            cat /tmp/relance.txt 2>/dev/null || true; echo "relance par modèle impossible : règle d'avant (nouveau run AROME ou 2 h 30)"
             relance donnees-essai historique.yml
           fi
           relance donnees meteo.yml
