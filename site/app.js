@@ -214,8 +214,9 @@ const NATIF = (() => {
     .then(() => { pubChargee = true; essais = 0; }, () => { pubChargee = false; setTimeout(() => pubPrete && !pubChargee && prepare(), [20e3, 45e3, 90e3][essais++] || 180e3); });
   const jour = () => new Date().toISOString().slice(0, 10);
   /* compteur des pubs (page privée + Google Analytics) : type ouverture / page1 / page2, étape occasion / affichee / pas_prete (entre deux pages) ;
-     à l'ouverture : trop_lente (gardée pour le retour), refusee (Google n'a pas de pub ou erreur), retour et page (affichée au retour, ou au
-     premier changement de page : comptées aussi dans affichee), arrivee_6s / _10s / _20s / _plus (délai réel d'une pub en retard, depuis le lancement) ;
+     à l'ouverture : trop_lente (gardée pour le retour), refusee (Google n'a pas de pub ou erreur), retour (affichée au retour,
+     comptée aussi dans affichee ; « page », au changement de page, a existé le 22/12 de 19 h à 22 h : retirée, Google demande de ne plus montrer
+     une pub d'ouverture une fois la personne sur le contenu), arrivee_6s / _10s / _20s / _plus (délai réel d'une pub en retard, depuis le lancement) ;
      bandeau : occasion (une par lancement), affichee (chaque pub vue), refusee, clic ; bandeau_avec / bandeau_sans : lancement (les deux moitiés de l'essai).
      pas_prete : une seule fois par lancement et par type (avant, recomptée à chaque page) */
   const pubEv = (type, etape) => { try { MESURE.ev('pub', { type, etape, os: OS }); } catch (e) {} };
@@ -230,7 +231,7 @@ const NATIF = (() => {
       && (c.d === jour() ? c.n : 0) < PUB.ouvParJour && t - lit('pub-derniere', 0) >= PUB.ecart; };
   const ouvAppel = () => pubEssai().then(es => appel('AdMob', 'loadAppOpen', { adId: es ? PUB.ouvEssai[OS] : PUB.ouv[OS] })).then(() => { ouvPrete = Date.now(); });
   const ouvLance = () => ouvCharge || (ouvCharge = ouvAppel());
-  /* pub d'ouverture refusée : un seul nouvel essai, 30 s après, pour la montrer au premier changement de page ou au retour */
+  /* pub d'ouverture refusée : un seul nouvel essai, 30 s après, pour la montrer au retour dans l'appli */
   let ouvRe = false; const ouvReessaie = () => { if (ouvRe) return; ouvRe = true; setTimeout(() => { if (ouvPermis(Date.now()) && !ouvPrete) ouvAppel().catch(() => {}); }, 30e3); };
   const ouvArrivee = () => { const d = Date.now() - debut; pubEv('ouverture', 'arrivee_' + (d < 6e3 ? '6s' : d < 1e4 ? '10s' : d < 2e4 ? '20s' : 'plus')); };
   const ouvMontre = () => { const t = Date.now(), j = jour(), c = lit('pub-ouv', {}); ouvPrete = 0;
@@ -314,8 +315,6 @@ const NATIF = (() => {
     if (noteTente()) return;
     const t = Date.now(), j = jour(), c = lit('pub-jour', {});
     if (!PUB.actif || SANS_PUB() || !pubPrete || document.visibilityState !== 'visible' || pubHors()) return;
-    /* pub d'ouverture arrivée en retard : montrée au premier changement de page (22/12, accord de Raph) */
-    if (ouvPrete && t - ouvPrete < PUB.ouvValide && ouvPermis(t) && pubLibre()) { pubEv('ouverture', 'page'); ouvMontre(); return; }
     const nj = c.d === j ? c.n : 0;
     if ((lit('appli-note', {}).ouv || 0) < 2 || nj >= PUB.parJour || t - debut < PUB.seuils[nj] || t - derniere < PUB.ecart || t - lit('pub-derniere', 0) < PUB.ecart || t - touche < 120e3) return;
     if (document.querySelector('[aria-modal="true"],dialog[open]')) return;
