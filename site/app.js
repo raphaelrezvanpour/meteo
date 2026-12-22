@@ -6492,7 +6492,9 @@ const SX_PAGES = ['soutenir', 'soutien-paiement', 'compte', 'mon-soutien', 'sout
 function PopSoutien({ hash }) { useSout(); const [o, setO] = useState(false);
   useEffect(() => { if (!SOUT.on || SOUT.actif() || (NATIF && !window.EMB_IAP)) return; const force = QS.get('soutien') === 'popup';
     let v = mem('soutien-pop', { n: 0, t: 0 }); try { if (!sessionStorage.getItem('embellie-sx-vu')) { sessionStorage.setItem('embellie-sx-vu', '1'); v = { ...v, n: v.n + 1 }; keep('soutien-pop', v); } } catch (e) {}
-    if (!force && (v.n < 3 || Date.now() - v.t < 30 * 864e5)) return;
+    // visites comptées aussi avant l'ouverture du soutien (22/12) : compteur du suivi d'audience (embellie-vid, n = numéro de visite), le plus grand des deux
+    const nv = Math.max(v.n, +((mem('vid', null) || {}).n) || 0);
+    if (!force && (nv < 3 || Date.now() - v.t < 30 * 864e5)) return;
     const t = setTimeout(() => { if (sxPage(ANCR()) || SXM.p || SOUT.actif() || (NATIF && !NATIF.calme())) return; keep('soutien-pop', { ...mem('soutien-pop', v), t: Date.now() }); setO(true); sxEv('popup_vue'); }, force ? 800 : 25000); return () => clearTimeout(t); }, []);
   useEffect(() => { if (o && sxPage(hash)) setO(false); }, [hash]);
   // soutien devenu actif entre-temps (retour de paiement, connexion) : la popup ne s'ouvre plus et se referme si elle est ouverte
