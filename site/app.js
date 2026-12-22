@@ -5451,7 +5451,7 @@ const gfs7 = (D8, L) => { const J = D && D.jours; if (!J || !J.pas_gfs || !J.pas
   const j = D8.filter((d, i) => G.has(d.p.k) && L[i].length && L[i][0].st === 3); if (!j.length) return null;
   const n = j.map(d => `${d.p.j} ${d.p.d}`), t = MAJ(n.length === 1 ? n[0] : n.slice(0, -1).join(', ') + ' et ' + n[n.length - 1]);
   return `${t}${NB}: le modèle européen IFS (ECMWF) n’est publié que toutes les 6${NB}h à cette échéance ; les heures intermédiaires suivent l’évolution du modèle américain GFS, publié toutes les 3${NB}h.`; };
-const P37 = 7, T7A = 9, T7m = 2.4;
+const P37 = 10, T7A = 9, T7m = 2.4;   // P37 : jours (0 = demain) demandés au pas de 3 h ; 22/12 (Raph) : 7 -> 10, les jours 8 à 10 aussi (pasK repasse à 6 h si le jour n’est pas couvert)
 /* ---------- ce qui a changé dans la prévision depuis la dernière visite (mémoire de ce navigateur, par lieu ; ?evol=0 pour la cacher) ----------
    Sous le titre « Les prochains jours » : une ligne repliée qui résume en une phrase (« plus humide vendredi, un peu plus doux samedi ») et se déroule
    jour par jour (« 6 mm au lieu de 2 mm »). Référence : ce que CE navigateur a vu lors d'une visite précédente du lieu (dernière version de la prévision vue, voir evMemo ; avant : relevé d'au moins EVT,
