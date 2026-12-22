@@ -42,6 +42,8 @@ const mem = (k, d) => { try { return JSON.parse(localStorage.getItem('embellie-'
        Pub à l'ouverture (comme Entre Potes) : au démarrage de l'appli seulement (pas au retour), jamais à la toute première ouverture,
        ni quand on arrive par une notification ou sur Alertes / Neige à Noël ; au plus PUB.ouvParJour par jour ; 3 min d'écart avec
        toute autre pub (même d'un démarrage à l'autre) ; abandonnée si elle n'est pas chargée en PUB.ouvAttente ms. */
+/* soutien actif (gardé dans le navigateur par SOUT) : relu à chaque décision de pub, pour qu'un soutien pris en cours de visite coupe aussitôt les pubs */
+const SANS_PUB = () => { try { const x = JSON.parse(localStorage.getItem('embellie-soutien')); return !!(x && x.jusqu_au && Date.parse(x.jusqu_au) > Date.now()); } catch (e) { return false; } };
 const PUB = {
   /* actif : false = aucune pub dans l'appli (ni consentement, ni ouverture, ni interstitiel) ; coupé le 19/12, relancé le 22/12 (demande de Raph) */
   actif: !((() => { try { const x = JSON.parse(localStorage.getItem('embellie-soutien')); return x && x.jusqu_au && Date.parse(x.jusqu_au) > Date.now(); } catch (e) { return false; } })()),   // jamais de pub pour qui soutient Embellie
@@ -211,12 +213,12 @@ const NATIF = (() => {
   const vue = t => { derniere = pubVue = t; garde('pub-derniere', t); };
   /* pub à l'ouverture : tentée une fois, au démarrage, juste après le consentement */
   const ouvTente = () => { const t = Date.now(), j = jour(), c = lit('pub-ouv', {}), n = lit('appli-note', {}), dl = lit('pub-derniere', 0);
-    if ((n.ouv || 0) < 2 || touche || /alertes|noel/.test(location.hash) || (c.d === j ? c.n : 0) >= PUB.ouvParJour || t - dl < PUB.ecart) return Promise.resolve(false);
+    if (SANS_PUB() || (n.ouv || 0) < 2 || touche || /alertes|noel/.test(location.hash) || (c.d === j ? c.n : 0) >= PUB.ouvParJour || t - dl < PUB.ecart) return Promise.resolve(false);
     pubEv('ouverture', 'occasion');
     return pubEssai().then(es => Promise.race([appel('AdMob', 'loadAppOpen', { adId: es ? PUB.ouvEssai[OS] : PUB.ouv[OS] }),
       new Promise((_, ko) => setTimeout(() => ko(new Error('pub à l’ouverture trop lente')), PUB.ouvAttente))]))
       .then(() => { const v = Date.now();
-        if (v - debut > PUB.ouvAttente + 6000 || touche || document.visibilityState !== 'visible' || /alertes|noel/.test(location.hash) || document.querySelector('[aria-modal="true"],dialog[open]')) return false;
+        if (SANS_PUB() || v - debut > PUB.ouvAttente + 6000 || touche || document.visibilityState !== 'visible' || /alertes|noel/.test(location.hash) || document.querySelector('[aria-modal="true"],dialog[open]')) return false;
         garde('pub-ouv', { d: j, n: (c.d === j ? c.n : 0) + 1 }); vue(v); pubEv('ouverture', 'affichee');
         return appel('AdMob', 'showAppOpen').then(() => true); })
       .catch(e => { console.warn('appli : pub à l’ouverture', e); pubEv('ouverture', 'pas_prete'); return false; }); };
@@ -238,7 +240,7 @@ const NATIF = (() => {
   setInterval(() => { const a = location.pathname + location.hash; if (a === adresse) return; adresse = a;
     if (noteTente()) return;
     const t = Date.now(), j = jour(), c = lit('pub-jour', {});
-    if (!PUB.actif || !pubPrete || document.visibilityState !== 'visible' || /alertes|noel/.test(location.hash)) return;
+    if (!PUB.actif || SANS_PUB() || !pubPrete || document.visibilityState !== 'visible' || /alertes|noel/.test(location.hash)) return;
     const nj = c.d === j ? c.n : 0;
     if ((lit('appli-note', {}).ouv || 0) < 2 || nj >= PUB.parJour || t - debut < PUB.seuils[nj] || t - derniere < PUB.ecart || t - lit('pub-derniere', 0) < PUB.ecart || t - touche < 120e3) return;
     if (document.querySelector('[aria-modal="true"],dialog[open]')) return;
@@ -2287,6 +2289,10 @@ const SOUT = (() => {
   if (ses()) setTimeout(maj, 1500);
   return { on, ses, etat, actif, garde, sort, api, maj, abonne: f => { FN.add(f); return () => FN.delete(f); } };
 })();
+// site (AdSense) : dès que le soutien est actif (paiement, connexion), plus aucune demande de pub et les pubs déjà posées par Google sont retirées
+const coupeAdsense = () => { if (!SANS_PUB()) return; try { window.adsbygoogle = window.adsbygoogle || []; window.adsbygoogle.pauseAdRequests = 1; window.EMB_SANS_ADSENSE = 1;
+  document.querySelectorAll('ins.adsbygoogle, .google-auto-placed, iframe[id^="aswift_"], iframe[src*="googlesyndication"], div[id^="google_ads_"]').forEach(e => e.remove()); } catch (e) {} };
+coupeAdsense(); SOUT.abonne(coupeAdsense);
 const useSout = () => { const [, b] = useState(0); useEffect(() => SOUT.abonne(() => b(x => x + 1)), []); };
 /* Soutien sur ordinateur (Raph, 20/12, comme Entre Potes) : « Soutenir », le compte et le paiement s'ouvrent dans une fenêtre centrée au-dessus de
    la page en cours (l'adresse ne change pas) ; la croix ramène où on était. Sur téléphone, et pour une adresse /soutenir ouverte directement :
