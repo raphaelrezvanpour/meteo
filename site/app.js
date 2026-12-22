@@ -61,6 +61,9 @@ const PUB = {
      jamais pour un soutien, ni à la toute première utilisation, ni sur les pages alertes / soutien / compte. bandeauPart : 0 = coupé, 1 = tout le monde */
   bandeau: 'ca-app-pub-6047115060954947/9878390718', bandeauEssai: 'ca-app-pub-3940256099942544/9214589741', bandeauPart: .5,
   ecart: 3 * 60e3, seuils: [3 * 60e3, 10 * 60e3], ouvParJour: 1, ouvAttente: 4000, retourMin: 30e3, ouvValide: 3.9 * 36e5,
+  /* pub d'ouverture demandée par l'appli Android elle-même dès son lancement, derrière son logo (versions de l'appli du 23/12 et après, accord de Raph) :
+     natif false = l'appli ne le fait plus à partir du lancement d'après ; natifAttente = temps maximum du logo, en ms (entre 1500 et 6000) */
+  natif: true, natifAttente: 3500,
 };
 PUB.parJour = PUB.seuils.length;
 const NATIF = (() => {
@@ -241,8 +244,32 @@ const NATIF = (() => {
   const ouvMontre = () => { const t = Date.now(), j = jour(), c = lit('pub-ouv', {}); ouvPrete = 0;
     garde('pub-ouv', { d: j, n: (c.d === j ? c.n : 0) + 1 }); vue(t); pubEv('ouverture', 'affichee');
     return appel('AdMob', 'showAppOpen').then(() => true, e => { console.warn('appli : pub à l’ouverture', e); return false; }); };
+  /* pub d'ouverture chargée par l'appli Android dès son lancement (PubLancement.java, versions de l'appli du 23/12 et après) : l'appli a déjà tout
+     décidé, et montré la pub par-dessus son logo ou renoncé. Ici : les compteurs seulement, et la pub gardée pour le retour si rien n'a été montré.
+     Étapes comptées comme avant (occasion, affichee, trop_lente, refusee, pret_Ns), plus « natif » (lancements traités par l'appli) et « clic ».
+     Versions d'avant et iPhone : natifOuv = null, rien ne change. « n » : numéro du lancement, pour ne pas recompter si la page est rechargée. */
+  const natifBilan = OS === 'android' ? firebase().then(i => i && i.pubLancement ? Promise.race([appel('Embellie', 'pubBilan'), new Promise(ok => setTimeout(ok, 9000))]) : null).catch(() => null) : Promise.resolve(null);
+  natifBilan.then(b => { if (b && b.widget) touche = Date.now(); });   // appli ouverte par le widget : comme par une notification, pas de pub tout de suite
+  const natifOuv = natifBilan.then(b => b && b.fait ? b : null);
+  const natifSuite = b => { const deja = lit('pub-natif', 0) === b.n; garde('pub-natif', b.n || 0);
+    if (!deja) { pubEv('ouverture', 'occasion'); pubEv('ouverture', 'natif');
+      if (b.ms > 0) { const d = b.ms / 1e3, k = [2, 3, 4, 5, 6, 8, 10].find(x => d <= x); pubEv('ouverture', 'pret_' + (k ? k + 's' : 'plus')); } }
+    if (b.etape === 'affichee') { if (!deja) { const j = jour(), c = lit('pub-ouv', {}); garde('pub-ouv', { d: j, n: (c.d === j ? c.n : 0) + 1 }); vue(b.t || Date.now()); pubEv('ouverture', 'affichee'); }
+      return true; }
+    if (!deja) pubEv('ouverture', b.etape === 'refusee' ? 'refusee' : 'trop_lente');
+    if (b.etape === 'refusee') ouvReessaie(); else if (ouvPermis(Date.now()) && !touche) (ouvCharge || (ouvCharge = ouvAppel())).catch(() => {});
+    return false; };
+  if (OS === 'android') ecoute('Embellie', 'pubOuverture', x => { if (x && x.quoi === 'clic') pubEv('ouverture', 'clic'); else if (x && x.quoi === 'fermee') { derniere = Date.now(); garde('pub-derniere', derniere); } });
+  /* l'appli sait ainsi, à son prochain lancement, si elle peut demander la pub tout de suite : jamais pour un soutien, jamais sans accord publicitaire ;
+     renvoyé dès que quelque chose change (soutien pris, pub vue…) */
+  if (OS === 'android') firebase().then(i => { if (!i || !i.pubLancement) return; let der = '';
+    const arme = () => pubEssai().then(es => { const c = lit('pub-ouv', {}), e = { ok: !!PUB.actif && PUB.natif !== false && !SANS_PUB() && lit('pub-accord', false) === true,
+        id: es ? PUB.ouvEssai.android : PUB.ouv.android, attente: PUB.natifAttente || 3500, ecart: PUB.ecart, parJour: PUB.ouvParJour, derniere: lit('pub-derniere', 0), ouvJour: c.d || '', ouvN: c.n || 0 }, x = JSON.stringify(e);
+      if (x === der) return; der = x; return appel('Embellie', 'pubArme', e).catch(() => { der = ''; }); }).catch(() => {});
+    setTimeout(arme, 1200); setInterval(arme, 4000); }).catch(() => {});
   /* au démarrage, une fois le consentement vérifié : montrée si elle est prête à temps, sinon gardée pour le retour */
-  const ouvTente = () => { if (!ouvPermis(Date.now()) || touche) return Promise.resolve(false);
+  const ouvTente = () => natifOuv.then(b => b ? natifSuite(b) : ouvTenteSite());
+  const ouvTenteSite = () => { if (!ouvPermis(Date.now()) || touche) return Promise.resolve(false);
     pubEv('ouverture', 'occasion');
     let fini = false;
     return new Promise(ok => { const fin = x => { if (!fini) { fini = true; ok(x); } };
@@ -267,7 +294,7 @@ const NATIF = (() => {
     .then(() => appel('AdMob', 'setApplicationMuted', { muted: true }).catch(e => console.warn('appli : pub sans son', e))));
   const consentement = () => { if (!PUB.actif) return Promise.resolve();
     const verif = appel('AdMob', 'requestConsentInfo', {});
-    if (lit('pub-accord', false) === true && ouvPermis(Date.now()) && !touche) initPub().then(ouvLance).catch(() => {});
+    natifOuv.then(b => { if (!b && lit('pub-accord', false) === true && ouvPermis(Date.now()) && !touche) initPub().then(ouvLance).catch(() => {}); });   // b : l'appli s'en est chargée elle-même
     return verif.then(c => c && c.status === 'REQUIRED' && c.isConsentFormAvailable ? appel('AdMob', 'showConsentForm') : c)
       .then(c => { pubOptions = !!(c && c.privacyOptionsRequirementStatus === 'REQUIRED');
         if (c && c.canRequestAds === false) { garde('pub-accord', false); ouvPrete = 0; return; }
@@ -314,6 +341,34 @@ const NATIF = (() => {
       demande = true; suit(); pubEv('bandeau', 'occasion');
       pubEssai().then(es => appel('AdMob', 'showBanner', { adId: es ? PUB.bandeauEssai : PUB.bandeau, adSize: 'ADAPTIVE_BANNER', position: 'TOP_CENTER', margin: 0, isTesting: es }))
         .catch(e => { console.warn('appli : bandeau', e); if (!chargee) { refus = true; tour(); } }); } }; })();
+  /* ----- widget de l'écran d'accueil (Android, versions de l'appli du 23/12 et après : WidgetMeteo.java) -----
+     Le widget montre la ville de l'appli : son adresse (lyon-69001) est donnée à l'appli à chaque changement. Un bouton du widget ouvre l'appli
+     au bon endroit (cible v : la ville, h : heure par heure, j : 10 jours, c : carte). Compté : widget posé ou retiré, ouvertures par bouton,
+     demandes « Ajouter le widget » du menu (événement widget : etape installe / retire / ouverture / demande, cible). */
+  let widgetOk = false;
+  const wEv = (etape, cible) => { try { MESURE.ev('widget', { etape, cible: cible || '', os: OS }); } catch (e) {} };
+  const wCompte = r => { const n = r && r.nombre; if (typeof n !== 'number') return; const a = lit('widget-nb', 0); if (n === a) return; garde('widget-nb', n); wEv(n > a ? 'installe' : 'retire'); };
+  const wAide = () => { if (document.getElementById('emb-widget')) return;
+    const d = fenetre('emb-widget', '<h2>Ajouter le widget Embellie</h2><p>Appuie longuement sur un endroit vide de ton écran d’accueil, choisis « Widgets », puis « Embellie ». Fais-le ensuite glisser où tu veux.</p><button type="button" class="p">J’ai compris</button>');
+    d.querySelector('button').onclick = () => d.remove(); };
+  if (OS === 'android') firebase().then(i => { if (!i || !i.widget) return; widgetOk = true; let wl = null;
+    const envoie = () => { let id = null, a = null; try { id = mem('ville', null); a = id && slugLieu(id); } catch (e) {} if (!a || a === wl) return; wl = a;
+      appel('Embellie', 'widgetLieu', { lieu: a, id: String(id) }).then(wCompte, () => { wl = null; }); };
+    setTimeout(envoie, 2500); setInterval(envoie, 5000); addEventListener('emb-adresses', envoie);
+    appel('Embellie', 'widgetEtat').then(wCompte, () => {});
+    ecoute('Embellie', 'widget', x => { touche = Date.now(); const c = x && x.cible || 'v'; let id = x && x.id; try { id = id || mem('ville', null); } catch (e) {} wEv('ouverture', c);
+      const va = a => { try { if (ANCR() !== a) location.hash = a; } catch (e) {} };
+      if (c === 'c') return va('carte');
+      if (!id || !/^[a-zA-Z0-9-]{1,40}$/.test(id)) return;
+      if (c === 'j') return va('jours-' + id);
+      va('ville-' + id);
+      if (c !== 'h') return;
+      /* « Heure par heure » : la page de la ville, descendue jusqu'au tableau (replacé tant que la page se charge au-dessus, sauf si la personne touche l'écran) */
+      const t0 = Date.now(); let n = 0, pose = 0;
+      const tic = setInterval(() => { const e = document.querySelector('.vm-hh'); if (++n > 60 || doigt > t0 || pose > 8) return clearInterval(tic); if (!e || !e.offsetParent) return;
+        const y = Math.max(0, Math.round(e.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(h).getPropertyValue('--hh')) || 60) - 6));
+        if (Math.abs(scrollY - y) > 4) scrollTo(0, y); pose++; }, 150); });
+  }).catch(() => {});
   const compte = {};
   /* à chaque changement de page : interstitiel si tout le permet */
   setInterval(() => { const a = location.pathname + location.hash; if (a === adresse) return; adresse = a;
@@ -341,6 +396,9 @@ const NATIF = (() => {
     choixPubDispo: () => pubOptions,
     /* fenêtre « Quoi de neuf » : pas juste après le lancement, une notification touchée ou une pub (à l'ouverture ou entre deux pages) */
     calme: () => { const t = Date.now(); return t - debut > 6000 && t - touche > 120e3 && t - pubVue > 90e3 && t - lit('pub-derniere', 0) > 90e3; },
+    /* menu : « Widget météo » (versions de l'appli Android qui ont le widget). Le téléphone propose de le poser ; s'il ne sait pas le faire, on explique comment */
+    widgetDispo: () => widgetOk,
+    widgetAjoute: () => { wEv('demande'); return appel('Embellie', 'widgetAjoute').then(r => { if (!(r && r.ok)) wAide(); }, wAide); },
   };
 })();
 /* ---------- adresses (référencement) : /grenoble-38000, /grenoble-38000/jour-1, /sommet/mont-aiguille-38, /carte, /montagne/chamonix… sur embelliemeteo.com ;
@@ -469,7 +527,7 @@ const SUIVI_FAB = (W, o = {}) => {
     ville_devinee: ['mode', 'ville', 'co', 'pr'], ville_choisie: ['depuis', 'ville', 'km', 'co', 'pr'], ville_aucune: ['res', 'co', 'pr'], avis: ['note'], plus_donnees: ['action', 'endroit'],
     carte_vue: ['surface', 'mode', 'couche'], carte_utilisee: ['surface', 'action', 'mode', 'couche'], nouveautes: ['action', 'diapo'], scenarios: ['action', 'jour', 'fiabilite', 'endroit'],
     appli_vue: ['source'], appli_fermee: ['source'], appli_clic: ['source'],
-    soutien: ['etape', 'canal', 'moyen', 'formule', 'montant', 'mois', 'compte'], pub: ['type', 'etape', 'os'] };   // soutien et pubs de l'appli (sections Soutien et Pubs de /visiteurs, 22/12)   // appli : bulle, clics pour l'installer (bloc Appli de /visiteurs, 20/12)   // cartes (MESURE.carteVue / carteUtil) : liste blanche aussi côté serveur (/api/suivi)
+    soutien: ['etape', 'canal', 'moyen', 'formule', 'montant', 'mois', 'compte'], pub: ['type', 'etape', 'os'], widget: ['etape', 'cible', 'os'] };   // soutien et pubs de l'appli (sections Soutien et Pubs de /visiteurs, 22/12)   // appli : bulle, clics pour l'installer (bloc Appli de /visiteurs, 20/12)   // cartes (MESURE.carteVue / carteUtil) : liste blanche aussi côté serveur (/api/suivi)
   const act = (nom, p) => { if (!(nom in ACT) || E.length > 200) return; const x = {}; for (const k of ACT[nom]) if (p && p[k] != null && p[k] !== '') x[k] = String(p[k]).slice(0, 60);
     E.push({ i: P ? P.i : Math.max(0, s.i - 1), t: now(), n: nom, x }); if (nom === 'alerte_creee') s.al += 1; mod = true; };
   // ville de l'accueil (voir MESURE.ville) : état gardé pour la page d'accueil, première façon de la trouver et premier choix de la visite
@@ -6007,6 +6065,7 @@ function MenuM({ c, pres = [] }) { const [o, set] = useState(false);
       <${MenuSoutien} f=${f}/>
       ${pres.length > 0 && html`<div class="vm-pres"><p>Près de chez toi</p>${pres.map(e => html`<a href=${e.h} onClick=${f} target=${/^http/.test(e.h) ? '_blank' : undefined} rel=${/^http/.test(e.h) ? 'noopener' : undefined}><i style=${`background:${e.col}`} aria-hidden="true"/><span><b>${e.t}</b>${e.s}</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></a>`)}</div>`}
       <a class="vm-al" href="#alertes" onClick=${f}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 1h-15zM10.500 20.500h3"/></svg><span><b>Alertes</b>pluie, orage, neige : reçois une alerte pour ta ville</span></a>
+      ${NATIF && NATIF.widgetDispo && NATIF.widgetDispo() && html`<a class="vm-ap" href="#" onClick=${e => { e.preventDefault(); f(); NATIF.widgetAjoute(); }}>${APPLI_ICO}<span><b>Widget météo</b>La météo de ta ville sur ton écran d’accueil</span></a>`}
       ${APPLI_ANDROID && html`<a class="vm-ap" href=${appliLien('menu')} target="_blank" rel="noopener" onClick=${() => { appliClic('menu'); f(); }}>${APPLI_ICO}<span><b>Télécharger l’appli</b>Gratuite sur Google Play · alertes en notification</span></a>`}
       ${(T => T && html`<a class="vm-tp" href="#tempete" onClick=${f}><i aria-hidden="true" style=${`background:${T.col}`}/><span><b>${T.titre}</b>${T.sous}</span></a>`)(tempeteIci(c))}
       ${noelSaison() && html`<div class="vm-mg"><p style="color:#5B8DC9">En ce moment</p><${SvItem} k="sapin" t=${noelCle() === 'noel' ? 'Neige à Noël' : 'Neige au Nouvel An'} h="#noel" c="#5B8DC9" onClick=${f}/></div>`}
