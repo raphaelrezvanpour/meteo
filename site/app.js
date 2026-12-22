@@ -43,8 +43,8 @@ const mem = (k, d) => { try { return JSON.parse(localStorage.getItem('embellie-'
        ni quand on arrive par une notification ou sur Alertes / Neige à Noël ; au plus PUB.ouvParJour par jour ; 3 min d'écart avec
        toute autre pub (même d'un démarrage à l'autre) ; abandonnée si elle n'est pas chargée en PUB.ouvAttente ms. */
 const PUB = {
-  /* actif : false = aucune pub dans l'appli (ni consentement, ni ouverture, ni interstitiel) ; coupé le 19/12 à 14 h, demande urgente de Raph */
-  actif: false && !((() => { try { const x = JSON.parse(localStorage.getItem('embellie-soutien')); return x && x.jusqu_au && Date.parse(x.jusqu_au) > Date.now(); } catch (e) { return false; } })()),   // jamais de pub pour qui soutient Embellie
+  /* actif : false = aucune pub dans l'appli (ni consentement, ni ouverture, ni interstitiel) ; coupé le 19/12, relancé le 22/12 (demande de Raph) */
+  actif: !((() => { try { const x = JSON.parse(localStorage.getItem('embellie-soutien')); return x && x.jusqu_au && Date.parse(x.jusqu_au) > Date.now(); } catch (e) { return false; } })()),   // jamais de pub pour qui soutient Embellie
   android: 'ca-app-pub-6047115060954947/5256958735', ios: 'ca-app-pub-6047115060954947/3257481350',
   essai: { android: 'ca-app-pub-3940256099942544/1033173712', ios: 'ca-app-pub-3940256099942544/4411468910' },
   /* pub à l'ouverture de l'appli (blocs « Annonce à l'ouverture » d'AdMob ; identifiants de TEST de Google dans la version de test) */
@@ -206,17 +206,20 @@ const NATIF = (() => {
   const prepare = () => pubEssai().then(es => appel('AdMob', 'prepareInterstitial', { adId: es ? PUB.essai[OS] : PUB[OS], isTesting: es }))
     .then(() => { pubChargee = true; }, () => { pubChargee = false; setTimeout(() => pubPrete && !pubChargee && prepare(), 120e3); });
   const jour = () => new Date().toISOString().slice(0, 10);
+  /* compteur des pubs (page privée + Google Analytics) : type ouverture / page1 / page2, étape occasion / affichee / pas_prete */
+  const pubEv = (type, etape) => { try { MESURE.ev('pub', { type, etape, os: OS }); } catch (e) {} };
   const vue = t => { derniere = pubVue = t; garde('pub-derniere', t); };
   /* pub à l'ouverture : tentée une fois, au démarrage, juste après le consentement */
   const ouvTente = () => { const t = Date.now(), j = jour(), c = lit('pub-ouv', {}), n = lit('appli-note', {}), dl = lit('pub-derniere', 0);
     if ((n.ouv || 0) < 2 || touche || /alertes|noel/.test(location.hash) || (c.d === j ? c.n : 0) >= PUB.ouvParJour || t - dl < PUB.ecart) return Promise.resolve(false);
+    pubEv('ouverture', 'occasion');
     return pubEssai().then(es => Promise.race([appel('AdMob', 'loadAppOpen', { adId: es ? PUB.ouvEssai[OS] : PUB.ouv[OS] }),
       new Promise((_, ko) => setTimeout(() => ko(new Error('pub à l’ouverture trop lente')), PUB.ouvAttente))]))
       .then(() => { const v = Date.now();
         if (v - debut > PUB.ouvAttente + 6000 || touche || document.visibilityState !== 'visible' || /alertes|noel/.test(location.hash) || document.querySelector('[aria-modal="true"],dialog[open]')) return false;
-        garde('pub-ouv', { d: j, n: (c.d === j ? c.n : 0) + 1 }); vue(v);
+        garde('pub-ouv', { d: j, n: (c.d === j ? c.n : 0) + 1 }); vue(v); pubEv('ouverture', 'affichee');
         return appel('AdMob', 'showAppOpen').then(() => true); })
-      .catch(e => { console.warn('appli : pub à l’ouverture', e); return false; }); };
+      .catch(e => { console.warn('appli : pub à l’ouverture', e); pubEv('ouverture', 'pas_prete'); return false; }); };
   const consentement = () => !PUB.actif ? Promise.resolve() : appel('AdMob', 'requestConsentInfo', {})
     .then(c => c && c.status === 'REQUIRED' && c.isConsentFormAvailable ? appel('AdMob', 'showConsentForm') : c)
     .then(c => { pubOptions = !!(c && c.privacyOptionsRequirementStatus === 'REQUIRED');
@@ -235,11 +238,13 @@ const NATIF = (() => {
   setInterval(() => { const a = location.pathname + location.hash; if (a === adresse) return; adresse = a;
     if (noteTente()) return;
     const t = Date.now(), j = jour(), c = lit('pub-jour', {});
-    if (!PUB.actif || !pubPrete || !pubChargee || document.visibilityState !== 'visible' || /alertes|noel/.test(location.hash)) return;
+    if (!PUB.actif || !pubPrete || document.visibilityState !== 'visible' || /alertes|noel/.test(location.hash)) return;
     const nj = c.d === j ? c.n : 0;
-    if ((lit('appli-note', {}).ouv || 0) < 2 || nj >= PUB.parJour || t - debut < PUB.seuils[nj] || t - derniere < PUB.ecart || t - lit('pub-derniere', 0) < PUB.ecart || t - touche < 120e3 || (c.d === j ? c.n : 0) >= PUB.parJour) return;
+    if ((lit('appli-note', {}).ouv || 0) < 2 || nj >= PUB.parJour || t - debut < PUB.seuils[nj] || t - derniere < PUB.ecart || t - lit('pub-derniere', 0) < PUB.ecart || t - touche < 120e3) return;
     if (document.querySelector('[aria-modal="true"],dialog[open]')) return;
-    pubChargee = false; vue(t); garde('pub-jour', { d: j, n: (c.d === j ? c.n : 0) + 1 });
+    const ty = 'page' + (nj + 1); pubEv(ty, 'occasion');
+    if (!pubChargee) { pubEv(ty, 'pas_prete'); return; }
+    pubChargee = false; vue(t); pubEv(ty, 'affichee'); garde('pub-jour', { d: j, n: (c.d === j ? c.n : 0) + 1 });
     appel('AdMob', 'showInterstitial').catch(() => setTimeout(prepare, 60e3)); }, 1000);
 
   return {
