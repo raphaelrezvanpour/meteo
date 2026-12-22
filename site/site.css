@@ -2883,3 +2883,14 @@ body.cielm .sx-ico,body.cield .sx-ico{color:#fff;filter:drop-shadow(0 1px 2px rg
 .sx-nuit .sx-pm{color:#C9D3E8}.sx-nuit .sx-pm:hover{color:#fff}.sx-nuit .sx-r{color:#8D9BBC}
 /* fenêtre des écrans du soutien (ordinateur) : boutons lisibles sur le ciel comme sur le blanc */
 .sxm-t button{background:rgba(15,27,61,.42);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);backdrop-filter:blur(6px)}.sxm-t button:hover{background:rgba(15,27,61,.6)}
+
+/* ===== appli Android : bandeau de pub en haut (essai du 22/12, voir BD dans app.js) =====
+   la pub est une vue native posée sur les --pubh premiers pixels ; tout ce qui commence en haut est décalé d'autant */
+.emb-pubh{scroll-padding-top:var(--pubh)}
+.emb-pubh body{margin-top:var(--pubh)}
+.emb-bande{position:fixed;left:0;right:0;top:0;height:var(--pubh);z-index:1002;box-sizing:border-box;background:#F3F5F9;border-bottom:1px solid #D9DFE9;color:#8A94A8;font-size:11px;display:flex;align-items:center;justify-content:center}
+.emb-pubh body.cielm .top,.emb-pubh body.cield .top{top:var(--pubh)}
+.emb-pubh body.pn-on.cielm .top,.emb-pubh body.pn-on.cield .top{top:calc(var(--pubh) + var(--pnh))}
+.emb-pubh .jnav,.emb-pubh .pnx-x{top:var(--pubh)}
+@media(max-width:900px){.emb-pubh body.cielm:has(.tp-bd) .top{top:calc(var(--pubh) + 56px)}.emb-pubh body.pn-on.cielm:has(.tp-bd) .top{top:calc(var(--pubh) + var(--pnh) + 56px)}
+.emb-pubh .full{height:calc(100dvh - 118px - var(--pubh))}}
