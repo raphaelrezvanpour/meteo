@@ -49,7 +49,7 @@ def tour(nom, neuf):
         if neuf:
             for f in ('app.js', 'carte.js'):
                 corps = open(os.path.join(ICI, 'sonde_ios', f), 'rb').read()
-                cx.route(f'**/{f}*', lambda r, q=None, c=corps: r.fulfill(status=200, body=c, headers={'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store'}))
+                cx.route(f'**/{f}*', lambda r, q=None, c=corps: r.fulfill(status=200, body=c, headers={'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store', 'access-control-allow-origin': '*'}))
         p = cx.new_page(); err = []
         p.on('pageerror', lambda e: err.append(str(e)[:200])); p.on('console', lambda m: err.append('console ' + m.text[:200]) if m.type == 'error' else None); p.on('requestfailed', lambda q: err.append('échec ' + q.url[:120]))
         if neuf: p.on('request', lambda q: print('servi' if any(q.url.split('?')[0].endswith('/' + f) for f in ('app.js', 'carte.js')) else '', q.url[:100]) if q.url.split('?')[0].endswith('.js') else None)
