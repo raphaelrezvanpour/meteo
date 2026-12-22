@@ -1,0 +1,62 @@
+name: Appli Android (essai sur émulateur)
+# Vérifie la version de test de l'appli Android sur un vrai Android (émulateur), sans rien publier : widget de l'écran d'accueil
+# (dessins, lecture de la météo, mise à jour), pub d'ouverture de TEST de Google au lancement, ouverture par les boutons du widget.
+# Résultat : copies d'écran et journal dans l'artefact « embellie-android-essai-<numéro> ». Voir app/outils/essai-emulateur.sh.
+on:
+  workflow_dispatch:
+  push:
+    branches: [app-widget]
+    paths: ['app/**', '.github/workflows/app-android-essai.yml']
+permissions:
+  contents: read
+concurrency:
+  group: app-android-essai
+  cancel-in-progress: true
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            app
+            .github
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: Modules
+        run: npm ci --no-audit --no-fund
+      - name: Capacitor (copie de la config et des plugins)
+        run: npx cap sync android
+      - name: Fabrication (APK de test et APK des essais)
+        working-directory: app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon -q assembleDebug assembleDebugAndroidTest -PversionCode=${{ github.run_number }} -PversionName="essai-${{ github.run_number }}" -PadmobEssai=true
+      - name: Accélération de l'émulateur (KVM)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Essai sur émulateur (Android 14)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          working-directory: app
+          script: bash outils/essai-emulateur.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: embellie-android-essai-${{ github.run_number }}
+          path: app/sortie-essai/
+          retention-days: 14

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- widget : fond de jour par temps sec -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="315" android:startColor="#5E86B5" android:endColor="#A9C0D8" android:type="linear" />
+    <corners android:radius="24dp" />
+</shape>

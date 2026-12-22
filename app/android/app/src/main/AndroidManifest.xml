@@ -24,6 +24,19 @@
 
         </activity>
 
+        <!-- Widget de l'écran d'accueil (WidgetMeteo.java) : météo de la ville de l'appli, relue toutes les 30 min -->
+        <receiver
+            android:name=".WidgetMeteo"
+            android:label="@string/widget_nom"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_meteo_info" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

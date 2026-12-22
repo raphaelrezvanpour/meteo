@@ -4,4 +4,14 @@
     <string name="title_activity_main">Embellie</string>
     <string name="package_name">com.embelliemeteo.app</string>
     <string name="custom_url_scheme">com.embelliemeteo.app</string>
+    <!-- widget de l'écran d'accueil -->
+    <string name="widget_nom">Embellie · météo</string>
+    <string name="widget_description">La météo de ta ville : température, pluie à venir, demain, et des raccourcis vers l\'heure par heure, les 10 jours et la carte.</string>
+    <string name="widget_heures">Heure par heure ›</string>
+    <string name="widget_heures_court">Heures ›</string>
+    <string name="widget_jours">10 jours ›</string>
+    <string name="widget_carte">Carte ›</string>
+    <string name="widget_chargement">Chargement de la météo…</string>
+    <string name="widget_sans_ville">Ouvre Embellie pour choisir ta ville</string>
+    <string name="widget_vieux">Météo à mettre à jour\nTouche pour ouvrir Embellie</string>
 </resources>

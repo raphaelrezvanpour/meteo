@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- widget : bouton « Heure par heure », « 10 jours », « Carte » -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#40FFFFFF">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#2BFFFFFF" />
+            <corners android:radius="100dp" />
+        </shape>
+    </item>
+</ripple>
