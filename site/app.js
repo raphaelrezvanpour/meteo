@@ -39,9 +39,10 @@ const mem = (k, d) => { try { return JSON.parse(localStorage.getItem('embellie-'
      • publicité AdMob : consentement RGPD (UMP de Google) puis interstitiels, jamais au lancement, au plus PUB.parJour par jour,
        espacés de PUB.ecart, jamais sur la page Alertes ni par-dessus une fenêtre ouverte. Identifiants de TEST de Google dans la
        version de test Android (et si localStorage « embellie-pub-essai » = true), vrais identifiants sinon.
-       Pub à l'ouverture (comme Entre Potes) : au démarrage de l'appli seulement (pas au retour), jamais à la toute première ouverture,
-       ni quand on arrive par une notification ou sur Alertes / Neige à Noël ; au plus PUB.ouvParJour par jour ; 3 min d'écart avec
-       toute autre pub (même d'un démarrage à l'autre) ; abandonnée si elle n'est pas chargée en PUB.ouvAttente ms. */
+       Pub à l'ouverture : au démarrage de l'appli, jamais à la toute première ouverture, ni quand on arrive par une notification ou sur
+       Alertes / Neige à Noël / soutien et compte ; au plus PUB.ouvParJour par jour ; 3 min d'écart avec toute autre pub (même d'un
+       démarrage à l'autre). Pas chargée en PUB.ouvAttente ms : elle n'est pas montrée par-dessus la météo, mais gardée et montrée au
+       retour dans l'appli après PUB.retourMin d'absence (22/12, accord de Raph) ; valable PUB.ouvValide (règle de Google : 4 h). */
 /* soutien actif (gardé dans le navigateur par SOUT) : relu à chaque décision de pub, pour qu'un soutien pris en cours de visite coupe aussitôt les pubs */
 const SANS_PUB = () => { try { const x = JSON.parse(localStorage.getItem('embellie-soutien')); return !!(x && x.jusqu_au && Date.parse(x.jusqu_au) > Date.now()); } catch (e) { return false; } };
 const PUB = {
@@ -56,7 +57,7 @@ const PUB = {
      changement de page après 3 min d'utilisation, la 2de après 10 min ; images seulement (réglé dans les blocs AdMob) ;
      aucune pub, de quelque sorte, pendant la toute première utilisation de l'appli. seuils[n] = délai depuis le lancement
      pour la (n+1)e pub entre deux pages du jour. */
-  ecart: 3 * 60e3, seuils: [3 * 60e3, 10 * 60e3], ouvParJour: 1, ouvAttente: 4000,
+  ecart: 3 * 60e3, seuils: [3 * 60e3, 10 * 60e3], ouvParJour: 1, ouvAttente: 4000, retourMin: 30e3, ouvValide: 3.9 * 36e5,
 };
 PUB.parJour = PUB.seuils.length;
 const NATIF = (() => {
@@ -208,39 +209,65 @@ const NATIF = (() => {
   const prepare = () => pubEssai().then(es => appel('AdMob', 'prepareInterstitial', { adId: es ? PUB.essai[OS] : PUB[OS], isTesting: es }))
     .then(() => { pubChargee = true; }, () => { pubChargee = false; setTimeout(() => pubPrete && !pubChargee && prepare(), 120e3); });
   const jour = () => new Date().toISOString().slice(0, 10);
-  /* compteur des pubs (page privée + Google Analytics) : type ouverture / page1 / page2, étape occasion / affichee / pas_prete */
+  /* compteur des pubs (page privée + Google Analytics) : type ouverture / page1 / page2, étape occasion / affichee / pas_prete (entre deux pages) ;
+     à l'ouverture : trop_lente (gardée pour le retour), refusee (Google n'a pas de pub ou erreur), retour (affichée au retour, comptée aussi dans affichee) */
   const pubEv = (type, etape) => { try { MESURE.ev('pub', { type, etape, os: OS }); } catch (e) {} };
   const vue = t => { derniere = pubVue = t; garde('pub-derniere', t); };
-  /* pub à l'ouverture : tentée une fois, au démarrage, juste après le consentement */
-  const ouvTente = () => { const t = Date.now(), j = jour(), c = lit('pub-ouv', {}), n = lit('appli-note', {}), dl = lit('pub-derniere', 0);
-    if (SANS_PUB() || (n.ouv || 0) < 2 || touche || /alertes|noel/.test(location.hash) || (c.d === j ? c.n : 0) >= PUB.ouvParJour || t - dl < PUB.ecart) return Promise.resolve(false);
+  /* pages sans pub : alertes, Neige à Noël, soutien et compte (adresse en #… ou en /…) */
+  const pubHors = () => /[/#](alertes|noel|soutenir|soutien|mon-soutien|conditions-soutien|compte)/.test(location.pathname + location.hash);
+  const pubLibre = () => document.visibilityState === 'visible' && !pubHors() && !document.querySelector('[aria-modal="true"],dialog[open]');
+  /* pub à l'ouverture. ouvCharge : chargement en cours ou fini (promesse) ; ouvPrete : heure à laquelle elle est prête (0 : aucune) */
+  let ouvCharge = null, ouvPrete = 0, cache = 0;
+  const ouvPermis = t => { const c = lit('pub-ouv', {});
+    return PUB.actif && !SANS_PUB() && (lit('appli-note', {}).ouv || 0) >= 2 && !(touche && t - touche < 120e3) && !pubHors()
+      && (c.d === jour() ? c.n : 0) < PUB.ouvParJour && t - lit('pub-derniere', 0) >= PUB.ecart; };
+  const ouvLance = () => ouvCharge || (ouvCharge = pubEssai().then(es => appel('AdMob', 'loadAppOpen', { adId: es ? PUB.ouvEssai[OS] : PUB.ouv[OS] }))
+    .then(() => { ouvPrete = Date.now(); }));
+  const ouvMontre = () => { const t = Date.now(), j = jour(), c = lit('pub-ouv', {}); ouvPrete = 0;
+    garde('pub-ouv', { d: j, n: (c.d === j ? c.n : 0) + 1 }); vue(t); pubEv('ouverture', 'affichee');
+    return appel('AdMob', 'showAppOpen').then(() => true, e => { console.warn('appli : pub à l’ouverture', e); return false; }); };
+  /* au démarrage, une fois le consentement vérifié : montrée si elle est prête à temps, sinon gardée pour le retour */
+  const ouvTente = () => { if (!ouvPermis(Date.now()) || touche) return Promise.resolve(false);
     pubEv('ouverture', 'occasion');
-    return pubEssai().then(es => Promise.race([appel('AdMob', 'loadAppOpen', { adId: es ? PUB.ouvEssai[OS] : PUB.ouv[OS] }),
-      new Promise((_, ko) => setTimeout(() => ko(new Error('pub à l’ouverture trop lente')), PUB.ouvAttente))]))
-      .then(() => { const v = Date.now();
-        if (SANS_PUB() || v - debut > PUB.ouvAttente + 6000 || touche || document.visibilityState !== 'visible' || /alertes|noel/.test(location.hash) || document.querySelector('[aria-modal="true"],dialog[open]')) return false;
-        garde('pub-ouv', { d: j, n: (c.d === j ? c.n : 0) + 1 }); vue(v); pubEv('ouverture', 'affichee');
-        return appel('AdMob', 'showAppOpen').then(() => true); })
-      .catch(e => { console.warn('appli : pub à l’ouverture', e); pubEv('ouverture', 'pas_prete'); return false; }); };
-  const consentement = () => !PUB.actif ? Promise.resolve() : appel('AdMob', 'requestConsentInfo', {})
-    .then(c => c && c.status === 'REQUIRED' && c.isConsentFormAvailable ? appel('AdMob', 'showConsentForm') : c)
-    .then(c => { pubOptions = !!(c && c.privacyOptionsRequirementStatus === 'REQUIRED');
-      if (c && c.canRequestAds === false) return;
-      return appel('AdMob', 'initialize', { initializeForTesting: false })
-        /* pubs vidéo sans le son au départ (demande de Raph, 18/12) : la personne peut toujours le remettre dans la pub */
-        .then(() => appel('AdMob', 'setApplicationMuted', { muted: true }).catch(e => console.warn('appli : pub sans son', e)))
-        .then(() => { pubPrete = true; return ouvTente().then(() => prepare()); }); })
-    .catch(e => console.warn('appli : publicité', e));
+    let fini = false;
+    return new Promise(ok => { const fin = x => { if (!fini) { fini = true; ok(x); } };
+      setTimeout(() => { if (!fini) { pubEv('ouverture', 'trop_lente'); fin(false); } }, PUB.ouvAttente);
+      ouvLance().then(() => { if (fini) return;
+        if (Date.now() - debut > PUB.ouvAttente + 6000 || !ouvPermis(Date.now()) || touche || !pubLibre()) { pubEv('ouverture', 'trop_lente'); return fin(false); }
+        fini = true; ouvMontre().then(ok); },
+      e => { console.warn('appli : pub à l’ouverture', e); pubEv('ouverture', 'refusee'); fin(false); }); }); };
+  /* retour dans l'appli : la pub arrivée trop tard au démarrage. Petit délai : une notification touchée doit passer d'abord */
+  document.addEventListener('visibilitychange', () => { const t = Date.now();
+    if (document.visibilityState !== 'visible') { cache = t; return; }
+    if (!cache || t - cache < PUB.retourMin || !ouvPrete) return;
+    setTimeout(() => { const v = Date.now(); if (!ouvPrete) return;
+      if (v - ouvPrete > PUB.ouvValide) { ouvPrete = 0; return; }
+      if (pubPrete && ouvPermis(v) && pubLibre()) { pubEv('ouverture', 'retour'); ouvMontre(); } }, 500); });
+  /* accord déjà donné à une ouverture précédente (« pub-accord ») : la pub se charge pendant que Google revérifie le consentement ;
+     elle n'est montrée qu'après cette vérification */
+  let sdk = null;
+  const initPub = () => sdk || (sdk = appel('AdMob', 'initialize', { initializeForTesting: false })
+    /* pubs vidéo sans le son au départ (demande de Raph, 18/12) : la personne peut toujours le remettre dans la pub */
+    .then(() => appel('AdMob', 'setApplicationMuted', { muted: true }).catch(e => console.warn('appli : pub sans son', e))));
+  const consentement = () => { if (!PUB.actif) return Promise.resolve();
+    const verif = appel('AdMob', 'requestConsentInfo', {});
+    if (lit('pub-accord', false) === true && ouvPermis(Date.now()) && !touche) initPub().then(ouvLance).catch(() => {});
+    return verif.then(c => c && c.status === 'REQUIRED' && c.isConsentFormAvailable ? appel('AdMob', 'showConsentForm') : c)
+      .then(c => { pubOptions = !!(c && c.privacyOptionsRequirementStatus === 'REQUIRED');
+        if (c && c.canRequestAds === false) { garde('pub-accord', false); ouvPrete = 0; return; }
+        garde('pub-accord', true);
+        return initPub().then(() => { pubPrete = true; return ouvTente().then(() => prepare()); }); })
+      .catch(e => console.warn('appli : publicité', e)); };
   ecoute('AdMob', 'interstitialAdDismissed', () => { derniere = Date.now(); pubChargee = false; setTimeout(prepare, 5000); });
   ecoute('AdMob', 'interstitialAdFailedToShow', () => { pubChargee = false; setTimeout(prepare, 60e3); });
   ecoute('AdMob', 'appOpenAdClosed', () => { derniere = Date.now(); garde('pub-derniere', derniere); });
   /* première ouverture : le message de consentement attend que la page soit là ; ensuite, tout de suite (pub à l'ouverture) */
-  setTimeout(consentement, (lit('appli-note', {}).ouv || 0) < 2 ? 4000 : 600);
+  setTimeout(consentement, (lit('appli-note', {}).ouv || 0) < 2 ? 4000 : lit('pub-accord', false) === true ? 50 : 600);
   /* à chaque changement de page : interstitiel si tout le permet */
   setInterval(() => { const a = location.pathname + location.hash; if (a === adresse) return; adresse = a;
     if (noteTente()) return;
     const t = Date.now(), j = jour(), c = lit('pub-jour', {});
-    if (!PUB.actif || SANS_PUB() || !pubPrete || document.visibilityState !== 'visible' || /alertes|noel/.test(location.hash)) return;
+    if (!PUB.actif || SANS_PUB() || !pubPrete || document.visibilityState !== 'visible' || pubHors()) return;
     const nj = c.d === j ? c.n : 0;
     if ((lit('appli-note', {}).ouv || 0) < 2 || nj >= PUB.parJour || t - debut < PUB.seuils[nj] || t - derniere < PUB.ecart || t - lit('pub-derniere', 0) < PUB.ecart || t - touche < 120e3) return;
     if (document.querySelector('[aria-modal="true"],dialog[open]')) return;
@@ -258,7 +285,7 @@ const NATIF = (() => {
     reg: () => Promise.resolve({ pushManager }),
     surJeton: f => suivis.push(f),
     /* pied de page : « Choix publicitaires » (exigé par Google quand le consentement s'applique) */
-    choixPub: () => appel('AdMob', 'showPrivacyOptionsForm').catch(() => {}),
+    choixPub: () => appel('AdMob', 'showPrivacyOptionsForm').catch(() => {}).then(() => { garde('pub-accord', false); ouvPrete = 0; }),   // choix changé : pub déjà chargée jetée, accord revérifié à la prochaine ouverture
     choixPubDispo: () => pubOptions,
     /* fenêtre « Quoi de neuf » : pas juste après le lancement, une notification touchée ou une pub (à l'ouverture ou entre deux pages) */
     calme: () => { const t = Date.now(); return t - debut > 6000 && t - touche > 120e3 && t - pubVue > 90e3 && t - lit('pub-derniere', 0) > 90e3; },
