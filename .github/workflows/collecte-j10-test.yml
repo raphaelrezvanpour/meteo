@@ -1,7 +1,10 @@
-name: Essai collecte jours 8 à 10 au pas de 3 h
+name: Essai collecte (branche jetable essai-j10)
 # Manuel uniquement : collecte complète avec le code d'une branche d'essai (défaut agent-j10-3h), publiée sur la branche jetable essai-j10
 # (pas sur donnees-essai : le site n'est pas touché), sans archive ; cache à part (préfixe j10).
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      code: { description: 'branche du code', default: 'agent-j10-3h' }
 permissions:
   contents: write
 jobs:
@@ -9,7 +12,7 @@ jobs:
     uses: ./.github/workflows/collecte-parallele.yml
     secrets: inherit
     with:
-      code: agent-j10-3h
+      code: ${{ inputs.code }}
       sortie: essai-j10
       precedent: 'donnees-essai donnees'
       archiver: false
