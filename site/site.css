@@ -2892,3 +2892,28 @@ body.cielm .sx-ico,body.cield .sx-ico{color:#fff;filter:drop-shadow(0 1px 2px rg
 .emb-pubh .jnav,.emb-pubh .pnx-x{top:var(--pubh)}
 @media(max-width:900px){.emb-pubh body.cielm:has(.tp-bd) .top{top:calc(var(--pubh) + 56px)}.emb-pubh body.pn-on.cielm:has(.tp-bd) .top{top:calc(var(--pubh) + var(--pnh) + 56px)}
 .emb-pubh .full{height:calc(100dvh - 118px - var(--pubh))}}
+/* ---------- téléphone, 22/12 (Raph) : corrections et plus d'air ---------- */
+/* ligne vent / rafales / pluie du haut : tient sur la largeur (« < 1 » chevauchait « mm ») */
+@media(max-width:430px){.vd-ciel .vm-dl{font-size:13px;gap:6px;justify-content:flex-start}.vd-ciel .vm-dl>span{gap:4px;flex:none}.vd-ciel .vm-dl>i{flex:none}}
+/* tableau des jours : zone pluie à la hauteur de la plus grande barre du jour (--pb), risque et vent séparés */
+.t7j .t7fp:not(.pq):not(.sec):not(.nl7){height:calc(var(--pb,30px) + 22px)}.t7j .t7fp.pc:not(.pq):not(.sec):not(.nl7){height:calc(var(--pb,30px) + 48px)}
+.t7j .t7fp .t7c b{letter-spacing:-.03em}.t7j .t7fp.pc::after{bottom:17px}.t7j .t7fp.pc .t7c{padding-bottom:17px}.t7j .t7fp .t7c small{bottom:1px}
+.t7j .t7fv .t7c{padding-top:22px}.t7j .t7fv .t7lb{top:7px}.t7j .t7fv+.t7fg .t7c{padding-top:18px}
+/* « Près de » : une seule carte prend toute la largeur (image à gauche, texte à droite) */
+.bx-cg>.bx-k:only-child{width:auto;flex:1;display:grid;grid-template-columns:118px minmax(0,1fr);grid-template-rows:auto auto 1fr;column-gap:12px;row-gap:2px;padding:0}
+.bx-cg>.bx-k:only-child>.bx-v{grid-row:1/4;height:100%;min-height:104px}.bx-cg>.bx-k:only-child .bx-vi{height:104px}
+.bx-cg>.bx-k:only-child>.bx-kt,.bx-cg>.bx-k:only-child>.bx-f,.bx-cg>.bx-k:only-child>.bx-s{padding:0 10px 0 0}.bx-cg>.bx-k:only-child>.bx-kt{margin-top:12px}
+/* pied de page : badge « nouveau » décollé du bord */
+@media(max-width:430px){.pd-avis b{margin-left:5px;padding:1px 6px;font-size:10.5px}}
+/* heure par heure : pluie et vent un peu plus espacés */
+.vm-pl>span{height:36px;gap:3px}.vm-vt>span{margin-top:10px}
+/* carte de l'accueil : pendant le chargement, une petite pastille en haut à droite au lieu du message au centre */
+.vm-vign .charge{place-content:start end;padding:12px 12px 0 0;font-size:12px;background:transparent}.vm-vign .charge span{padding:5px 11px;border-radius:14px;background:rgba(6,11,18,.72)}.vm-vign .charge i{display:none}
+@media(max-width:700px){
+  /* plus d'air entre les blocs : heure par heure / Soleil-Lune-Air / carte / prochains jours, et entre les jours */
+  .vm-hh{margin-top:20px}.vm-trio{margin-top:24px}.vm-fete{margin-top:12px}.vm-carte{margin-top:26px}.vm-7{margin-top:32px}.t7jg .t7d+.t7d{margin-top:20px}
+  .vm-trio-m{gap:8px}.vm-trio-m .vm-k{padding:10px 10px 11px}
+  /* un seul style de titre de section, des coins arrondis identiques */
+  .vm-sht h2,.t7tete h2,.ba-h h2,.ba-m>h2{font-size:19px;font-weight:700;letter-spacing:-.01em}
+  .vm-k,.t7d{border-radius:14px}
+}

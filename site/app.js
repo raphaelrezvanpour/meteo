@@ -1637,7 +1637,7 @@ const HeuresM = ({ S: S0 }) => { const ks = MH(), k0 = KN(), S = vueMaint(S0, k0
   return html`<div class="hm"><div class="hmi">${ks.map(k => { const r = S.r[k] || 0, ne = (S.n[k] || 0) > r * .5, g = r, d0 = !HN(k), wet = r >= .1;   // neige : l'eau de l'heure en mm, en violet (18/12 ; avant, des cm)
       return html`<div class=${'hc' + (d0 ? ' d0' : '') + (k === k0 ? ' now' : '') + (wet ? (ne ? ' wn' : ' wr') : '')}><span class="hh2">${k === k0 ? html`<span title=${`Heure en cours, ${jqM(k)}`}>Maint.</span>` : d0 ? court(P(k)) : HN(k) + NB + 'h'}</span>${!VIVE && k - k0 < 7 ? html`<span class="ic-att" style="display:block;width:30px;height:30px;margin:0 auto"/>` : html`<img src=${`img/${S.i[k]}.svg`} alt="" width="30" height="30"/>`}<strong class="ht" style=${`background:${tc(S.tt[k])}`}>${fr(S.t[k])}°</strong>
         <span class=${'hv' + (ne ? ' n' : '')}>${wet ? (g < 1 ? fr(Math.max(.1, Math.round(g * 10) / 10)) : fr(mmh(g))) + NB + 'mm' : S.ra[k] ? html`<span class="mu">averse ?</span>` : ''}</span>
-        <span class="hw"><svg width="11" height="11" viewBox="0 0 14 14" aria-hidden="true" style=${`transform:rotate(${S.a[k] + 180}deg)`}><path d="M7 1.5l4 10-4-2.4-4 2.4z" fill="currentColor"/></svg>${S.w[k]}</span><span class=${'rf' + (S.g[k] >= 70 ? ' r2' : S.g[k] >= 50 ? ' r1' : '')}><i class="rafl">raf.</i>${S.g[k]}</span></div>`; })}
+        <span class="hw"><svg width="11" height="11" viewBox="0 0 14 14" aria-hidden="true" style=${`transform:rotate(${S.a[k] + 180}deg)`}><path d="M7 1.5l4 10-4-2.4-4 2.4z" fill="currentColor"/></svg>${S.w[k]}</span><span class=${'rf' + (S.g[k] >= 70 ? ' r2' : S.g[k] >= 50 ? ' r1' : '')}><i class="rafl">raf.</i> ${S.g[k]}</span></div>`; })}
   </div></div><p class="hleg2">Vent et rafales en km/h</p>`; };
 const Heures = ({ S, t, setT, c }) => { const ks = MH(), PL = { p: ks.some(k => (S.r[k] || 0) >= .1 && !((S.n[k] || 0) > S.r[k] * .5)), n: ks.some(k => (S.r[k] || 0) >= .1 && (S.n[k] || 0) > S.r[k] * .5) }, nu = [], VW = XU(N) * 10; for (let k = 1, a = 0, j = 0; k <= N; k++) if (k === N || HN(k) === 0) { if (j % 2) nu.push([a, k]); a = k; j++; } return html`<div class="ch"><div class="lab"><span style="top:47px">Ciel</span><span style="top:122px">Temp.</span><span style="top:206px">${PL.p && PL.n ? html`Pluie, neige<i><b class="lp">pluie</b> · <b class="ln2">neige</b>, mm</i>` : PL.n ? html`Neige<i><b class="ln2">mm d’eau</b></i>` : html`Pluie<i><b class="lp">mm</b></i>`}</span><span style="top:268px">Vent<i>km/h, rafales</i></span></div>
   <div class="sx"><div class="plot" style=${`min-width:${N * 54}px`}>
@@ -3293,7 +3293,8 @@ const LI = (p, s = 16) => html`<svg width=${s} height=${s} viewBox="0 0 24 24" f
 const P_VENT = '<path d="M3 8h10a2.5 2.5 0 1 0-2.5-2.5M3 12h15a2.5 2.5 0 1 1-2.5 2.5M3 16h8"/>', P_RAF = '<path d="M5 21V4M5 4c4-2 7 2 13 0v8c-6 2-9-2-13 0"/>', P_HUM = '<path d="M12 3.5c3.2 4.2 5.5 7.3 5.5 10a5.5 5.5 0 0 1-11 0c0-2.7 2.3-5.8 5.5-10z"/>', P_NEI = '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5L12 6.5l2.5-2M9.5 19.5l2.5-2 2.5 2"/>';
 const AIR6 = [['#3FBF6B', '#BFE8C9'], ['#9BCB4E', '#DCEDBE'], ['#E9CF3D', '#F5EBB5'], ['#EE9C4A', '#F7D9BB'], ['#E46A7A', '#F3C5CC'], ['#A879C9', '#DFCDEB']];
 // la phrase du jour : ce qui suit la première virgule passe en jaune
-const Phrase = ({ s }) => { const i = s.indexOf(', '); return i < 0 ? s : html`${s.slice(0, i + 1)} <span class="vm-em">${s.slice(i + 2)}</span>`; };
+const Phrase = ({ s }) => { if (MQM.matches) s = s.replace(/\s*\([^)]*\)/g, '');   // téléphone (22/12, Raph) : phrase plus courte, sans « (dissipation vers 11 h) »
+  const i = s.indexOf(', '); return i < 0 ? s : html`${s.slice(0, i + 1)} <span class="vm-em">${s.slice(i + 2)}</span>`; };
 
 // pluie dans l'heure, version ciel (validée) : encart vitré, barres claires d'une seule couleur
 const PHM = ({ c, S, k0, kind }) => { const p = DBG.ph ? fauxPH(DBG.ph === 'neige') : pluie1h(c, S, k0); if (!p || p.sec) return null;
@@ -3526,7 +3527,7 @@ function CielM({ c, S: S0, k0, fav, setFavs, favs, setCity, large, children }) {
       <${ObsL} o=${o} cls="vm-obs"/>
       <p class="vm-h1">${pret ? html`<${Phrase} s=${phrase(S, c, k0)}/>` : html`<span class="vm-skp" aria-label="Chargement"><i/><i/></span>`}</p>
       <${PHM} c=${c} S=${S} k0=${k0} kind=${kind}/>
-      <div class="vm-dl"><span>${LI(P_VENT)}Vent <b>${S.w[k0]}</b>${NB}km/h</span><i/><span>${LI(P_RAF)}Rafales <b>${S.g[k0]}</b></span><i/><span>${LI(P_HUM)}${MM.mot ? html`${MM.mot} <b>${MM.v < 1 ? `<${NB}1` : Math.round(MM.v)}</b>${NB}mm d’ici minuit` : html`<b>Sec</b> d’ici ce soir`}</span>${false && html`<i/><span>${LI(P_NEI)}${lp.replace(/\s*(\d[\d\s\u202f\u00a0]*\s*m)$/, '\u00a0')}<b class="vm-lp">${(lp.match(/(\d[\d\s\u202f\u00a0]*\s*m)$/) || [''])[0]}</b></span>`}</div>
+      <div class="vm-dl"><span>${LI(P_VENT)}Vent <b>${S.w[k0]}</b>${NB}km/h</span><i/><span>${LI(P_RAF)}Rafales <b>${S.g[k0]}</b></span><i/><span>${LI(P_HUM)}${MM.mot ? html`${MM.mot} <b>${MM.v < 1 ? `<${NB}1` : Math.round(MM.v)}</b>${NB}mm ${MQM.matches ? 'ce soir' : 'd’ici minuit'}` : html`<b>Sec</b> d’ici ce soir`}</span>${false && html`<i/><span>${LI(P_NEI)}${lp.replace(/\s*(\d[\d\s\u202f\u00a0]*\s*m)$/, '\u00a0')}<b class="vm-lp">${(lp.match(/(\d[\d\s\u202f\u00a0]*\s*m)$/) || [''])[0]}</b></span>`}</div>
     </div>${large && html`<div class="vd-c">${children}</div>`}</div></div>`;
 }
 
@@ -3858,7 +3859,7 @@ function HeuresV({ S: S0, c, t, setT, grand }) {
     const io = new IntersectionObserver(es => { for (const e of es) { if (e.intersectionRatio >= .99) { if (hp || deja()) continue; clearTimeout(to); to = setTimeout(() => { if (!PDR) try { sessionStorage.setItem('embellie-hplus-attire', '1'); } catch (x) {} setAtt(true); }, 400); } else { clearTimeout(to); if (PDR) setAtt(false); } } }, { threshold: [0, .99] });
     io.observe(b); return () => { io.disconnect(); clearTimeout(to); }; }, [hp]);
   // v2 dépliée : colonnes jusqu'à 44 px pour voir autant d'heures qu'avant malgré la colonne de gauche
-  const CW = Math.max(LW ? 44 : grand ? 50 : 46, lw ? Math.floor((lw - 2 - LW) / ks.length * 10) / 10 : 0), W = ks.length * CW, H = 78, ts = ks.map(k => S.tt[k]), lo = Math.min(...ts), hi = Math.max(...ts), sp = Math.max(4, hi - lo), Y = v => 26 + (H - 34) * (hi - v) / sp;
+  const CW = Math.max(LW ? 44 : grand ? 50 : 46, lw ? Math.floor((lw - 2 - LW) / ks.length * 10) / 10 : 0), W = ks.length * CW, H = MQM.matches ? 64 : 78, ts = ks.map(k => S.tt[k]), lo = Math.min(...ts), hi = Math.max(...ts), sp = Math.max(4, hi - lo), Y = v => 26 + (H - 34) * (hi - v) / sp;
   const pts = ks.map((k, i) => [CW * (i + .5), Y(S.tt[k])]), d = curve(pts);
   // pluie de chaque colonne : l'heure, ou le total des 3 h qui précèdent quand on passe en pas de 3 h
   const pl = ks.map((k, i) => colH(S, i && ks[i - 1] >= k0 ? ks[i - 1] + 1 : k, k)), rmax = Math.max(1.5, ...pl.map(p => p[0]));
@@ -3902,7 +3903,7 @@ function HeuresV({ S: S0, c, t, setT, grand }) {
         ${pts.map((p, i) => html`<circle cx=${p[0]} cy=${p[1]} r="3" fill="#fff" stroke="url(#vmtg)" stroke-width="2"/><text x=${p[0]} y=${p[1] - 9} text-anchor="middle" font-size="14" font-weight="700" fill="#13224A">${fr(S.t[ks[i]])}°</text>`)}</svg>`)}
       ${RW(LG(IC2.p, plN ? 'Pluie, neige (mm)' : 'Pluie (mm)', plN ? 'Pluie, neige' : 'Pluie'), html`<div class="vm-row vm-pl" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${pl.map(([r, ne]) => html`<span>${r >= .1 && html`<b class=${ne ? 'ne' : ''}>${fr(Math.round(r * 10) / 10)}</b>`}<i class=${ne ? 'ne' : ''} style=${`height:${r >= .1 ? Math.max(3, Math.round(4 + 24 * Math.min(1, r / rmax))) : 2}px;${r >= .1 ? '' : 'background:#E3E8EF'}`}/></span>`)}</div>`)}
       ${(x => x && RW(LG(null, 'Risque de pluie', 'Risque'), x))(pp && ks.some(k => PR[k] != null && PR[k] >= 10 && Math.round(PR[k] / 10) * 10 <= 80) && html`<div class="vm-row vm-pp" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => { const p = PR[k]; return html`<span>${p == null || p < 10 || Math.round(p / 10) * 10 > 80 ? '' : html`<b class=${p >= 60 ? 'p3' : p >= 30 ? 'p2' : 'p1'}>${Math.round(p / 10) * 10}${NB}%</b>`}</span>`; })}</div>`)}
-      ${RW(LG(IC2.v, 'Vent et rafales', 'Vent'), html`<div class="vm-row vm-vt" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => html`<span><span class="nw"><${Fl} a=${S.a[k]}/>${S.w[k]}</span>${S.g[k] >= 50 ? html`<b class=${S.g[k] >= 70 ? 'g2' : ''}><i class="rafl">raf.</i>${S.g[k]}</b>` : html`<small><i class="rafl">raf.</i>${S.g[k]}</small>`}</span>`)}</div>`)}</div>
+      ${RW(LG(IC2.v, 'Vent et rafales', 'Vent'), html`<div class="vm-row vm-vt" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => html`<span><span class="nw"><${Fl} a=${S.a[k]}/>${S.w[k]}</span>${S.g[k] >= 50 ? html`<b class=${S.g[k] >= 70 ? 'g2' : ''}><i class="rafl">raf.</i> ${S.g[k]}</b>` : html`<small><i class="rafl">raf.</i> ${S.g[k]}</small>`}</span>`)}</div>`)}</div>
       ${HPV2 && HPLUS && hp ? html`<${HpPlus2} S=${S} c=${c} ks=${ks} CW=${CW} LW=${LW} grand=${grand} SEL=${HPM === 2 ? fch : null}/>` : XL && html`<div class="vm-plus" id="vm-plus">${XL.map(l => html`<div class="vm-xl"><span class="vm-xn">${l.n}<small>${l.u}</small></span></div><div class=${'vm-row vm-x' + (l.k ? ' ' + l.k : '')} style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${l.c}</div>`)}</div>`}
     </div></div></div>
     ${HPM === 2 && HPLUS && hp && html`<div class="hp-ch" role="group" aria-label="Données à afficher">${FAMS.map(([k, t]) => html`<button type="button" class="hp-c" aria-pressed=${!!fch[k]} onClick=${() => choix(k)}>${fch[k] && html`<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 5.2 4.2 7.4 8 2.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`}${t}</button>`)}</div>`}
@@ -5214,7 +5215,8 @@ const Tab7 = ({ L, nu, z, tr, k, al, mt, mo, bd, jn, nm }) => { const N = L.leng
     const q = cl(n, 0, N - 1); setFo(q); if (sel != null) setSel(q); const b = ov.current && ov.current.children[q]; if (b) b.focus(); };
   // dégradé de gauche à droite, à la couleur de chaque point (un dégradé vertical « userSpaceOnUse » se dérègle dans Chrome avec un trait d'épaisseur constante)
   const gr = html`<linearGradient id=${g} x1="0" x2="1" y1="0" y2="0">${L.map((o, i) => html`<stop offset=${N > 1 ? i / (N - 1) : 0} stop-color=${ech7(ECF, o.t)}/>`)}</linearGradient>`;
-  return html`<div class="t7fw" ref=${wr}><div class="t7fr" role="table" aria-label=${al} style=${`--n:${N}`}>
+  const pb = Math.max(12, ...L.map(o => o.R >= .2 ? Math.round(4 + 26 * Math.min(1, Math.sqrt(o.R / Math.max(1, o.st) / 3))) : 0));   // hauteur de la plus grande barre de pluie du jour (22/12 : la zone pluie ne réserve plus 30 px pour une barre de 0,4 mm)
+  return html`<div class="t7fw" ref=${wr}><div class="t7fr" role="table" aria-label=${al} style=${`--n:${N};--pb:${pb}px`}>
     ${R('t7fh', 'Heure', L.map((o, i) => html`<span role="columnheader" class=${cc(i)}>${o.h}${NB}h${i === im && html`<span class="vh"> (en ce moment)</span>`}</span>`))}
     ${R('t7fi', 'Temps', L.map((o, i) => { const n = JN7(o.im, nt[i]), rk = rk7(o), ic = html`<${Ic} n=${n} s=${40} a=${(CIEL[n] || '') + (rk ? `, risque de ${rk === 'n' ? 'neige' : 'pluie'} ${rq7s(o)}${NB}%` : '')} v=${o.gu >= VF}/>`;
       return C(i, rk ? html`<span class="t7ri">${ic}${RK7[rk]}</span>` : ic); }))}
@@ -5226,17 +5228,17 @@ const Tab7 = ({ L, nu, z, tr, k, al, mt, mo, bd, jn, nm }) => { const N = L.leng
       return C(i, y ? html`<b style=${`color:${ct}`}>${mm7(o)}</b><i style=${`height:${Math.round(4 + 26 * Math.min(1, Math.sqrt(iv / 3)))}px;background:${cb};opacity:${opq7(o)}`}/>${q != null && html`<small><span class="vh">risque </span>${q}${NB}%</small>`}${o.ln != null && !LPN1 && html`<span class="t7ln" title=${`Neige dès ${NBm(o.ln)} m`}>${FLK7}<span class="vh">neige dès </span>${NBm(o.ln)}<span class="vh"> m</span></span>`}`
         : rq7s(o) != null ? html`<span class="t7pq">${GT7}<span class="vh">pas de pluie prévue, risque </span>${rq7s(o)}${NB}%</span>` : html`<span class="vh">sec</span>`); })}
       ${sec && html`<span class="t7sec" aria-hidden="true">Pas de pluie</span>`}`)}
-    ${R('t7fv', html`Vent <small>km/h</small>`, L.map((o, i) => C(i, html`<span class="nw">${o.a != null && html`<${Fl} a=${o.a}/>`}<b>${o.w}</b></span>${o.gu >= 50 ? html`<b class=${'t7rb' + (o.gu >= 70 ? ' g2' : '')}><i class="rafl">raf.</i>${o.gu}</b>` : html`<small class="t7rf">raf. ${o.gu}</small>`}`)), 1)}
-    ${NL && R('t7fg t7fn', html`Neige dès <small>m</small>`, NL.map((x, i) => C(i, nlC7(x), (x.k === 'n' ? ' t7ns' : x.k === 'm' ? ' t7nm' : '') + (x.a ? ' t7na' : '') + (x.e ? ' t7ne' : ''))), 1)}
-    ${alt && iso && R('t7fg', html`Iso 0 <small>m</small>`, L.map((o, i) => C(i, html`<${Iso7} o=${o} z=${z}/>`)), 1)}
-    ${alt && pr && R('t7fg t7fz', html`Pression <small>hPa</small>`, L.map((o, i) => C(i, o.pm == null ? '–' : Math.round(o.pm))), 1)}</div>
+    ${R('t7fv', html`Vent <small>(km/h)</small>`, L.map((o, i) => C(i, html`<span class="nw">${o.a != null && html`<${Fl} a=${o.a}/>`}<b>${o.w}</b></span>${o.gu >= 50 ? html`<b class=${'t7rb' + (o.gu >= 70 ? ' g2' : '')}><i class="rafl">raf.</i>${o.gu}</b>` : html`<small class="t7rf">raf. ${o.gu}</small>`}`)), 1)}
+    ${NL && R('t7fg t7fn', html`Neige dès <small>(m)</small>`, NL.map((x, i) => C(i, nlC7(x), (x.k === 'n' ? ' t7ns' : x.k === 'm' ? ' t7nm' : '') + (x.a ? ' t7na' : '') + (x.e ? ' t7ne' : ''))), 1)}
+    ${alt && iso && R('t7fg', html`Iso 0 <small>(m)</small>`, L.map((o, i) => C(i, html`<${Iso7} o=${o} z=${z}/>`)), 1)}
+    ${alt && pr && R('t7fg t7fz', html`Pression <small>(hPa)</small>`, L.map((o, i) => C(i, o.pm == null ? '–' : Math.round(o.pm))), 1)}</div>
     <div class="t7ov" ref=${ov} style=${`--n:${N}`} onPointerLeave=${e => e.pointerType === 'mouse' && !pin && sel != null && ferme()}>${L.map((o, j) => html`<button type="button" class=${'t7ob' + (sel === j ? ' on' : '')} tabindex=${j === (sel ?? fo) ? 0 : -1}
       aria-label=${`Détail de ${o.h}${NB}h`} aria-expanded=${sel === j} aria-controls=${bid} onPointerMove=${e => e.pointerType === 'mouse' && !pin && sel !== j && Date.now() - tf.current > 400 && setSel(j)} onClick=${() => vise(j)} onKeyDown=${e => clav(e, j)}/>`)}</div>
     <div class=${'t7bu' + (pin ? ' pin' : '')} id=${bid} ref=${bu} role="group" aria-label=${sel != null ? `Détail : ${jn}, ${L[sel].h}${NB}h` : undefined} hidden=${sel == null}>${sel != null && html`<${Det7} o=${L[sel]} n=${JN7(L[sel].im, nt[sel])} z=${z} b=${bd && bd[sel]} jn=${jn}/>
       <button type="button" class="t7bx" aria-label="Fermer le détail" onClick=${() => { const j = sel; ferme(1); const b = ov.current && ov.current.children[j]; if (b) b.focus(); }}>×</button>`}</div></div>${(iso || pr) && html`<button type="button" class="t7alt" aria-expanded=${alt} onClick=${() => setAlt(x => !x)}>${iso ? 'Altitude et pression' : 'Pression'} <span aria-hidden="true">${alt ? '▴' : '▾'}</span></button>`}`; };
 // légende du tableau : repliée derrière « Comment lire ce tableau ? » (audit du 16/12 : un paragraphe de 17 lignes sur mobile), en courte liste ; rien n'est retiré
 const LEG7SW = c => html`<i class="t7lsw" style=${`background:${c}`} aria-hidden="true"/>`;
-const LEG7 = html`<details class="t7leg t7lg"><summary>Comment lire ce tableau ?</summary><ul>
+const LEG7f = gn => html`<details class="t7leg t7lg"><summary>Comment lire ce tableau ?</summary><ul>
   <li><b>Courbe</b> : température à l’heure indiquée, à la même échelle tous les jours (un degré a partout la même hauteur).</li>
   <li><b>Ressenti</b> (« ress. » sous la température) : température ressentie avec le vent, quand elle est d’au moins 3° plus froide.</li>
   <li>${LEG7SW('#4E8FEA')}${LEG7SW('#B7A2FF')}<b>Barres</b> : pluie (bleu) ou neige (lavande) sur le créneau, en mm d’eau, plus pâles quand elle est peu probable ; risque en % quand il est incertain.</li>
@@ -5248,7 +5250,7 @@ const LEG7 = html`<details class="t7leg t7lg"><summary>Comment lire ce tableau ?
   ${NUV === 'a' && html`<li>${LEG7SW('#7D8696')}${LEG7SW('#AEBCD3')}<b>Nuages</b> : part du ciel couverte ; foncé, les nuages qui cachent le soleil (bas et moyens), clair, le voile d’altitude qui le laisse passer.</li>`}${NUV === 'b' && html`<li><b>Nuages hauts, moyens, bas</b> : part du ciel couverte par chaque étage, en % ; plus la case est foncée, plus l’étage est couvert. Les nuages hauts (voiles d’altitude) laissent passer le soleil.</li>`}
   <li>${LEG7SW('#F0F2F8')}${LEG7SW('#FFF3DD')}<b>Colonnes</b> : teintées la nuit ; dorée pour le créneau en cours.</li>
   <li><b>Zone pâle autour de la courbe</b> : fourchette selon les modèles, montrée quand ils s’écartent d’au moins 3${NB}°C.</li>
-  <li>Touche une colonne (ou passe la souris) pour le détail du créneau.</li></ul></details>`;
+  <li>Touche une colonne (ou passe la souris) pour le détail du créneau.</li>${gn && html`<li><b>Heures intermédiaires</b> : ${gn}</li>`}</ul></details>`;   // gn : note sur les modèles (gfs7), sous le tableau jusqu'au 22/12
 // jours 8 à 10 que le mélange de modèles ne couvre pas (collecte ancienne ou échéance manquante) : une ligne par jour, tendance seulement (mini, maxi, cumul, écart entre les scénarios de l'ensemble)
 const TendJ = ({ T }) => html`<div class="t7d t7td">${T.map(o => { const t = o.t; return html`<div class="t7jh t7th"><span class="t7jd"><b>${MAJ(o.p.j)} ${o.p.d}</b><small class="t7f"><i style="background:#D9653B"/>tendance</small></span>
   <span class="t7jx">${t ? html`${t.x}${t.sp != null && isFinite(t.sp) && html` <span class="t7sp">· écart entre scénarios ±${NB}${t.sp}°</span>`}` : 'Pas de prévision disponible pour ce jour'}</span>
@@ -5575,7 +5577,7 @@ function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.
       <p class="t7sep">Au-delà d’une semaine, la prévision est moins sûre</p>${JX.map((d, k) => jour(d, 7 + k))}
       ${T.length > 0 && html`<p class="t7tc"><b>${lT}${NB}:</b> simple tendance (modèle américain GFS et son ensemble), sans le détail des heures ni le vent.</p><${TendJ} T=${T}/>`}</div></div>
     <button type="button" class=${'t7plus' + (ouv ? ' ouv' : '')} ref=${bRef} aria-expanded=${ouv} aria-controls=${id} onClick=${bascule}>${ouv ? 'Replier sur 3 jours' : 'Voir les 10 prochains jours'}${CHV}</button>
-    ${LEG7}${(() => { const g = gfs7(D8, L); return g && html`<p class="t7leg t7gfs">${g}</p>`; })()}</section>`; }
+    ${LEG7f(gfs7(D8, L))}</section>`; }
 /* ---------- « le fil des 10 jours » : une seule vue continue qu'on fait glisser du doigt, comme un météogramme grand public ----------
    Au-dessus : un résumé des jours, compact et cliquable (toucher un jour fait glisser le fil jusqu'à lui). Une « tête de lecture » fixe, au tiers
    gauche, lit en clair le créneau visé : on explore en glissant, sans rien ouvrir. Mêmes créneaux que le tableau (pasN : 3 h jusqu'au 7e jour, puis 6 h),
