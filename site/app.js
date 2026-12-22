@@ -1065,7 +1065,7 @@ const CARTE_LENTE = { v: (() => { try { const c = document.createElement('canvas
 // garde-fou (21/12, iPhone) : la page qui s'est fermée toute seule pendant l'animation de la carte (Safari qui la tue faute de mémoire, puis la recharge)
 // ne relance plus l'animation pendant 3 jours sur cet appareil : la carte reste sur l'heure actuelle (comme « réduire les animations »), au lieu de recharger en boucle.
 // Témoin écrit toutes les 2 s pendant l'animation, effacé quand la page se ferme normalement ou passe en arrière-plan.
-const ANIM_VIE = (() => { const K = 'embellie-anim-vie', KO = 'embellie-anim-ko'; let ko = 0;
+const ANIM_VIE = (() => { const K = 'embellie-anim-vie', KO = 'embellie-anim-ko2'; let ko = 0;
   try { const v = +localStorage.getItem(K) || 0; if (v && Date.now() - v < 2e4) { localStorage.setItem(KO, String(Date.now())); } localStorage.removeItem(K); ko = +localStorage.getItem(KO) || 0; } catch (e) {}
   if (ko && Date.now() - ko < 3 * 864e5) CARTE_LENTE.v = true;
   const efface = () => { try { localStorage.removeItem(K); } catch (e) {} }; addEventListener('pagehide', efface); document.addEventListener('visibilitychange', () => { if (document.hidden) efface(); });

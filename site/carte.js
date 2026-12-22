@@ -21,12 +21,13 @@ const b64o = s => { const t = atob(s), n = t.length, u = new Uint8Array(n); for 
 // sans OffscreenCanvas (vieux navigateurs), ou si les décodages y échouent tous, on garde l'ancien chemin (image décodée par createImageBitmap, envoyée d'un bloc)
 const WSRC = `onmessage = async e => { const m = e.data; try {
   if (m.op === 'lot') { const j = JSON.parse(await m.b.text()), L = []; for (const k in j) { const t = atob(j[k]), n = t.length, u = new Uint8Array(n); for (let i = 0; i < n; i++) u[i] = t.charCodeAt(i); L.push([+k, new Blob([u], { type: 'image/webp' })]); } postMessage({ id: m.id, L }); return; }
-  const O = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }; if (m.rs) { O.resizeWidth = m.rs[0]; O.resizeHeight = m.rs[1]; O.resizeQuality = 'medium'; }
+  const O = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }; if (m.rs) { O.resizeWidth = m.rs[0]; if (m.rs[1]) O.resizeHeight = m.rs[1]; O.resizeQuality = 'medium'; }
   const im = await (m.cr ? createImageBitmap(m.b, m.cr[0], m.cr[1], m.cr[2], m.cr[3], O) : createImageBitmap(m.b, O)), w = im.width, h = im.height, c = new OffscreenCanvas(w, h), x = c.getContext('2d', { willReadFrequently: true });
   x.drawImage(im, 0, 0); im.close(); const d = x.getImageData(0, 0, w, h).data; let px; if (m.c === 4) px = new Uint8Array(d.buffer); else { px = new Uint8Array(w * h); for (let i = 0, j = 0; i < px.length; i++, j += 4) px[i] = d[j]; }
   postMessage({ id: m.id, w, h, px }, [px.buffer]); } catch (x) { postMessage({ id: m.id, err: String(x && x.message || x) }); } };`;
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || /[?&]iosmem=1(&|$)/.test(location.search);   // ?iosmem=1 : réglages iPhone sur un ordinateur (essais)
 let WK = (() => { try { if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined' || /[?&]sansworker=1(&|$)/.test(location.search)) return null;
-  const u = URL.createObjectURL(new Blob([WSRC], { type: 'text/javascript' })), P = { w: [], n: [], cb: new Map(), id: 0, ok: 0, ko: 0 }, nw = Math.max(1, Math.min(2, (navigator.hardwareConcurrency || 2) - 1));   // un cœur laissé au fil principal
+  const u = URL.createObjectURL(new Blob([WSRC], { type: 'text/javascript' })), P = { w: [], n: [], cb: new Map(), id: 0, ok: 0, ko: 0 }, nw = IOS ? 1 : Math.max(1, Math.min(2, (navigator.hardwareConcurrency || 2) - 1));   // un cœur laissé au fil principal
   for (let i = 0; i < nw; i++) { const w = new Worker(u); w.onmessage = e => { const m = e.data, c = P.cb.get(m.id); if (!c) return; P.cb.delete(m.id); P.n[i]--; c(m); };
     w.onerror = () => { for (const [id, c] of P.cb) if (c.w === i) { P.cb.delete(id); P.n[i]--; c({ err: 'worker' }); } }; P.w.push(w); P.n.push(0); } return P; } catch (e) { return null; } })();
 // message au worker le moins chargé ; réponse { err } ou le résultat
@@ -35,10 +36,13 @@ const wEnvoie = m => new Promise(ok => { const P = WK; let i = 0; for (let k = 1
 // sont refaites à chaque image dessinée (les plus urgentes d'abord) ; mémoire bornée (DECMAX octets, les moins récemment utilisées partent)
 // iPhone et iPad (21/12) : Safari ferme la page qui dépasse sa mémoire (« Un problème est survenu à plusieurs reprises », l'appli recharge en boucle
 // quand la carte animée est à l'écran) : moins d'heures gardées décodées et moins de textures d'avance ; ailleurs, rien ne change
-const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// iPhone et iPad (22/12, vidéo pour Apple : en Prévision la page se rechargeait et l'animation revenait en arrière) : une image de nuages ou de pluie ouverte en entier pèse
+// 23 à 25 Mo, trois fois pendant son décodage, et jusqu'à 4 se décodaient ensemble. Maintenant : un seul décodage à la fois, et images réduites en largeur (RLARG ; nuages
+// à 750 px comme en mode Observé, pluie à 1500 px comme le radar), soit ≈ 5,6 Mo par heure au lieu de 13. Hauteur en proportion : les panneaux empilés gardent leur place
+const RLARG = IOS ? { nuages: 750, pluie: 1500, vent: 600 } : {};
 const DEC = new Map(), DECA = {}, DECMAX = IOS ? 4e7 : 12e7; let DECO = 0, DECN = 0;
 const decB = (id, b, o, ko) => { const e = DEC.get(id); if (e && e.b === b) { e.vu = performance.now(); return e; } if (e) { DECO -= e.px.length; DEC.delete(id); }
-  if (!WK || !b || DECA[id] || DECN >= 2 * WK.w.length) return null; DECA[id] = 1; DECN++;
+  if (!WK || !b || DECA[id] || DECN >= (IOS ? 1 : 2 * WK.w.length)) return null; DECA[id] = 1; DECN++;
   wEnvoie(Object.assign({ op: 'img', b, c: 1 }, o)).then(m => { DECN--; delete DECA[id]; const P = WK;
     if (m.err) { if (P) { P.ko++; if (!P.ok && P.ko >= 4) { WK = null; console.warn('Embellie : décodage hors du fil principal indisponible (' + m.err + '), ancien chemin'); } } if (ko) ko(m.err); dit(); return; }
     if (P) P.ok++; const v = { w: m.w, h: m.h, px: m.px, b, vu: performance.now() }; DEC.set(id, v); DECO += v.px.length;
@@ -248,7 +252,7 @@ const dirsL = L => L === 'ciel' ? ['nuages', 'pluie', 'temp'] : L === 'pluie' ||
 // texture de l'image id entièrement envoyée à la carte graphique par l'une des cartes de la page ?
 const gpu = id => { for (const c of DB.cartes) { const o = c.tx && c.tx[id]; if (o && !o.px) return true; } return false; };
 // heure h de la couche dir décodée (octets bruts) ou null en attendant (décodage demandé) ; image illisible : voir illisible
-const decH = (dir, h) => decB(dir + h, brut[dir + h], null, e => illisible(dir, h, e));
+const decH = (dir, h) => decB(dir + h, brut[dir + h], RLARG[dir] ? { rs: [RLARG[dir]] } : null, e => illisible(dir, h, e));
 // image illisible : nouveaux essais, puis paquet rechargé une fois, puis heure manquante
 const illisible = (dir, h, e) => { const id = dir + h, n = DB.ie[id] = (DB.ie[id] || 0) + 1;
   if (n >= 3) { const c = Math.floor((h - 1) / LOT); if (/^(nuages|pluie|temp|vent)$/.test(dir) && !DB.rl[id]) { DB.rl[id] = 1; DB.ie[id] = 0; delete brut[id]; delete DB.ask[dir + c]; } else DB.mq[id] = 1; console.warn('Embellie : image ' + id + ' illisible', e); } setTimeout(dit, 300); };
@@ -290,7 +294,7 @@ function lot(dir, c) { const id = dir + c; if (c < 0 || c * LOT + 1 > DB.nh) ret
     () => { if (DB.ask[id] !== o) return; o.manque = Date.now(); H.forEach(k => { if (!brut[k]) DB.mq[k] = 1; }); dit(); setTimeout(dit, REPOS + 100); })); }
 // image décodée (ImageBitmap) de l'heure h, ou null en attendant ; image illisible : nouveaux essais, puis paquet rechargé une fois, puis heure manquante
 function image(dir, h) { const id = dir + h, q = DB.im[id]; if (q) { q.vu = performance.now(); return q.b; } if (!brut[id] || DB.mq[id]) return null; const o = DB.im[id] = { b: null, vu: performance.now() };
-  bmp(brut[id]).then(b => { if (DB.im[id] !== o) { b.close(); return; } o.b = b; delete DB.ie[id]; dit(); }, e => { if (DB.im[id] === o) delete DB.im[id]; illisible(dir, h, e); });
+  (RLARG[dir] ? createImageBitmap(brut[id], { colorSpaceConversion: 'none', premultiplyAlpha: 'none', resizeWidth: RLARG[dir], resizeQuality: 'medium' }) : bmp(brut[id])).then(b => { if (DB.im[id] !== o) { b.close(); return; } o.b = b; delete DB.ie[id]; dit(); }, e => { if (DB.im[id] === o) delete DB.im[id]; illisible(dir, h, e); });
   const L = Object.keys(DB.im).filter(k => DB.im[k].b), IM = IOS ? 4 : 14; if (L.length > IM) { L.sort((a, b) => DB.im[a].vu - DB.im[b].vu).slice(0, L.length - IM).forEach(k => { DB.im[k].b.close(); delete DB.im[k]; }); } return null; }
 // relevés des stations en carte : obsc.json puis ses images (relu à chaque demande s'il a plus de 10 min : un nouveau passage du radar l'a peut-être remplacé)
 function chargeObsC() { if (OBCP && !(OBC && Date.now() - OBC.lu > 6e5)) return OBCP; const av = OBCP; return OBCP = prendre('d/obsc.json', { cache: 'no-cache', est: 3e4, lire: jsonDe }).then(j => {
@@ -304,7 +308,9 @@ const un = document.createElement('canvas'); un.width = un.height = 1; const ux 
 const pixel = (b, x, y, k = 0, n = 1) => { const H = b.height / n; ux.drawImage(b, -Math.max(0, Math.min(b.width - 1, Math.floor(x * b.width))), -Math.floor(k * H + Math.max(0, Math.min(H - 1, y * H)))); return ux.getImageData(0, 0, 1, 1).data; };
 let FLX, TER; const FOND = {};
 // textures de données (worker) : bandes de BANDE octets ; décodées d'avance jusqu'à a + DAV, envoyées d'avance jusqu'à a + TAV ; au plus TXMAX textures par carte
-const BANDE = 5e5, DAV = IOS ? 2 : 5, TAV = IOS ? 2 : 3, TXMAX = IOS ? 8 : 18;   // iPhone (22/12) : 8 textures de 25 Mo au plus par carte (12 avant), assez pour la paire affichée (pluie + nuages) et l'heure suivante
+const BANDE = 5e5, DAV = IOS ? 2 : 5, TAV = IOS ? 2 : 3, TXMAX = IOS ? 15 : 18;
+// iPhone (22/12) : 15 = pluie, nuages et température pour 3 heures (a à a + TAV) et les 2 heures visées (cible). Avec 8 (matin du 22/12), la carte en demandait 9 à 15 et effaçait à chaque
+// image des textures qu'elle affichait ou allait afficher, pour les refaire aussitôt : retours en arrière, clignotements et mémoire gaspillée. Ne jamais descendre sous 3 x (TAV + 3)
 // mouvement de la prévision (flux.webp : tuiles de 224 x 140, une par heure ; x = moitié gauche, y = moitié droite, valeur + 128 dans le rouge ; rangées 0 à 69 = pluie,
 // 70 à 139 = nuages), préparé une fois au chargement (prepFlux), en trois temps, pour la pluie et les nuages (PANS) :
 // 1. sens inversés gommés (sensUnique). Quand une averse naît à l'ouest d'une zone de pluie, le flot optique (collecte.py, flux2) croit à un glissement vers l'ouest :
@@ -456,7 +462,9 @@ class Carte {
     if (!q.b) return null;
     // iPhone, iPad (22/12 : la carte Observé faisait recharger la page, mémoire) : tout fond plus grand que 2048 px (hypso.webp, qui n'a pas de version réduite) est réduit une fois pour toutes et l'original libéré
     if (IOS && q.b.width > 2048 && q.b.close) { const c = document.createElement('canvas'); c.width = 2048; c.height = Math.round(2048 * q.b.height / q.b.width); c.getContext('2d').drawImage(q.b, 0, 0, c.width, c.height); if (TER !== q.b) q.b.close(); q.b = c; }
-    let b = q.b; const mx = this.g.getParameter(this.g.MAX_TEXTURE_SIZE); if (b.width > mx) { const c = document.createElement('canvas'); c.width = 2048; c.height = 1280; c.getContext('2d').drawImage(b, 0, 0, 2048, 1280); b = c; } this.tx[nom] = { t: this.tex(b, true) }; return this.tx[nom].t; }
+    let b = q.b; const mx = this.g.getParameter(this.g.MAX_TEXTURE_SIZE); if (b.width > mx) { const c = document.createElement('canvas'); c.width = 2048; c.height = 1280; c.getContext('2d').drawImage(b, 0, 0, 2048, 1280); b = c; } this.tx[nom] = { t: this.tex(b, true) };
+    // iPhone, iPad : fond envoyé à la carte graphique, l'image ouverte (10 Mo) ne sert plus (sauf le terrain, lu au toucher) ; une autre carte la reprendra dans le cache
+    if (IOS && TER !== q.b) { if (q.b.close) q.b.close(); else q.b.width = q.b.height = 0; delete FOND[nom]; } return this.tx[nom].t; }
   // texture de l'heure h (couche dir), ou null en attendant. Avec worker : texture créée vide puis remplie par bandes (pompe) au fil des images ; now : on en a besoin
   // pour cette image (heure affichée, ou heure sautée d'un coup : curseur déplacé à la main) : ce qui manque est envoyé tout de suite
   donnee(dir, h, now = true) { const id = dir + h, o = this.tx[id]; if (o) { o.vu = performance.now(); if (o.px) { if (!now) return null; this.finit(o); } return o.t; }
@@ -670,7 +678,7 @@ let NOBG = 0; const chargeNuagesObs = (L, fl) => { const nL = (L || []).length; 
     const W = 750, H = Math.round(W * 3752 / 1500), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d', { willReadFrequently: true });
     const canal = b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none', resizeWidth: W, resizeHeight: H, resizeQuality: 'medium' }).then(im => { cx.clearRect(0, 0, W, H); cx.drawImage(im, 0, 0); im.close(); const d = cx.getImageData(0, 0, W, H).data, r = new Uint8Array(W * H); for (let i = 0; i < r.length; i++) r[i] = d[i * 4]; return r; }).catch(() => new Uint8Array(W * H));   // image illisible : ciel vide à cette heure plutôt qu'un chargement sans fin
     const px = [], fil = async () => { for (let k; (k = px.length) < Bs.length;) { px[k] = null; px[k] = await canal(Bs[k]); } };   // 3 décodages en parallèle
-    return Promise.all([fil(), fil(), fil(), vfl]).then(x => { NOB = { t: ok.map(f => Date.parse(f.t)), f: ok, dir, cle, px, W, H, fl: x[3] }; dit(); return NOB; }); });
+    return Promise.all([fil(), IOS ? 0 : fil(), IOS ? 0 : fil(), vfl]).then(x => { NOB = { t: ok.map(f => Date.parse(f.t)), f: ok, dir, cle, px, W, H, fl: x[3] }; dit(); return NOB; }); });
   const o = DB.nob = { cle, p }; p.catch(() => null).then(r => { if (!r && DB.nob === o) DB.nob = null; }); return p.catch(() => null); };   // échec : rien de gardé, on réessaiera
 return { Carte, valeur, champ, progres, chargeObsC, obsc: () => OBC, obv: OBV, obsImg, valeurObs, champObs, orage, verglas, piPoids, piPret, prevVit, piVit, radarVit, pi: () => piActif(), chargePi, radar: () => RAD, sat: () => SAT, chargeSat, nobs: () => NOB, nobsChoix, radarPret, boucleRadar: q => { RBOU = q; }, chargeNuagesObs, surRadar: f => { RCB.push(f); if (RAD) f(); return () => { const i = RCB.indexOf(f); if (i >= 0) RCB.splice(i, 1); }; }, chargeRadar() { if (DB.radar) return DB.radar; suiviRadar(); const q = DB.radar = prendre('d/radar.json' + VER, { cache: 'no-cache', est: 4e6, lire: jsonDe, entetes: h => { DB.radarLM = h.get('last-modified') || h.get('etag'); } }).then(o => { if (!o || !o.t || !o.t.length) return;
       /* 22/12 (Raph) : radar limité aux 2 dernières heures (avant la dernière image observée) ; les images plus anciennes ne sont ni gardées ni décodées (mémoire, iPhone) */
