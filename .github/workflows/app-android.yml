@@ -8,7 +8,7 @@ name: Appli Android (version de test)
 on:
   workflow_dispatch:
   push:
-    branches: [app, app-widget]
+    branches: [app]
     paths: ['app/**', '.github/workflows/app-android.yml']
 permissions:
   contents: read
