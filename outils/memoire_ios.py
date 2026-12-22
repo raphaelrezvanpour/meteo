@@ -49,7 +49,7 @@ def tour(nom, neuf):
         if neuf:
             for f in ('app.js', 'carte.js'):
                 corps = open(os.path.join(ICI, 'sonde_ios', f), 'rb').read()
-                cx.route(f'**/{f}*', lambda r, c=corps: r.fulfill(status=200, body=c, headers={'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store'}))
+                cx.route(f'**/{f}*', lambda r, q=None, c=corps: r.fulfill(status=200, body=c, headers={'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store'}))
         p = cx.new_page(); err = []
         p.on('pageerror', lambda e: err.append(str(e)[:150]))
         p.goto('https://embelliemeteo.com/carte', wait_until='domcontentloaded', timeout=90000)
@@ -81,6 +81,6 @@ def tour(nom, neuf):
         if err: print('erreurs JS :', err[:5])
         br.close()
 
-for nom, neuf in (('ANCIEN (en ligne)', False), ('NOUVEAU (corrigé)', True)):
+for nom, neuf in ((('NOUVEAU (corrigé)', True),) if 'neuf' in sys.argv else (('ANCIEN (en ligne)', False), ('NOUVEAU (corrigé)', True))):
     try: tour(nom, neuf)
     except Exception as e: print('échec', nom, e)
