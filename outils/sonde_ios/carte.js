@@ -291,7 +291,7 @@ function lot(dir, c) { const id = dir + c; if (c < 0 || c * LOT + 1 > DB.nh) ret
 // image décodée (ImageBitmap) de l'heure h, ou null en attendant ; image illisible : nouveaux essais, puis paquet rechargé une fois, puis heure manquante
 function image(dir, h) { const id = dir + h, q = DB.im[id]; if (q) { q.vu = performance.now(); return q.b; } if (!brut[id] || DB.mq[id]) return null; const o = DB.im[id] = { b: null, vu: performance.now() };
   bmp(brut[id]).then(b => { if (DB.im[id] !== o) { b.close(); return; } o.b = b; delete DB.ie[id]; dit(); }, e => { if (DB.im[id] === o) delete DB.im[id]; illisible(dir, h, e); });
-  const L = Object.keys(DB.im).filter(k => DB.im[k].b), IM = IOS ? 6 : 14; if (L.length > IM) { L.sort((a, b) => DB.im[a].vu - DB.im[b].vu).slice(0, L.length - IM).forEach(k => { DB.im[k].b.close(); delete DB.im[k]; }); } return null; }
+  const L = Object.keys(DB.im).filter(k => DB.im[k].b), IM = IOS ? 4 : 14; if (L.length > IM) { L.sort((a, b) => DB.im[a].vu - DB.im[b].vu).slice(0, L.length - IM).forEach(k => { DB.im[k].b.close(); delete DB.im[k]; }); } return null; }
 // relevés des stations en carte : obsc.json puis ses images (relu à chaque demande s'il a plus de 10 min : un nouveau passage du radar l'a peut-être remplacé)
 function chargeObsC() { if (OBCP && !(OBC && Date.now() - OBC.lu > 6e5)) return OBCP; const av = OBCP; return OBCP = prendre('d/obsc.json', { cache: 'no-cache', est: 3e4, lire: jsonDe }).then(j => {
     if (!j || !j.t) throw 'vide'; if (OBC && OBC.j.t === j.t && OBC.j.tv === j.tv) { OBC.lu = Date.now(); return OBC; } const q = x => encodeURIComponent(x || '');
@@ -304,7 +304,7 @@ const un = document.createElement('canvas'); un.width = un.height = 1; const ux 
 const pixel = (b, x, y, k = 0, n = 1) => { const H = b.height / n; ux.drawImage(b, -Math.max(0, Math.min(b.width - 1, Math.floor(x * b.width))), -Math.floor(k * H + Math.max(0, Math.min(H - 1, y * H)))); return ux.getImageData(0, 0, 1, 1).data; };
 let FLX, TER; const FOND = {};
 // textures de données (worker) : bandes de BANDE octets ; décodées d'avance jusqu'à a + DAV, envoyées d'avance jusqu'à a + TAV ; au plus TXMAX textures par carte
-const BANDE = 5e5, DAV = IOS ? 3 : 5, TAV = 3, TXMAX = IOS ? 12 : 18;
+const BANDE = 5e5, DAV = IOS ? 2 : 5, TAV = IOS ? 2 : 3, TXMAX = IOS ? 8 : 18;   // iPhone (22/12) : 8 textures de 25 Mo au plus par carte (12 avant), assez pour la paire affichée (pluie + nuages) et l'heure suivante
 // mouvement de la prévision (flux.webp : tuiles de 224 x 140, une par heure ; x = moitié gauche, y = moitié droite, valeur + 128 dans le rouge ; rangées 0 à 69 = pluie,
 // 70 à 139 = nuages), préparé une fois au chargement (prepFlux), en trois temps, pour la pluie et les nuages (PANS) :
 // 1. sens inversés gommés (sensUnique). Quand une averse naît à l'ouest d'une zone de pluie, le flot optique (collecte.py, flux2) croit à un glissement vers l'ouest :

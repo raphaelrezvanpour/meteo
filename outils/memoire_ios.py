@@ -23,7 +23,7 @@ INIT = r"""
   try { localStorage.setItem('embellie-ville', JSON.stringify('c69123')); localStorage.setItem('embellie-choisie', 'true'); localStorage.setItem('embellie-cookies', JSON.stringify('non')); } catch (e) {}
 })();
 """
-LIRE = r"""() => { const T = window.__T, v = [...T.tex.values()]; return { tex: Math.round(v.reduce((a, b) => a + b, 0) / 1e6), ntex: v.length, gros: v.filter(b => b > 3e6).sort((a, b) => b - a).slice(0, 8).map(b => Math.round(b / 1e6)).join(' '), bm: Math.round(T.bmB / 1e6), nbm: T.bm, js: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : -1 }; }"""
+LIRE = r"""() => { const T = window.__T, v = [...T.tex.values()]; return { tex: Math.round(v.reduce((a, b) => a + b, 0) / 1e6), ntex: v.length, gros: (() => { const h = {}; for (const b of v) { const k = Math.round(b / 1e6); if (k >= 3) h[k] = (h[k] || 0) + 1; } return Object.entries(h).sort((a, b) => b[0] - a[0]).map(([k, n]) => n + 'x' + k).join(' '); })(), bm: Math.round(T.bmB / 1e6), nbm: T.bm, js: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : -1 }; }"""
 
 def rss():
     tot = {}
@@ -71,7 +71,7 @@ def tour(nom, neuf):
         for c in couches:
             clic(p, '.lays button', c); mesure('Prévision ' + c)
         clic(p, '.lays button', couches[0])
-        ok = clic(p, 'button', 'Observé'); time.sleep(3)
+        ok = p.evaluate("() => { const b = [...document.querySelectorAll('.clk button, button')].find(b => b.textContent.trim() === 'Observé'); if (b) { b.click(); return b.outerHTML.slice(0, 120); } return false; }"); time.sleep(8)
         oc = p.evaluate("() => [...document.querySelectorAll('.lays button')].map(b => b.textContent.trim())")
         print('Observé :', ok, oc, flush=True)
         for c in oc:
