@@ -2252,9 +2252,11 @@ const QS = new URLSearchParams(location.search), DBG = { ciel: QS.get('ciel'), p
     e.preventDefault(); location.reload(); }, true); })();
 const SOUT = (() => {
   const q = QS.get('soutien'); try { if (q === '0') localStorage.removeItem('embellie-soutien-essai'); else if (q) localStorage.setItem('embellie-soutien-essai', '1'); } catch (e) {}
-  const on = (() => { try { return !!localStorage.getItem('embellie-soutien-essai'); } catch (e) { return false; } })();
+  // appli iPhone qui embarque le paiement du magasin (plugin RevenueCat « Purchases », à partir du 22/12) : soutien affiché d'office (Android : quand ses produits Google Play seront prêts) ;
+  // ailleurs (site, appli Android actuelle), toujours seulement avec ?soutien=1 tant qu'il n'est pas ouvert à tous
+  const on = (() => { try { const C = window.Capacitor; if (NATIF && NATIF.os === 'ios' && C && C.isPluginAvailable && C.isPluginAvailable('Purchases')) return true; } catch (e) {} try { return !!localStorage.getItem('embellie-soutien-essai'); } catch (e) { return false; } })();
   // appli : achats possibles si elle embarque le plugin RevenueCat (version avec le soutien) ; su dès le démarrage, pour le menu, l'encart et la popup
-  if (on && NATIF && window.EMB_IAP === undefined) { try { window.EMB_IAP = !!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Purchases); } catch (e) { window.EMB_IAP = false; } }
+  if (on && NATIF && window.EMB_IAP === undefined) { try { window.EMB_IAP = !!(window.Capacitor && window.Capacitor.isPluginAvailable && window.Capacitor.isPluginAvailable('Purchases')); } catch (e) { window.EMB_IAP = false; } }
   // adresse absolue : sur embelliemeteo.com, les adresses relatives des fetch du site partent vers les fichiers (Cloudflare R2), pas vers le serveur
   const SRV = (/(^|\.)embelliemeteo\.com$/.test(location.hostname) ? location.origin : 'https://embelliemeteo.com');
   const FN = new Set(), dit = () => FN.forEach(f => { try { f(); } catch (e) {} });

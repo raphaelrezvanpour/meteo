@@ -32,7 +32,10 @@ const lib = E => LIB || (LIB = (() => {
   const produit = ch => 'com.embelliemeteo.app.soutien.' + (ch.formule === 'ponctuel' ? 'ponctuel.' + (ch.mois === 12 ? '12m' : ch.mois === 3 ? '3m' : '1m') : ch.formule === 'annuel' ? 'an' : 'mois') + '.' + nP(ch.montant);
   // clés PUBLIQUES du SDK RevenueCat (projet Embellie) : données par le serveur (/api/compte, secrets Lovable), jamais écrites ici
   const RC = mem('sx-rc', { ios: '', android: '' });
-  const iapPret = () => !!(NATIF && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Purchases && RC[NATIF.os]);
+  // plugin natif « Purchases » (RevenueCat) : présent seulement dans les applis qui l'embarquent ; proxy obtenu par registerPlugin (Capacitor 8)
+  const aPU = () => { try { const C = window.Capacitor; return !!(NATIF && C && (C.isPluginAvailable ? C.isPluginAvailable('Purchases') : C.Plugins && C.Plugins.Purchases)); } catch (e) { return false; } };
+  let PUx = null; const PU = () => PUx || (PUx = (window.Capacitor.registerPlugin ? window.Capacitor.registerPlugin('Purchases') : window.Capacitor.Plugins.Purchases));
+  const iapPret = () => !!(aPU() && RC[NATIF.os]);
   window.EMB_IAP = iapPret();
   if (NATIF) SOUT.api('/api/compte').then(r => { if (r.j && r.j.rc) { Object.assign(RC, r.j.rc); keep('sx-rc', r.j.rc); window.EMB_IAP = iapPret(); } });
   const ERR = {
@@ -46,9 +49,22 @@ const lib = E => LIB || (LIB = (() => {
   };
   const err = j => ERR[(j && j.erreur) || ''] || 'Un souci est survenu. Réessaie dans un instant.';
 
+  // RevenueCat configuré une seule fois (anonyme pour lire les prix, puis rattaché au compte Embellie au moment d'acheter ou de restaurer)
+  let RCU = null;
+  const rcPret = async uid => { const Pu = PU();
+    if (RCU === null) { await Pu.configure(uid ? { apiKey: RC[NATIF.os], appUserID: uid } : { apiKey: RC[NATIF.os] }); RCU = uid || ''; }
+    else if (uid && RCU !== uid) { await Pu.logIn({ appUserID: uid }); RCU = uid; }
+    return Pu; };
+  // prix affichés dans l'appli : ceux de l'App Store / Google Play (monnaie et arrondis du magasin), sinon nos montants
+  const PRIX = {}; let prixP = null;
+  const prixMagasin = () => prixP || (prixP = (async () => { try { const Pu = await rcPret((SOUT.ses() || {}).id), ids = [];
+    for (const c of MOIS) ids.push(['SUBSCRIPTION', produit({ formule: 'mensuel', montant: c })]);
+    for (const k of [1, 3, 12]) for (const c of FOIS[k]) ids.push(['NON_SUBSCRIPTION', produit({ formule: 'ponctuel', montant: c, mois: k })]);
+    for (const t of ['SUBSCRIPTION', 'NON_SUBSCRIPTION']) { const r = await Pu.getProducts({ productIdentifiers: ids.filter(x => x[0] === t).map(x => x[1]), type: t });
+      for (const p of (r && r.products) || []) if (p.identifier && p.priceString) PRIX[p.identifier.split(':')[0]] = p.priceString; } } catch (e) {} return PRIX; })());
+  const prixDe = ch => (NATIF && PRIX[produit(ch)]) || eur(ch.montant);
   async function iap(ch) {
-    const Pu = window.Capacitor.Plugins.Purchases, x = SOUT.ses();
-    await Pu.configure({ apiKey: RC[NATIF.os], appUserID: x.id });
+    const x = SOUT.ses(), Pu = await rcPret(x.id);
     // produits achetés directement (pas d'« offre » RevenueCat à tenir à jour) : abonnements, ou achats « une fois »
     const id = produit(ch), r0 = await Pu.getProducts({ productIdentifiers: [id], type: ch.formule === 'ponctuel' ? 'NON_SUBSCRIPTION' : 'SUBSCRIPTION' });
     const pr = ((r0 && r0.products) || []).find(p => p.identifier && p.identifier.split(':')[0] === id);
@@ -172,18 +188,22 @@ const lib = E => LIB || (LIB = (() => {
 .sx-qui img{flex:none;width:56px;height:56px;border-radius:999px;object-fit:cover;object-position:50% 18%;border:3px solid #fff;box-shadow:0 0 0 2px #F5B23A,0 6px 16px rgba(19,34,74,.25)}
 .sx-qui span{padding-top:30px}
 .sx-pub{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:12px 14px;border-radius:14px;background:linear-gradient(180deg,#FFF6DE,#FFEFC7);border:1px solid #F6D58E;font-size:15.5px;line-height:1.4;color:#13224A}
+/* appli : mentions du magasin (abonnement, renouvellement, conditions) et « Restaurer mes achats » */
+.sx-mag{font-size:12.5px;line-height:1.45;color:#5B6680}.sx-mag a{color:#33405C}
+.sx-lien{background:none;border:0;padding:6px 0;font:inherit;font-weight:600;color:#1F4FB8;text-decoration:underline;cursor:pointer}
 .sx-pub i{flex:none;width:36px;height:36px;border-radius:11px;background:linear-gradient(180deg,#FFD06A,#F5B23A);color:#13224A;display:inline-flex;align-items:center;justify-content:center}.sx-qui b{color:#13224A}`;
   if (!document.getElementById('sx-css')) { const st = document.createElement('style'); st.id = 'sx-css'; st.textContent = CSS; document.head.appendChild(st); }
   const PERSO = html`<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c0-4.1 3.4-6.5 7.5-6.5s7.5 2.4 7.5 6.5"/></svg>`;
   const Avant = () => html`<ul class="sx-avb">${SX_AVANT.map(([t, d, b], i) => html`<li>${IC[i] && html`<i aria-hidden="true">${IC[i]}</i>`}<div><b>${t}${b && html`<em>${b}</em>`}</b><span>${d}</span></div></li>`)}</ul>`;
   const OK = html`<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
   const CADENAS = html`<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
-  return { html, useState, useEffect, NB, SOUT, NATIF, go, mem, keep, SX_COEUR, MOIS, FOIS, SUGG, DUREE, rythmeDe, eur, dateL, err, payer, paieMollie, mollieJs, iapPret, PERSO, Avant, OK, CADENAS, SX_NOMS, Tete, IC0 };
+  return { html, useState, useEffect, NB, SOUT, NATIF, go, mem, keep, SX_COEUR, MOIS, FOIS, SUGG, DUREE, rythmeDe, eur, dateL, err, payer, paieMollie, mollieJs, iapPret, PERSO, Avant, OK, CADENAS, SX_NOMS, rcPret, prixMagasin, prixDe, Tete, IC0 };
 })());
 
 // ---------- #soutenir ----------
-P.soutenir = E => { const L = lib(E); const { html, useState, useEffect, SOUT, NATIF, go, mem, keep, SX_COEUR, MOIS, FOIS, SUGG, DUREE, rythmeDe, eur, err, payer, iapPret, Avant, OK, IC0 } = L;
-  return function Soutenir() { E.useSout();
+P.soutenir = E => { const L = lib(E); const { html, useState, useEffect, SOUT, NATIF, go, mem, keep, SX_COEUR, MOIS, FOIS, SUGG, DUREE, rythmeDe, eur, err, payer, iapPret, Avant, OK, IC0, prixMagasin, prixDe, rcPret } = L;
+  return function Soutenir() { E.useSout(); const [, bumpP] = useState(0);
+    useEffect(() => { if (NATIF && iapPret()) prixMagasin().then(() => bumpP(x => x + 1)); }, []);
     const ch0 = mem('sx-choix', null) || {}, [mode, setMode] = useState(ch0.formule === 'ponctuel' ? 'fois' : 'mois');
     const [duree, setDuree] = useState(FOIS[ch0.mois] && ch0.formule === 'ponctuel' ? ch0.mois : 1), liste = mode === 'mois' ? MOIS : FOIS[duree];
     const sugg = mode === 'mois' ? SUGG[1] : SUGG[duree];
@@ -201,12 +221,14 @@ P.soutenir = E => { const L = lib(E); const { html, useState, useEffect, SOUT, N
       <p class="sx-in">Ton soutien paie l’hébergement, les données météo, les nouveautés et les corrections. Embellie reste gratuit pour tout le monde.</p>
       <div class="sx-tog" role="group" aria-label="Type de soutien">${[['mois', 'Chaque mois'], ['fois', 'Une seule fois']].map(([k, t]) => html`<button type="button" aria-pressed=${mode === k} onClick=${() => setMode(k)}>${t}</button>`)}</div>
       ${mode === 'fois' && html`<p style="margin:0 0 8px;font-size:13.5px;font-weight:600">Pour combien de temps${E.NB}?</p><div class="sx-dur" role="group" aria-label="Durée">${[1, 3, 12].map(k => html`<button type="button" aria-pressed=${duree === k} onClick=${() => setDuree(k)}>${DUREE[k]}</button>`)}</div>`}
-      <div class="sx-pal" role="group" aria-label="Montant">${liste.map((c, i) => { const nm = L.SX_NOMS[i + 4 - liste.length] || []; return html`<button type="button" aria-pressed=${m === c} onClick=${() => setM(c)}>${nm[0] && html`<i class="sx-nm">${nm[0]}</i>`}<b>${eur(c)}</b><span>${rythmeDe({ ...ch, montant: c })}</span>${nm[1] && html`<small>${nm[1]}</small>`}${c === sugg && html`<em>Suggéré</em>`}</button>`; })}</div>
+      <div class="sx-pal" role="group" aria-label="Montant">${liste.map((c, i) => { const nm = L.SX_NOMS[i + 4 - liste.length] || []; return html`<button type="button" aria-pressed=${m === c} onClick=${() => setM(c)}>${nm[0] && html`<i class="sx-nm">${nm[0]}</i>`}<b>${prixDe({ ...ch, montant: c })}</b><span>${rythmeDe({ ...ch, montant: c })}</span>${nm[1] && html`<small>${nm[1]}</small>`}${c === sugg && html`<em>Suggéré</em>`}</button>`; })}</div>
       <p class="sx-vert">${OK}<span>${mode === 'fois' ? 'Un seul paiement, rien n’est prélevé ensuite. Tu pourras soutenir à nouveau quand tu veux.' : 'Sans engagement : tu arrêtes quand tu veux, en un clic, depuis « Mon soutien ».'}</span></p>
       <${Avant}/>
-      <button type="button" class="sx-cta" disabled=${occ} onClick=${go2}>${occ ? 'Un instant…' : `Soutenir · ${eur(m)} ${rythmeDe(ch)}`}</button>
+      <button type="button" class="sx-cta" disabled=${occ} onClick=${go2}>${occ ? 'Un instant…' : `Soutenir · ${prixDe(ch)} ${rythmeDe(ch)}`}</button>
       ${e && html`<p class="sx-err" role="alert">${e}</p>`}
       <p class="sx-rs">${NATIF ? `Paiement par ${NATIF.os === 'ios' ? 'l’App Store' : 'Google Play'}.` : 'Paiement sécurisé sur Embellie, par carte, PayPal ou Apple Pay.'}</p>
+      ${NATIF && html`<p class="sx-rs sx-mag">${mode === 'mois' ? `Abonnement mensuel de ${prixDe(ch)}, renouvelé automatiquement chaque mois tant que tu ne l’arrêtes pas, au moins 24${E.NB}h avant la date de renouvellement, depuis ${NATIF.os === 'ios' ? 'les réglages de ton compte Apple (Abonnements)' : 'Google Play (Abonnements)'}. Le paiement est débité sur ton compte ${NATIF.os === 'ios' ? 'Apple' : 'Google'} à la confirmation.` : `Achat unique de ${prixDe(ch)} pour ${ch.mois === 12 ? '1 an' : ch.mois === 3 ? '3 mois' : '1 mois'}, sans renouvellement.`} <a href="#conditions-soutien">Conditions du soutien</a> · <a href="#confidentialite">Confidentialité</a>${NATIF.os === 'ios' ? html` · <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener">Conditions d’utilisation (EULA)</a>` : ''}</p>
+      <p class="sx-rs"><button type="button" class="sx-lien" disabled=${occ} onClick=${async () => { setE(null); setOcc(true); try { const x = SOUT.ses(); const Pu = await rcPret(x && x.id); await Pu.restorePurchases(); if (x) { const r = await SOUT.api('/api/soutien', { action: 'synchro-appli' }); if (r.j && r.j.soutien) SOUT.garde({ soutien: r.j.soutien }); } setE(SOUT.actif() ? 'Ton soutien est bien retrouvé : merci !' : x ? 'Aucun achat à restaurer sur ce compte.' : 'Connecte-toi d’abord à ton compte pour retrouver ton soutien.'); } catch (er) { setE('La vérification n’a pas abouti. Réessaie dans un instant.'); } setOcc(false); }}>Restaurer mes achats</button></p>`}
       ${!SOUT.ses() && html`<p class="sx-rs">Tu créeras ton compte juste après : ton e-mail et un mot de passe, pour retrouver ton soutien sur tous tes appareils.</p>`}</main>`; };
 };
 
@@ -308,7 +330,7 @@ P['mon-soutien'] = E => { const L = lib(E); const { html, useState, useEffect, S
     const appli = s.source === 'apple' || s.source === 'google';
     const action = async (a, fin) => { setE(null); setOk(null); setOcc(true); const r = await SOUT.api(a === 'supprimer' ? '/api/compte' : '/api/soutien', { action: a }); setOcc(false); setConf(null);
       if (!r.j || !r.j.ok) return setE(err(r.j)); if (r.j.etat || r.j.soutien) SOUT.garde({ soutien: r.j.etat || r.j.soutien }); fin && fin(r.j); };
-    const restaurer = async () => { setE(null); setOcc(true); try { const Pu = window.Capacitor.Plugins.Purchases; await Pu.restorePurchases(); const r = await SOUT.api('/api/soutien', { action: 'synchro-appli' }); if (r.j && r.j.soutien) SOUT.garde({ soutien: r.j.soutien }); setOk('Achats vérifiés.'); } catch (er) { setE('La vérification n’a pas abouti.'); } setOcc(false); };
+    const restaurer = async () => { setE(null); setOcc(true); try { const Pu = await L.rcPret((SOUT.ses() || {}).id); await Pu.restorePurchases(); const r = await SOUT.api('/api/soutien', { action: 'synchro-appli' }); if (r.j && r.j.soutien) SOUT.garde({ soutien: r.j.soutien }); setOk('Achats vérifiés.'); } catch (er) { setE('La vérification n’a pas abouti.'); } setOcc(false); };
     const carte = s.actif ? html`<div class="sx-carte"><small>${s.statut === 'annule' ? 'SOUTIEN ARRÊTÉ' : s.statut === 'echec' ? 'PAIEMENT À REGARDER' : 'SOUTIEN ACTIF'}</small><b>${s.montant ? eur(s.montant) + ' ' + rythme : 'Soutien Embellie'}</b>
         <p>${s.renouvele ? `Merci ! Pas de pub sur tous tes appareils. Prochain paiement vers le ${dateL(s.jusqu_au)}.` : `Merci ! Tes avantages durent jusqu’au ${dateL(s.jusqu_au)}.`}${s.statut === 'echec' ? ' Le dernier paiement n’est pas passé : vérifie ta carte.' : ''}</p></div>`
       : s.statut === 'en_attente' ? html`<div class="sx-carte"><small>PAIEMENT EN COURS</small><b>On vérifie ton paiement</b><p>Ça prend en général quelques secondes. <a href="#soutien-merci" style="color:#fff">Actualiser</a></p></div>`
