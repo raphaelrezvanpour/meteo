@@ -229,8 +229,12 @@ const NATIF = (() => {
   const ouvPermis = t => { const c = lit('pub-ouv', {});
     return PUB.actif && !SANS_PUB() && (lit('appli-note', {}).ouv || 0) >= 2 && !(touche && t - touche < 120e3) && !pubHors()
       && (c.d === jour() ? c.n : 0) < PUB.ouvParJour && t - lit('pub-derniere', 0) >= PUB.ecart; };
+  /* 22/12 : 41 % de clics sur la pub d'ouverture, elle surgissait sous le doigt. Dès que la personne touche l'écran, elle n'est plus montrée au lancement
+     (étape « touchee ») ; gardée pour le retour. ouvDelai : temps réel entre le lancement et la pub prête (pret_2s … pret_plus), pour régler la suite */
+  let doigt = 0; for (const ev of ['pointerdown', 'touchstart', 'keydown']) addEventListener(ev, () => { doigt = Date.now(); }, { capture: true, passive: true });
+  const ouvDelai = () => { const d = performance.now() / 1e3, k = [2, 3, 4, 5, 6, 8, 10].find(x => d <= x); pubEv('ouverture', 'pret_' + (k ? k + 's' : 'plus')); };
   const ouvAppel = () => pubEssai().then(es => appel('AdMob', 'loadAppOpen', { adId: es ? PUB.ouvEssai[OS] : PUB.ouv[OS] })).then(() => { ouvPrete = Date.now(); });
-  const ouvLance = () => ouvCharge || (ouvCharge = ouvAppel());
+  const ouvLance = () => ouvCharge || (ouvCharge = ouvAppel().then(ouvDelai));
   /* pub d'ouverture refusée : un seul nouvel essai, 30 s après, pour la montrer au retour dans l'appli */
   let ouvRe = false; const ouvReessaie = () => { if (ouvRe) return; ouvRe = true; setTimeout(() => { if (ouvPermis(Date.now()) && !ouvPrete) ouvAppel().catch(() => {}); }, 30e3); };
   const ouvArrivee = () => { const d = Date.now() - debut; pubEv('ouverture', 'arrivee_' + (d < 6e3 ? '6s' : d < 1e4 ? '10s' : d < 2e4 ? '20s' : 'plus')); };
@@ -245,6 +249,7 @@ const NATIF = (() => {
       setTimeout(() => { if (!fini) { pubEv('ouverture', 'trop_lente'); fin(false); } }, PUB.ouvAttente);
       ouvLance().then(() => { if (fini) { ouvArrivee(); return; }
         if (Date.now() - debut > PUB.ouvAttente + 6000 || !ouvPermis(Date.now()) || touche || !pubLibre()) { pubEv('ouverture', 'trop_lente'); return fin(false); }
+        if (doigt) { pubEv('ouverture', 'touchee'); return fin(false); }
         fini = true; ouvMontre().then(ok); },
       e => { console.warn('appli : pub à l’ouverture', e); pubEv('ouverture', 'refusee'); ouvReessaie(); fin(false); }); }); };
   /* retour dans l'appli : la pub arrivée trop tard au démarrage. Petit délai : une notification touchée doit passer d'abord */
@@ -253,7 +258,7 @@ const NATIF = (() => {
     if (!cache || t - cache < PUB.retourMin || !ouvPrete) return;
     setTimeout(() => { const v = Date.now(); if (!ouvPrete) return;
       if (v - ouvPrete > PUB.ouvValide) { ouvPrete = 0; return; }
-      if (pubPrete && ouvPermis(v) && pubLibre()) { pubEv('ouverture', 'retour'); ouvMontre(); } }, 500); });
+      if (pubPrete && ouvPermis(v) && pubLibre() && doigt < t) { pubEv('ouverture', 'retour'); ouvMontre(); } }, 500); });
   /* accord déjà donné à une ouverture précédente (« pub-accord ») : la pub se charge pendant que Google revérifie le consentement ;
      elle n'est montrée qu'après cette vérification */
   let sdk = null;
