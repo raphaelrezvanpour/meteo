@@ -217,7 +217,7 @@ def en_f4(x, _vu=None):
             if isinstance(v, (np.ndarray, dict, list)): x[i] = en_f4(v)
         return x
     return x
-GFS_TOUT = 288   # h depuis le run GFS : au-delà, le mélange ne lit plus que t et tp, aux heures du GEFS (multiples de 6 h ; tendances au-delà de 10 jours)
+GFS_TOUT = 300   # 22/12 : 288 -> 300, pas de 3 h des jours 8 à 10 (densifie3) même avec un run GFS en retard sur IFS ; h depuis le run GFS : au-delà, le mélange ne lit plus que t et tp, aux heures du GEFS (multiples de 6 h ; tendances au-delà de 10 jours)
 def elague_gfs(G):
     """Mémoire (19/12) : au-delà de GFS_TOUT (jours de l'IFS : 264 h, plus l'écart entre les runs), seules la température et le cumul de pluie de GFS
     servent (tendances, aux heures du GEFS et 12 h avant : multiples de 6 h). Le reste est retiré à la lecture (GFS_ELAGUE=0 pour tout garder)."""

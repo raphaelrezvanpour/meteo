@@ -142,10 +142,10 @@ def gfs(la, lo, fin=384):
          'fz': lambda l: ':CPOFP:surface:' in l}   # part de précipitation gelée (%, à l'échéance ; -50 sans précipitation) : neige de GFS (fenêtre Scénarios) ; facultatif
     pas = list(range(3, 241, 3)) + list(range(243 if requests.head(u(243) + '.idx', timeout=30).status_code == 200 else 252, fin + 1, 3 if requests.head(u(243) + '.idx', timeout=30).status_code == 200 else 12))
     print('GFS : pas de', pas[-1] - pas[-2], 'h après 10 jours', flush=True)
-    # pression au niveau de la mer et humidité à 2 m : seulement entre 96 et 240 h, pour les heures intermédiaires des jours 6 à 8 (densifie3) ; facultatives
+    # pression au niveau de la mer et humidité à 2 m : seulement entre 96 et 300 h, pour les heures intermédiaires des jours 6 à 10 (densifie3, 22/12) ; facultatives
     V2 = {'pm': lambda l: ':PRMSL:mean sea level:' in l, 'rh': lambda l: ':RH:2 m above ground:' in l}
     def un(s):
-        o = morceaux(u(s), {**V, **(V2 if 96 <= s <= 240 else {}), **({'z': lambda l: ':HGT:surface:' in l} if s == 3 else {})})
+        o = morceaux(u(s), {**V, **(V2 if 96 <= s <= 300 else {}), **({'z': lambda l: ':HGT:surface:' in l} if s == 3 else {})})
         return s, {k: (mondial(v, la, lo, .5) if not k.startswith('_') else v) for k, v in o.items()}
     with ThreadPoolExecutor(8) as ex: R = dict(ex.map(un, pas))
     cum = {0: np.zeros(len(la))}
@@ -1012,13 +1012,15 @@ def borne_rafales(jours):
     if not up.any(): return 0
     G = np.where(up, np.ceil(B - 1e-9), G); jours['g'] = [[None if not np.isfinite(x) else int(round(float(x))) for x in r] for r in G]
     return int(up.sum())
+# 22/12 (Raph) : 8 créneaux aussi les jours 8 à 10 (avant : 1 h, 7 h, 13 h, 19 h) ; DENSIFIE3_J=7 pour revenir à la fin du 7e jour
+def fin_dens(run): return C.fin_j10(heure(run)) if os.environ.get('DENSIFIE3_J', '10') != '7' else fin_j7(run)
 def densifie3(jours, src, la, lo, fin=None, parts=None, pluies=None, seuil=PQ_SEUIL):
-    """Ajoute aux jours les échéances de 3 h manquantes (au-delà de 144 h) jusqu'à fin (défaut : fin_j7) là où GFS les donne. Modifie jours en place.
+    """Ajoute aux jours les échéances de 3 h manquantes (au-delà de 144 h) jusqu'à fin (défaut : fin_dens, fin du 10e jour) là où GFS les donne. Modifie jours en place.
     src : {champ: fonction(T) -> valeurs aux points ou None} pour GFS ('t', 'w', 'c', 'g', 'a', 'pm', 'rh', 'z0', 'tp' cumulé). Renvoie les échéances ajoutées.
     parts : {champ de ISO3: part de GFS dans son mélange, nombre ou tableau (pas d'origine x points)} : la forme de GFS compte à proportion (défaut 1).
     pluies : pluie de chaque modèle à chaque pas d'origine (modèles x pas x points, NaN = absent) : risque pq de chaque moitié = part des modèles qui y
     font tomber au moins seuil mm, leur pluie de 6 h partagée comme GFS partage la sienne (même partage que la quantité) ; sans : pq de 6 h recopié."""
-    pas = list(jours['pas']); RI = heure(jours['run']); fin = fin or fin_j7(jours['run']); T = lambda s: RI + dt.timedelta(hours=s); n = len(la)
+    pas = list(jours['pas']); RI = heure(jours['run']); fin = fin or fin_dens(jours['run']); T = lambda s: RI + dt.timedelta(hours=s); n = len(la)
     def tous(k, ss):
         f = src.get(k); v = [f(T(s)) if f else None for s in ss]
         return None if any(x is None for x in v) else [np.asarray(x, 'f8') for x in v]
@@ -2080,7 +2082,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         memoire('jours mélangés')
         if 'ch2' in MJ: jours['source'] += ' ; de J+2 à J+4, sur la moitié est de la France, ICON-CH2 (MeteoSwiss, via les données ouvertes d’Open-Meteo, CC BY 4.0)'
         if GLIS and any(w > 0 for w in GLIS['w']): jours['source'] += ' ; au-delà de 4 jours, médiane des 31 scénarios de l’ensemble GEFS (NOAA)'
-        # jours 6 à 8 au pas de 3 h : échéances intermédiaires d'après l'évolution de GFS (voir densifie3) ; avant la correction des biais, qui va par tranche de 3 h
+        # jours 6 à 10 au pas de 3 h : échéances intermédiaires d'après l'évolution de GFS (voir densifie3) ; avant la correction des biais, qui va par tranche de 3 h
         if G is not None and os.environ.get('DENSIFIE3', '1') != '0':
             try:
                 def gv(k): return lambda T: vers(G, k, T) if G.get(k) else None
@@ -2095,7 +2097,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                                parts={'z0': pz, 'l7': pz}, pluies=X if PQ_PAS else None)
                 memoire('jours au pas de 3 h')
                 if aj: jours['source'] += ' ; de 144 à ' + str(aj[-1] + 3) + ' h, heures intermédiaires selon l’évolution de GFS'
-                print('jours au pas de 3 h :', len(aj), 'échéances ajoutées (forme GFS)', aj[:1], '…', aj[-1:], '; fin visée', fin_j7(jours['run']), 'h', flush=True)
+                print('jours au pas de 3 h :', len(aj), 'échéances ajoutées (forme GFS)', aj[:1], '…', aj[-1:], '; fin visée', fin_dens(jours['run']), 'h', flush=True)
             except Exception as e: print('jours au pas de 3 h : impossible, pas de 6 h au-delà de 144 h :', repr(e)[:200], flush=True)
         try: nb_ = borne_rafales(jours); print('rafales des jours relevées au vent moyen :', nb_, 'valeurs', flush=True)
         except Exception as e: print('rafales des jours non bornées :', repr(e)[:150], flush=True)
