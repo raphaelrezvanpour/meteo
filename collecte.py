@@ -623,8 +623,11 @@ def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
             H['n'] = np.where(H['t'] <= -5, H['r'], np.where(H['t'] >= 8, 0., H['n']))
         X = np.hstack([octet(k, H[k]) for k in CC] + ([octet(k, J[k]) for k in JC] if J else []) + ([octet({'t': 'tt', 'o': 'tt', 'p': 'tq', 'q': 'tq', 's': 'ts'}[k], TT[k]) for k in TC] if TT else []) + [octet2(k, H2[k]) for k in CC2] + ([octet2(k, J2[k]) for k in JC2] if J2 else [])); dep = np.array([c[2] if dos == 'c' else c[5] for c in L]); n = 0
         sig = signature(X.shape[1], run, NH, jours, tend if TT is not None else None)   # dernière ligne : de quel calcul vient le fichier
-        for d in sorted(set(dep)):
-            Image.fromarray(np.vstack([X[dep == d], sig[None]])).save(f'{OUT}/{dos}/{d}.webp', lossless=True, quality=100, method=4); n += 1
+        # 22/12 : sans perte comme avant (mêmes pixels), effort 50 au lieu de 100 (environ 2,7 fois plus rapide, fichiers 2 % plus gros) et un fil par cœur
+        # (l'encodeur WebP relâche le verrou de Python) : 89 s pour les communes à 22 h 12 UTC, le mélange approchait sa limite de temps
+        def _ecrit(d): Image.fromarray(np.vstack([X[dep == d], sig[None]])).save(f'{OUT}/{dos}/{d}.webp', lossless=True, quality=50, method=4)
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max(1, min(4, os.cpu_count() or 1))) as _ex: n += len(list(_ex.map(_ecrit, sorted(set(dep)))))
         print(dos, ':', len(L), 'points en', n, 'départements,', round(sum(os.path.getsize(f'{OUT}/{dos}/{f}') for f in os.listdir(f'{OUT}/{dos}')) / 1e6, 1), 'Mo', flush=True)
     print('communes et sommets en', round(time.time() - t0), 's', flush=True)
 def gradients(S, a, b, nh, run=None, jours=None):
