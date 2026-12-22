@@ -32,6 +32,8 @@ const lib = E => LIB || (LIB = (() => {
   const produit = ch => 'com.embelliemeteo.app.soutien.' + (ch.formule === 'ponctuel' ? 'ponctuel.' + (ch.mois === 12 ? '12m' : ch.mois === 3 ? '3m' : '1m') : ch.formule === 'annuel' ? 'an' : 'mois') + '.' + nP(ch.montant);
   // clés PUBLIQUES du SDK RevenueCat (projet Embellie) : données par le serveur (/api/compte, secrets Lovable), jamais écrites ici
   const RC = mem('sx-rc', { ios: '', android: '' });
+  // suivi (section Soutien de la page privée Visiteurs) : voir sxEv dans app.js
+  const EV = (etape, x) => { try { window.EMB_SX && window.EMB_SX(etape, x); } catch (e) {} };
   // plugin natif « Purchases » (RevenueCat) : présent seulement dans les applis qui l'embarquent ; proxy obtenu par registerPlugin (Capacitor 8)
   const aPU = () => { try { const C = window.Capacitor; return !!(NATIF && C && (C.isPluginAvailable ? C.isPluginAvailable('Purchases') : C.Plugins && C.Plugins.Purchases)); } catch (e) { return false; } };
   let PUx = null; const PU = () => PUx || (PUx = (window.Capacitor.registerPlugin ? window.Capacitor.registerPlugin('Purchases') : window.Capacitor.Plugins.Purchases));
@@ -71,14 +73,15 @@ const lib = E => LIB || (LIB = (() => {
     const id = produit(ch), r0 = await Pu.getProducts({ productIdentifiers: [id], type: ch.formule === 'ponctuel' ? 'NON_SUBSCRIPTION' : 'SUBSCRIPTION' });
     const pr = ((r0 && r0.products) || []).find(p => p.identifier && p.identifier.split(':')[0] === id);
     if (!pr) throw Object.assign(new Error('produit'), { j: { erreur: 'produit' } });
-    await Pu.purchaseStoreProduct({ product: pr });
+    const sx = { moyen: NATIF.os === 'ios' ? 'apple' : 'google', formule: ch.formule, montant: String(ch.montant), mois: String(ch.mois || 1) }; EV('paiement_demarre', sx);
+    await Pu.purchaseStoreProduct({ product: pr }); EV('paiement_reussi', sx);
     const r = await SOUT.api('/api/soutien', { action: 'synchro-appli' }); if (r.j && r.j.soutien) SOUT.garde({ soutien: r.j.soutien });
     go('soutien-merci');
   }
   // suite du choix (compte déjà ouvert) : sur le site, page de paiement d'Embellie (ou simple changement de montant d'un soutien mensuel déjà
   // payé, sans repayer) ; dans l'appli, achat Apple / Google
   async function payer(ch) {
-    if (NATIF) { if (!iapPret()) return { erreur: 'appli' }; try { await iap(ch); return null; } catch (e) { return e && e.userCancelled ? null : { erreur: 'appli-achat' }; } }
+    if (NATIF) { if (!iapPret()) return { erreur: 'appli' }; try { await iap(ch); return null; } catch (e) { EV(e && e.userCancelled ? 'paiement_annule' : 'paiement_echec', { moyen: NATIF.os === 'ios' ? 'apple' : 'google', formule: ch.formule, montant: String(ch.montant) }); return e && e.userCancelled ? null : { erreur: 'appli-achat' }; } }
     const s = SOUT.etat(), change = s && s.actif && s.source === 'mollie' && s.renouvele && ch.formule === 'mensuel';
     if (!change) { keep('sx-choix', ch); go('soutien-paiement'); return null; }
     const r = await SOUT.api('/api/soutien', { action: 'changer', formule: ch.formule, montant: ch.montant, mois: ch.mois });
@@ -87,10 +90,11 @@ const lib = E => LIB || (LIB = (() => {
   }
   // paiement Mollie depuis notre page : carte (jeton des champs sécurisés), PayPal ou Apple Pay
   async function paieMollie(ch, methode, jeton) {
+    const sx = { moyen: methode || 'carte', formule: ch.formule, montant: String(ch.montant), mois: String(ch.mois || 1) }; EV('paiement_demarre', sx);
     const r = await SOUT.api('/api/soutien', { action: 'payer', formule: ch.formule, montant: ch.montant, mois: ch.mois, methode, cardToken: jeton || undefined, retour: location.origin + '/soutien-merci?soutien=1' });
-    if (r.j && r.j.url) { keep('sx-paie', Date.now()); keep('sx-choix', null); location.href = r.j.url; return null; }
-    if (r.j && r.j.paye) { if (r.j.soutien) SOUT.garde({ soutien: r.j.soutien }); keep('sx-choix', null); go('soutien-merci'); return null; }
-    return r.j || { erreur: 'reseau' };
+    if (r.j && r.j.url) { keep('sx-paie', Date.now()); keep('sx-paie-ev', sx); keep('sx-choix', null); location.href = r.j.url; return null; }
+    if (r.j && r.j.paye) { EV('paiement_reussi', sx); if (r.j.soutien) SOUT.garde({ soutien: r.j.soutien }); keep('sx-choix', null); go('soutien-merci'); return null; }
+    EV('paiement_echec', sx); return r.j || { erreur: 'reseau' };
   }
   // script de Mollie pour les champs de carte (chargé une seule fois, seulement sur la page de paiement)
   let MJS = null;
@@ -199,7 +203,7 @@ const lib = E => LIB || (LIB = (() => {
   const Avant = () => html`<ul class="sx-avb">${SX_AVANT.map(([t, d, b], i) => html`<li>${IC[i] && html`<i aria-hidden="true">${IC[i]}</i>`}<div><b>${t}${b && html`<em>${b}</em>`}</b><span>${d}</span></div></li>`)}</ul>`;
   const OK = html`<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
   const CADENAS = html`<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
-  return { html, useState, useEffect, NB, SOUT, NATIF, go, mem, keep, SX_COEUR, MOIS, FOIS, SUGG, DUREE, rythmeDe, eur, dateL, err, payer, paieMollie, mollieJs, iapPret, PERSO, Avant, OK, CADENAS, SX_NOMS, rcPret, prixMagasin, prixDe, Tete, IC0, aPU, RC, rcP, rcFini: () => rcFini };
+  return { html, useState, useEffect, NB, SOUT, NATIF, go, mem, keep, SX_COEUR, MOIS, FOIS, SUGG, DUREE, rythmeDe, eur, dateL, err, payer, paieMollie, mollieJs, iapPret, PERSO, Avant, OK, CADENAS, SX_NOMS, rcPret, prixMagasin, prixDe, Tete, IC0, aPU, RC, rcP, rcFini: () => rcFini, EV };
 })());
 
 // ---------- #soutenir ----------
@@ -211,9 +215,9 @@ P.soutenir = E => { const L = lib(E); const { html, useState, useEffect, SOUT, N
     const sugg = mode === 'mois' ? SUGG[1] : SUGG[duree];
     const [m, setM] = useState(ch0.montant || SUGG[1]), [occ, setOcc] = useState(false), [e, setE] = useState(null);
     useEffect(() => { if (!liste.includes(m)) setM(liste.includes(sugg) ? sugg : liste[0]); }, [mode, duree]);
-    useEffect(() => { document.title = 'Soutenir Embellie'; }, []);
+    useEffect(() => { document.title = 'Soutenir Embellie'; L.EV('page_vue'); }, []);
     const ch = { formule: mode === 'mois' ? 'mensuel' : 'ponctuel', montant: m, mois: mode === 'mois' ? 1 : duree };
-    const go2 = async () => { setE(null); keep('sx-choix', ch); if (!SOUT.ses()) { go('compte'); return; } setOcc(true); const r = await payer(ch); setOcc(false);
+    const go2 = async () => { setE(null); keep('sx-choix', ch); L.EV('montant_choisi', { formule: ch.formule, montant: String(ch.montant), mois: String(ch.mois || 1), compte: SOUT.ses() ? 'oui' : 'non' }); if (!SOUT.ses()) { go('compte'); return; } setOcc(true); const r = await payer(ch); setOcc(false);
       if (r) setE(r.erreur === 'appli' ? 'Cette version de l’appli ne permet pas encore de soutenir : mets-la à jour.' : r.erreur === 'appli-achat' ? 'L’achat n’a pas abouti. Réessaie dans un instant.' : err(r)); };
     if (SOUT.actif() && (SOUT.etat() || {}).statut !== 'echec' && !mem('sx-choix', null) && !E.QS.get('changer')) return html`<main class="sx-pg"><${L.Tete} ic=${SX_COEUR}>Merci, tu soutiens déjà Embellie</${L.Tete}><p class="sx-in">Tu peux changer de montant depuis ton espace.</p><p style="margin-top:20px"><a class="sx-cta" href="#mon-soutien">Mon soutien</a></p></main>`;
     if (NATIF && L.aPU() && !L.RC[NATIF.os]) return html`<main class="sx-pg"><${L.Tete} ic=${SX_COEUR}>Aide Embellie à grandir</${L.Tete}><p class="sx-in">${L.rcFini() ? 'Pas de connexion : réessaie dans un instant.' : 'Un instant…'}</p></main>`;
@@ -361,7 +365,7 @@ P['soutien-merci'] = E => { const L = lib(E); const { html, useState, useEffect,
   return function Merci() { E.useSout(); const [n, setN] = useState(0), [fini, setFini] = useState(false);
     useEffect(() => { document.title = 'Merci · Embellie'; if (!SOUT.ses()) { setFini(true); return; } let k = 0, stop = false;
       const tour = () => SOUT.api('/api/soutien', { action: 'verifier' }).then(r => { if (stop) return; if (r.j && r.j.soutien) SOUT.garde({ soutien: r.j.soutien }); k++; setN(k);
-        const s = r.j && r.j.soutien; if ((s && s.actif) || k >= 8 || (s && s.statut === 'aucun' && k >= 3)) setFini(true); else setTimeout(tour, 2500); });
+        const s = r.j && r.j.soutien; if (s && s.actif) { const px = L.mem('sx-paie-ev', null); if (px) { L.keep('sx-paie-ev', null); L.EV('paiement_reussi', px); } } if ((s && s.actif) || k >= 8 || (s && s.statut === 'aucun' && k >= 3)) setFini(true); else setTimeout(tour, 2500); });
       tour(); return () => { stop = true; }; }, []);
     const s = SOUT.etat() || {};
     if (!fini) return html`<main class="sx-pg"><${L.Tete} ic=${SX_COEUR}>On vérifie ton paiement</${L.Tete}><p class="sx-att"><i aria-hidden="true"/>Quelques secondes…</p></main>`;

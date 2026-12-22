@@ -2263,9 +2263,8 @@ const QS = new URLSearchParams(location.search), DBG = { ciel: QS.get('ciel'), p
     e.preventDefault(); location.reload(); }, true); })();
 const SOUT = (() => {
   const q = QS.get('soutien'); try { if (q === '0') localStorage.removeItem('embellie-soutien-essai'); else if (q) localStorage.setItem('embellie-soutien-essai', '1'); } catch (e) {}
-  // appli iPhone qui embarque le paiement du magasin (plugin RevenueCat « Purchases », à partir du 22/12) : soutien affiché d'office (Android : quand ses produits Google Play seront prêts) ;
-  // ailleurs (site, appli Android actuelle), toujours seulement avec ?soutien=1 tant qu'il n'est pas ouvert à tous
-  const on = (() => { try { const C = window.Capacitor; if (NATIF && NATIF.os === 'ios' && C && C.isPluginAvailable && C.isPluginAvailable('Purchases')) return true; } catch (e) {} try { return !!localStorage.getItem('embellie-soutien-essai'); } catch (e) { return false; } })();
+  // 22/12 (Raph) : soutien ouvert à tous sur le site ; dans les applis (iPhone et Android), dès qu'elles embarquent le paiement du magasin (plugin Purchases)
+  const on = (() => { if (!NATIF) return true; try { const C = window.Capacitor; if (C && C.isPluginAvailable && C.isPluginAvailable('Purchases')) return true; } catch (e) {} try { return !!localStorage.getItem('embellie-soutien-essai'); } catch (e) { return false; } })();
   // appli : achats possibles si elle embarque le plugin RevenueCat (version avec le soutien) ; su dès le démarrage, pour le menu, l'encart et la popup
   if (on && NATIF && window.EMB_IAP === undefined) { try { window.EMB_IAP = !!(window.Capacitor && window.Capacitor.isPluginAvailable && window.Capacitor.isPluginAvailable('Purchases')); } catch (e) { window.EMB_IAP = false; } }
   // adresse absolue : sur embelliemeteo.com, les adresses relatives des fetch du site partent vers les fichiers (Cloudflare R2), pas vers le serveur
@@ -6478,27 +6477,32 @@ const CREDITS = () => html`Prévisions Météo-France (Licence Ouverte), NOAA et
 function CompteIco() { useSout(); if (!SOUT.on) return null; const x = SOUT.ses(), a = SOUT.actif(), e = x && x.email ? x.email[0].toUpperCase() : '';
   return html`<a class=${'sx-ico' + (x ? ' sx-co' : '') + (a ? ' sx-ac' : '')} href=${x ? '#mon-soutien' : '#compte'} aria-label=${x ? (a ? 'Mon soutien' : 'Mon compte') : 'Se connecter'}>${x ? html`<span>${e}</span>${a && html`<i aria-hidden="true">${SX_COEUR}</i>`}` : SX_PERSO}</a>`; }
 const MenuSoutien = ({ f }) => { useSout(); if (!SOUT.on || (NATIF && !SOUT.ses() && !window.EMB_IAP)) return null; const a = SOUT.actif();
-  return html`<a class="sx-ml" href=${a ? '#mon-soutien' : '#soutenir'} onClick=${f}>${SX_SCENE}<i aria-hidden="true">${SX_COEUR}</i><span><b>${a ? 'Merci pour ton soutien' : 'Soutenir Embellie'}</b>${a ? 'Mon soutien' : html`Enlève les pubs · dès 1${NB}€`}</span></a>`; };
-function EncartSoutien() { useSout(); if (!SOUT.on || (NATIF && !window.EMB_IAP) || sxPage(ANCR())) return null;
+  return html`<a class="sx-ml" href=${a ? '#mon-soutien' : '#soutenir'} onClick=${e => { if (!a) sxEv('menu_clic'); f && f(e); }}>${SX_SCENE}<i aria-hidden="true">${SX_COEUR}</i><span><b>${a ? 'Merci pour ton soutien' : 'Soutenir Embellie'}</b>${a ? 'Mon soutien' : html`Enlève les pubs · dès 1${NB}€`}</span></a>`; };
+function EncartSoutien() { useSout(); const vu = useRef(null), mt = useRef(false), ok = SOUT.on && !(NATIF && !window.EMB_IAP) && !sxPage(ANCR()) && !SOUT.actif();
+  // vu : encart réellement passé à l'écran (une fois par affichage de page)
+  useEffect(() => { const el = vu.current; if (!ok || !el || mt.current || !('IntersectionObserver' in window)) return; const o = new IntersectionObserver(l => { if (l.some(x => x.isIntersecting) && !mt.current) { mt.current = true; sxEv('encart_vue'); o.disconnect(); } }, { threshold: .4 }); o.observe(el); return () => o.disconnect(); });
+  if (!SOUT.on || (NATIF && !window.EMB_IAP) || sxPage(ANCR())) return null;
   if (SOUT.actif()) return html`<p class="sx-enc-m">${SX_COEUR} Merci : ton soutien fait grandir Embellie. <a href="#mon-soutien">Mon soutien</a></p>`;
-  return html`<aside class="sx-enc" aria-label="Soutenir Embellie">${SX_SCENE}<p class="sx-k"><i aria-hidden="true">${SX_COEUR}</i>Soutenir Embellie</p><h2>Embellie <em>sans pub</em>, grâce à toi</h2>
+  return html`<aside class="sx-enc" ref=${vu} aria-label="Soutenir Embellie">${SX_SCENE}<p class="sx-k"><i aria-hidden="true">${SX_COEUR}</i>Soutenir Embellie</p><h2>Embellie <em>sans pub</em>, grâce à toi</h2>
     <p><b>Plus aucune pub</b>, sur le site comme dans l’appli, dès 1${NB}€. Et ton soutien aide Embellie, projet indépendant, à grandir : bientôt, un accueil à ta façon.</p>
-    <a class="sx-b sx-or" href="#soutenir">${SX_COEUR}Je soutiens Embellie · dès 1${NB}€</a><p class="sx-r">Chaque mois ou une seule fois. Sans engagement, tu arrêtes quand tu veux.</p></aside>`; }
+    <a class="sx-b sx-or" href="#soutenir" onClick=${() => sxEv('encart_clic')}>${SX_COEUR}Je soutiens Embellie · dès 1${NB}€</a><p class="sx-r">Chaque mois ou une seule fois. Sans engagement, tu arrêtes quand tu veux.</p></aside>`; }
+/* suivi du soutien (page privée Visiteurs, section Soutien) : événement « soutien », étape + canal (site, android, ios) + détails ; aussi pour pages/soutien.js (window.EMB_SX) */
+const sxEv = (etape, x) => { try { MESURE.ev('soutien', { etape, canal: NATIF ? NATIF.os : 'site', ...(x || {}) }); } catch (e) {} }; window.EMB_SX = sxEv;
 const SX_PAGES = ['soutenir', 'soutien-paiement', 'compte', 'mon-soutien', 'soutien-merci', 'conditions-soutien'], sxPage = h => SX_PAGES.includes(h) || /^compte-mdp-/.test(h || '');
 function PopSoutien({ hash }) { useSout(); const [o, setO] = useState(false);
   useEffect(() => { if (!SOUT.on || SOUT.actif() || (NATIF && !window.EMB_IAP)) return; const force = QS.get('soutien') === 'popup';
     let v = mem('soutien-pop', { n: 0, t: 0 }); try { if (!sessionStorage.getItem('embellie-sx-vu')) { sessionStorage.setItem('embellie-sx-vu', '1'); v = { ...v, n: v.n + 1 }; keep('soutien-pop', v); } } catch (e) {}
     if (!force && (v.n < 3 || Date.now() - v.t < 30 * 864e5)) return;
-    const t = setTimeout(() => { if (sxPage(ANCR()) || SXM.p || SOUT.actif() || (NATIF && !NATIF.calme())) return; keep('soutien-pop', { ...mem('soutien-pop', v), t: Date.now() }); setO(true); }, force ? 800 : 25000); return () => clearTimeout(t); }, []);
+    const t = setTimeout(() => { if (sxPage(ANCR()) || SXM.p || SOUT.actif() || (NATIF && !NATIF.calme())) return; keep('soutien-pop', { ...mem('soutien-pop', v), t: Date.now() }); setO(true); sxEv('popup_vue'); }, force ? 800 : 25000); return () => clearTimeout(t); }, []);
   useEffect(() => { if (o && sxPage(hash)) setO(false); }, [hash]);
   // soutien devenu actif entre-temps (retour de paiement, connexion) : la popup ne s'ouvre plus et se referme si elle est ouverte
   useEffect(() => SOUT.abonne(() => { if (SOUT.actif()) setO(false); }), []);
-  if (!o) return null; const f = () => setO(false);
+  if (!o) return null; const f = () => { sxEv('popup_ferme'); setO(false); };
   return html`<div class="sx-pop" role="dialog" aria-modal="true" aria-labelledby="sx-pt" onClick=${e => { if (e.target === e.currentTarget) f(); }}><div class="sx-ps sx-nuit"><button type="button" class="sx-px" aria-label="Fermer" onClick=${f}>✕</button>
     <div class="sx-ph">${SX_SCENE}<h2 id="sx-pt">Tu aimes <em>Embellie</em>${NB}?</h2></div>
     <div class="sx-pc"><p>Soutiens Embellie dès 1${NB}€ et profite du site et de l’appli <b>sans aucune pub</b>.</p>
     <ul class="sx-av3">${[[0, 'Plus aucune pub'], [1, 'Ton accueil, à ta façon', 'Bientôt'], [2, 'Embellie grandit']].map(([i, t, b]) => html`<li><i aria-hidden="true">${SX_IC[i]}</i>${t}${b && html`<em>${b}</em>`}</li>`)}</ul>
-    <a class="sx-b sx-or" href="#soutenir" onClick=${f}>${SX_COEUR}Je soutiens Embellie · dès 1${NB}€</a><button type="button" class="sx-pm" onClick=${f}>Pas maintenant</button>
+    <a class="sx-b sx-or" href="#soutenir" onClick=${() => { sxEv('popup_clic'); setO(false); }}>${SX_COEUR}Je soutiens Embellie · dès 1${NB}€</a><button type="button" class="sx-pm" onClick=${f}>Pas maintenant</button>
     <p class="sx-r">Sans engagement</p></div></div></div>`; }
 function ModaleSoutien() { const [, b] = useState(0), ref = useRef(null), p = SXM.p;
   useEffect(() => { const f = () => b(x => x + 1); addEventListener('emb-page', f); const d = SXM.abonne(f); return () => { removeEventListener('emb-page', f); d(); }; }, []);
