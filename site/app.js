@@ -389,7 +389,8 @@ const SUIVI_FAB = (W, o = {}) => {
   const ACT = { carte_ouverte: ['couche', 'depuis'], recherche_lieu: ['lieu', 'type', 'zone'], alerte_creee: ['type', 'page'], animation: ['quoi'], noel_commune: [], noel_meteo: [],
     ville_devinee: ['mode', 'ville', 'co', 'pr'], ville_choisie: ['depuis', 'ville', 'km', 'co', 'pr'], ville_aucune: ['res', 'co', 'pr'], avis: ['note'], plus_donnees: ['action', 'endroit'],
     carte_vue: ['surface', 'mode', 'couche'], carte_utilisee: ['surface', 'action', 'mode', 'couche'], nouveautes: ['action', 'diapo'], scenarios: ['action', 'jour', 'fiabilite', 'endroit'],
-    appli_vue: ['source'], appli_fermee: ['source'], appli_clic: ['source'] };   // appli : bulle, clics pour l'installer (bloc Appli de /visiteurs, 20/12)   // cartes (MESURE.carteVue / carteUtil) : liste blanche aussi côté serveur (/api/suivi)
+    appli_vue: ['source'], appli_fermee: ['source'], appli_clic: ['source'],
+    soutien: ['etape', 'canal', 'moyen', 'formule', 'montant', 'mois', 'compte'], pub: ['type', 'etape', 'os'] };   // soutien et pubs de l'appli (sections Soutien et Pubs de /visiteurs, 22/12)   // appli : bulle, clics pour l'installer (bloc Appli de /visiteurs, 20/12)   // cartes (MESURE.carteVue / carteUtil) : liste blanche aussi côté serveur (/api/suivi)
   const act = (nom, p) => { if (!(nom in ACT) || E.length > 200) return; const x = {}; for (const k of ACT[nom]) if (p && p[k] != null && p[k] !== '') x[k] = String(p[k]).slice(0, 60);
     E.push({ i: P ? P.i : Math.max(0, s.i - 1), t: now(), n: nom, x }); if (nom === 'alerte_creee') s.al += 1; mod = true; };
   // ville de l'accueil (voir MESURE.ville) : état gardé pour la page d'accueil, première façon de la trouver et premier choix de la visite
