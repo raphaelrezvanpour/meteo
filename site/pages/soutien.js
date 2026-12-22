@@ -81,7 +81,9 @@ const lib = E => LIB || (LIB = (() => {
   // suite du choix (compte déjà ouvert) : sur le site, page de paiement d'Embellie (ou simple changement de montant d'un soutien mensuel déjà
   // payé, sans repayer) ; dans l'appli, achat Apple / Google
   async function payer(ch) {
-    if (NATIF) { if (!iapPret()) return { erreur: 'appli' }; try { await iap(ch); return null; } catch (e) { EV(e && e.userCancelled ? 'paiement_annule' : 'paiement_echec', { moyen: NATIF.os === 'ios' ? 'apple' : 'google', formule: ch.formule, montant: String(ch.montant) }); return e && e.userCancelled ? null : { erreur: 'appli-achat' }; } }
+    if (NATIF) { if (!iapPret()) return { erreur: 'appli' };
+      await SOUT.maj(); if (SOUT.actif() && ['apple', 'google'].includes((SOUT.etat() || {}).source)) { keep('sx-choix', null); return { erreur: 'deja-appli' }; }   // soutien déjà payé dans l'appli (parfois sur un autre appareil) : jamais un 2e achat
+      try { await iap(ch); return null; } catch (e) { EV(e && e.userCancelled ? 'paiement_annule' : 'paiement_echec', { moyen: NATIF.os === 'ios' ? 'apple' : 'google', formule: ch.formule, montant: String(ch.montant) }); return e && e.userCancelled ? null : { erreur: 'appli-achat' }; } }
     const s = SOUT.etat(), change = s && s.actif && s.source === 'mollie' && s.renouvele && ch.formule === 'mensuel';
     if (!change) { keep('sx-choix', ch); go('soutien-paiement'); return null; }
     const r = await SOUT.api('/api/soutien', { action: 'changer', formule: ch.formule, montant: ch.montant, mois: ch.mois });
@@ -304,13 +306,16 @@ P.compte = E => { const L = lib(E); const { html, useState, useEffect, SOUT, go,
     const [onglet, setOng] = useState(jeton ? 'nouveau' : mem('sx-choix', null) ? 'inscription' : 'connexion');
     const [email, setEmail] = useState(''), [mdp, setMdp] = useState(''), [voir, setVoir] = useState(false), [occ, setOcc] = useState(false), [e, setE] = useState(null), [ok, setOk] = useState(null);
     useEffect(() => { document.title = 'Mon compte Embellie'; if (SOUT.ses() && !jeton) go('mon-soutien', true); }, []);
-    const suite = async () => { const ch = mem('sx-choix', null); if (ch) { const r = await payer(ch); if (r) { go('soutenir'); return; } keep('sx-choix', null); return; } go('mon-soutien'); };
+    // 22/12 : à la connexion sur un 2e appareil, l'achat choisi était relancé alors que la personne soutenait déjà (35 € redemandés) : on relit d'abord
+    // l'état du soutien ; s'il est actif, le choix est oublié et rien n'est acheté (un compte tout juste créé n'a pas encore de soutien)
+    const suite = async () => { if (onglet !== 'inscription') await SOUT.maj(); if (onglet !== 'inscription' && SOUT.actif()) { keep('sx-choix', null); go('mon-soutien'); return; }
+      const ch = mem('sx-choix', null); if (ch) { const r = await payer(ch); if (r) { go('soutenir'); return; } keep('sx-choix', null); return; } go('mon-soutien'); };
     const envoie = async ev => { ev.preventDefault(); setE(null); setOk(null); setOcc(true);
       const a = onglet === 'oubli' ? { action: 'oubli', email } : onglet === 'nouveau' ? { action: 'nouveau-mdp', jeton, mdp } : { action: onglet, email, mdp };
       const r = await SOUT.api('/api/compte', a); setOcc(false);
       if (!r.j || !r.j.ok) return setE(err(r.j));
       if (onglet === 'oubli') return setOk('Si un compte existe avec cette adresse, tu vas recevoir un e-mail pour choisir un nouveau mot de passe (pense à regarder dans les indésirables).');
-      SOUT.garde(r.j, email); SOUT.maj(); suite(); };
+      SOUT.garde(r.j, email); if (onglet === 'inscription') SOUT.maj(); setOcc(true); await suite(); setOcc(false); };
     const titre = { connexion: 'Connecte-toi', inscription: 'Crée ton compte', oubli: 'Mot de passe oublié', nouveau: 'Nouveau mot de passe' }[onglet];
     return html`<main class="sx-pg"><${L.Tete} ic=${PERSO} bl>${titre}</${L.Tete}>
       <p class="sx-in">${onglet === 'oubli' ? 'Indique ton e-mail : on t’envoie un lien pour choisir un nouveau mot de passe.' : onglet === 'nouveau' ? 'Choisis ton nouveau mot de passe (8 caractères au moins).' : 'Pour retrouver ton soutien sur tous tes appareils. Pas besoin de compte pour la météo.'}</p>
