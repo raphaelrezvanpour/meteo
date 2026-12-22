@@ -689,6 +689,11 @@ const posa = (h, rempl) => { if (!NAVA.chemin) return; const c = CHEM(h), u = lo
   try { if (u !== location.href || !history.state || history.state.emb !== h) { const r = rempl || u === location.href; history[r ? 'replaceState' : 'pushState']({ emb: h }, '', u); if (r) SUIVI.adresse(location.pathname, location.hash); } } catch (e) {} };
 const go = (h, rempl) => { if (!NAVA.chemin) { location.hash = h; return; } const avant = NAVA.ancre; NAVA.ancre = h; posa(h, rempl); if (avant !== h) { MESURE.rempl = !!rempl; dispatchEvent(new HashChangeEvent('hashchange')); } };
 window.EMB_GO = go; window.EMB_H = H;
+// 23/12 (Raph, appli iPhone) : depuis la carte en direct sans ville choisie, le logo et « Prévisions » (lien « # ») ne menaient nulle part.
+// Le chargeur du serveur (embelliemeteo.com) intercepte tous les liens « #… » et fait location.hash = '' : sur une adresse sans ancre (/carte),
+// rien ne change, et il bloque aussi le gestionnaire ci-dessous. Pris ici en premier (window, phase de capture : avant le document).
+if (NAVA.chemin) addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (!a || a.getAttribute('href') !== '#' || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault(); e.stopPropagation(); go(''); }, true);
 // ancre tapée ou ancien lien (« /#ville-… », « #carte » du chargeur) : adresse propre, sans nouvel élément d'historique
 addEventListener('hashchange', e => { if (!e.isTrusted) return; let a = location.hash.slice(1); try { a = decodeURIComponent(a); } catch {} if (!NAVA.chemin) { NAVA.ancre = a; return; } if (a) { NAVA.ancre = a; posa(a, true); } });
 if (NAVA.chemin) {
@@ -3111,7 +3116,7 @@ async function alrEtat() {
   const r = await alrReg(), s = r && await r.pushManager.getSubscription();
   return s && pe === 'granted' && mem('alertes-actif', null) === s.endpoint ? 'actif' : 'pret';
 }
-const AlrCase = ({ e, c, a, act, desact, sync, versEmail }) => {
+const AlrCase = ({ e, c, a, act, desact, sync, rai, versEmail }) => {
   const nb = ALR.filter(x => a[x[0]]).map(x => x[1].replace(/ dans l’heure| Météo-France/, '').toLowerCase()), liste = nb.length ? nb.slice(0, -1).join(', ') + (nb.length > 1 ? ' et ' : '') + nb[nb.length - 1] : '';
   const T = {
     charge: ['Alertes', 'Un instant…'],
@@ -3123,12 +3128,14 @@ const AlrCase = ({ e, c, a, act, desact, sync, versEmail }) => {
     ios: ['Sur iPhone : installe d’abord Embellie', 'Apple n’envoie les alertes qu’aux sites ajoutés à l’écran d’accueil. Ça prend 10 secondes, sans rien télécharger :'],
     vieux: ['Mets ton iPhone à jour', 'Les alertes demandent iOS 16.4 ou plus récent (Réglages, Général, Mise à jour logicielle).'],
     non: ['Pas d’alertes sur ce navigateur', 'Il ne sait pas recevoir de notifications. Essaie avec Chrome, Firefox, Edge ou Safari à jour.'],
+    // appli (23/12) : les notifications du téléphone n'ont pas répondu ; la raison technique est écrite en petit (capture d'écran pour corriger)
+    appli: ['Alertes indisponibles dans cette version de l’appli', 'Les notifications du téléphone n’ont pas répondu. En attendant la correction, tu peux recevoir les alertes par email.'],
     erreur: ['L’activation n’a pas marché', 'Vérifie ta connexion et réessaie dans un instant.'] }[e] || ['Alertes', ''];
   const ok = e === 'actif', ico = ok ? html`<path d="M5 12.5l4.5 4.5L19 7.5" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` : html`<path d="M7 16.5V11a5 5 0 0 1 10 0v5.5l1.3 1H5.7zM10.6 19.6h2.8" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>${e === 'refuse' || e === 'non' || e === 'vieux' ? html`<path d="M5 5l14 14" stroke="#fff" stroke-width="2" stroke-linecap="round"/>` : ''}`;
-  return html`<section class=${'alst ' + (ok ? 'on' : ['refuse', 'non', 'vieux', 'erreur'].includes(e) ? 'ko' : '')} aria-live="polite"><div class="alt"><span class="alic" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24">${ico}</svg></span><span><strong>${T[0]}</strong><span class="mu">${T[1]}</span></span></div>
+  return html`<section class=${'alst ' + (ok ? 'on' : ['refuse', 'non', 'vieux', 'erreur', 'appli'].includes(e) ? 'ko' : '')} aria-live="polite"><div class="alt"><span class="alic" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24">${ico}</svg></span><span><strong>${T[0]}</strong><span class="mu">${T[1]}</span></span></div>
     ${e === 'ios' && html`<ol class="alio"><li><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0B5CF0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 7.5L12 3l4.5 4.5"/><path d="M6 11H5v10h14V11h-1"/></svg></span><span>Touche <b>Partager</b> en bas de Safari</span></li><li><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0B5CF0" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/></svg></span><span>puis <b>Sur l’écran d’accueil</b></span></li><li><span class="ic"><svg width="22" height="22" viewBox="0 0 26 26" aria-hidden="true"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.5h24M4 19.5h18" stroke="#0B5CF0" stroke-width="2.4"/></svg></span><span>ouvre Embellie <b>depuis son icône</b> et reviens ici</span></li></ol>`}
     ${(e === 'pret' || e === 'erreur') && html`<button type="button" class="ibt" onClick=${act}>Activer les alertes</button>`}
-    ${versEmail && ['ios', 'refuse', 'non', 'vieux', 'bientot'].includes(e) && html`<p class="alve"><button type="button" class="lnk" onClick=${versEmail}>Recevoir plutôt les alertes par email</button></p>`}
+    ${e === 'appli' && rai && html`<p class="sm mu" style="margin:6px 0 0;font-size:11px">Détail : ${rai}</p>`}${versEmail && ['ios', 'refuse', 'non', 'vieux', 'bientot', 'appli'].includes(e) && html`<p class="alve"><button type="button" class="lnk" onClick=${versEmail}>Recevoir plutôt les alertes par email</button></p>`}
     ${e === 'attente' && html`<button type="button" class="ibt" disabled>Activation…</button>`}
     ${ok && html`<div class="alok"><button type="button" class="ibt ib2" onClick=${desact}>Désactiver</button>${sync > 0 && html`<span class="sm mu">${sync === 1 ? 'Enregistrement…' : sync === 2 ? 'Réglages enregistrés.' : 'Réglages non enregistrés, nouvel essai au prochain changement.'}</span>`}</div>`}</section>`; };
 const ICO_NOTIF = html`<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 16.5V11a5 5 0 0 1 10 0v5.5l1.3 1H5.7zM10.6 19.6h2.8"/></svg>`,
@@ -3156,7 +3163,7 @@ const AlrMailCase = ({ em, m, c, a, adr, setAdr, msg, inscrire, arreter, sync, h
 const ALR_MCOL = { pluie: '#0B5CF0', neige: '#5E93D6', gel: '#2B8A98', vent: '#5B6680', vigi: '#E8791E' };
 const AlrApercuMail = ({ ex, v, txt }) => html`<div class="mlp" aria-hidden="true"><div class="mlh"><img src="img/icone-192.png" alt="" width="36" height="36"/><span><b>Embellie</b><span class="mu">alertes@embelliemeteo.com</span></span><span class="mu">${paris(Date.now()).h}:${String(new Date().getMinutes()).padStart(2, '0')}</span></div>
   <p class="mls">${ex[4](v)}</p><div class="mlb" style=${`border-left-color:${ALR_MCOL[ex[0]]}`}><span style=${`color:${ALR_MCOL[ex[0]]}`}>${ex[0] === 'vigi' ? 'Vigilance orange' : ex[1].replace(' dans l’heure', '')} · ${v.n}</span><strong>${ex[4](v)}</strong><p>${txt}</p><em>Voir la prévision heure par heure →</em></div><p class="mlf">Gérer mes alertes · Me désabonner</p></div>`;
-function Alertes({ c }) { const [a, setA] = useState(() => mem('alertes', { pluie: 1, vigi: 1 })), [v, setV] = useState(() => { const o = mem('alertes-ville', null); return o && o.id && o.la ? o : alrVille(c); }), [last, setLast] = useState('pluie'), [e, setE] = useState('charge'), [sync, setSync] = useState(0), prem = useRef(true),
+function Alertes({ c }) { const [a, setA] = useState(() => mem('alertes', { pluie: 1, vigi: 1 })), [v, setV] = useState(() => { const o = mem('alertes-ville', null); return o && o.id && o.la ? o : alrVille(c); }), [last, setLast] = useState('pluie'), [e, setE] = useState('charge'), [rai, setRai] = useState(''), [sync, setSync] = useState(0), prem = useRef(true),
   up = (k, v) => { const n = { ...a, [k]: v }; setA(n); keep('alertes', n); if (v) setLast(k); }, ex = ALR.find(x => x[0] === last && a[last]) || ALR.find(x => a[x[0]]);
   // par email : canal choisi, état (charge, saisie, envoi, attente, actif, bientot), adresse, message (erreur ou info)
   const [cn, setCn0] = useState(alrCanalA), setCn = k => { setCn0(k); keep('alertes-canal', k); },
@@ -3175,7 +3182,7 @@ function Alertes({ c }) { const [a, setA] = useState(() => mem('alertes', { plui
     return () => clearTimeout(t); }, [em, v.id, JSON.stringify(a)]);
   // état au chargement ; la clé du service est demandée d'avance (le clic « Activer » doit aller droit à la demande d'autorisation, exigence de Safari)
   useEffect(() => { let fini = false; alrEtat().then(s => { if (fini) return; if (s !== 'pret' && s !== 'actif') return setE(s);
-    Promise.all([alrCle(), alrSW()]).then(([, reg]) => { if (fini) return; setE(s); if (s === 'actif') reg.pushManager.getSubscription().then(x => x && alrPost({ action: 'abonner', abonnement: x.toJSON(), villes: alrAvecNoel(v), reglages: alrReglN(a), origine: location.origin })).catch(() => {}); }).catch(x => !fini && setE(x && x.st === 503 || x && x.st === 404 || (x instanceof TypeError) ? 'bientot' : s)); }).catch(() => !fini && setE('non')); return () => { fini = true; }; }, []);
+    Promise.all([alrCle(), alrSW()]).then(([, reg]) => { if (fini) return; setE(s); if (s === 'actif') reg.pushManager.getSubscription().then(x => x && alrPost({ action: 'abonner', abonnement: x.toJSON(), villes: alrAvecNoel(v), reglages: alrReglN(a), origine: location.origin })).catch(() => {}); }).catch(x => !fini && setE(x && x.st === 503 || x && x.st === 404 || (x instanceof TypeError) ? 'bientot' : s)); }).catch(x => { if (fini) return; if (NATIF) { setRai(String(x && x.message || x || '').slice(0, 120)); setE('appli'); } else setE('non'); }); return () => { fini = true; }; }, []);
   const act = () => { if (!ALR_CLE) return setE('bientot'); setE('attente');
     // demande d'autorisation en tout premier, dans le geste du clic
     alrDemande().then(async p => { if (p !== 'granted') return setE(p === 'denied' ? 'refuse' : 'pret');
@@ -3194,7 +3201,7 @@ function Alertes({ c }) { const [a, setA] = useState(() => mem('alertes', { plui
   return html`<main class="pg"><h1>Préviens‑moi seulement quand ça compte</h1><p class="in">Choisis ta ville et ce qui t’intéresse. Le reste du temps, silence.</p>
   <${AppliAlertes}/>
   <${AlrCanal} cn=${cn} set=${setCn}/>
-  ${cn === 'email' ? html`<${AlrMailCase} em=${em} m=${m} c=${v} a=${a} adr=${adr} setAdr=${setAdr} msg=${msg} inscrire=${inscrire} arreter=${arreter} sync=${syncM} hp=${hp}/>` : html`<${AlrCase} e=${e} c=${v} a=${a} act=${act} desact=${desact} sync=${sync} versEmail=${() => setCn('email')}/>`}
+  ${cn === 'email' ? html`<${AlrMailCase} em=${em} m=${m} c=${v} a=${a} adr=${adr} setAdr=${setAdr} msg=${msg} inscrire=${inscrire} arreter=${arreter} sync=${syncM} hp=${hp}/>` : html`<${AlrCase} e=${e} c=${v} a=${a} act=${act} desact=${desact} sync=${sync} rai=${rai} versEmail=${() => setCn('email')}/>`}
   ${cn === 'push' && andro && !APPLI_ANDROID && html`<section class="inst"><strong>Installe Embellie sur ton téléphone</strong><p class="mu">Pas obligatoire pour les alertes, mais Embellie s’ouvre alors comme une appli. Aucun téléchargement.</p><${Installer}/></section>`}
   <h2 class="alh">Mes alertes</h2><label for="av" style="font-weight:600;display:block;margin-bottom:6px">Ma ville</label><select id="av" class="pick" style="max-width:340px;margin-bottom:${c.id !== v.id ? 8 : 20}px" value=${v.id} onChange=${e => choisit(V.find(x => x.id === e.target.value))}>${[...V.filter(x => x.id !== v.id), v].sort((x, y) => x.n.localeCompare(y.n)).map(x => html`<option value=${x.id} selected=${x.id === v.id}>${x.n}</option>`)}</select>${c.id !== v.id && html`<p class="sm" style="margin:0 0 20px"><button type="button" class="lnk" onClick=${() => choisit(c)}>Choisir plutôt ${c.n}</button></p>`}
   ${ALR.map(x => html`<div class="sw"><span><strong>${x[1]}</strong><br/><span class="mu">${x[2]}</span></span><select aria-label=${'Seuil, ' + x[1]} disabled=${!a[x[0]]} value=${a[x[0]] || 1} onChange=${e => up(x[0], +e.target.value)}>${x[3].map((o, i) => html`<option value=${i + 1} selected=${a[x[0]] === i + 1}>${o}</option>`)}</select><button type="button" class="tg" role="switch" aria-checked=${!!a[x[0]]} aria-label=${x[1]} onClick=${() => up(x[0], a[x[0]] ? 0 : 1)}/></div>`)}

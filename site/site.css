@@ -2917,3 +2917,6 @@ body.cielm .sx-ico,body.cield .sx-ico{color:#fff;filter:drop-shadow(0 1px 2px rg
   .vm-sht h2,.t7tete h2,.ba-h h2,.ba-m>h2{font-size:19px;font-weight:700;letter-spacing:-.01em}
   .vm-k,.t7d{border-radius:14px}
 }
+/* 23/12 (Raph) : frises qui défilent de côté (heure par heure, cartes « Près de », cartes météo) : jamais de défilement vertical à l'intérieur ;
+   un geste vertical du pouce passé dessus fait défiler la page (sur iPhone, un pixel de trop suffisait à garder le geste dans la frise) */
+.vm-scr,.bx-cg,.ba-m .ba-g{overflow-y:hidden;touch-action:pan-x pan-y}
