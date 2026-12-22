@@ -5,7 +5,8 @@ subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'playwright'], che
 subprocess.run([sys.executable, '-m', 'playwright', 'install', '--with-deps', 'webkit'], check=True)
 from playwright.sync_api import sync_playwright
 UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EmbellieApp/1'
-APPLI = sys.argv[1:] and sys.argv[1] == 'appli'
+APPLI = 'appli' in sys.argv[1:]
+CORR = 'correctif' in sys.argv[1:]
 INIT = r"""
 try { localStorage.removeItem('embellie-ville'); localStorage.removeItem('embellie-choisie'); localStorage.setItem('embellie-cookies', JSON.stringify('non')); } catch (e) {}
 window.__ev = [];
@@ -13,6 +14,9 @@ addEventListener('hashchange', () => window.__ev.push('hashchange ' + location.h
 addEventListener('popstate', () => window.__ev.push('popstate ' + location.href), true);
 document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a'); window.__ev.push('click ' + (a ? a.getAttribute('href') : e.target.tagName) + ' prevented=' + e.defaultPrevented); }, false);
 """ + (r"""
+// correctif essayé : lien « # » tout court (logo, « Prévisions » sans ville) pris en charge avant le chargeur du serveur
+addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (!a || a.getAttribute('href') !== '#' || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; if (!(window.EMB_NAV && EMB_NAV.chemin) || typeof window.EMB_GO !== 'function') return; e.preventDefault(); e.stopPropagation(); EMB_GO(''); }, true);
+""" if CORR else '') + (r"""
 const PU = { configure: async () => ({}), logIn: async () => ({}), getProducts: async () => ({ products: [] }) };
 window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', nativePromise: (pl, m) => pl === 'App' && m === 'getInfo' ? Promise.resolve({ version: '26.12.21', build: '1' }) : Promise.reject(new Error('sonde')), nativeCallback: () => {}, isPluginAvailable: n => n === 'Purchases', registerPlugin: n => PU, Plugins: {} };
 """ if APPLI else '')
