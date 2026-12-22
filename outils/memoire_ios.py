@@ -51,11 +51,14 @@ def tour(nom, neuf):
                 corps = open(os.path.join(ICI, 'sonde_ios', f), 'rb').read()
                 cx.route(f'**/{f}*', lambda r, q=None, c=corps: r.fulfill(status=200, body=c, headers={'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store'}))
         p = cx.new_page(); err = []
-        p.on('pageerror', lambda e: err.append(str(e)[:150]))
+        p.on('pageerror', lambda e: err.append(str(e)[:200])); p.on('console', lambda m: err.append('console ' + m.text[:200]) if m.type == 'error' else None); p.on('requestfailed', lambda q: err.append('échec ' + q.url[:120]))
+        if neuf: p.on('request', lambda q: print('servi' if any(q.url.split('?')[0].endswith('/' + f) for f in ('app.js', 'carte.js')) else '', q.url[:100]) if q.url.split('?')[0].endswith('.js') else None)
         p.goto('https://embelliemeteo.com/carte', wait_until='domcontentloaded', timeout=90000)
         time.sleep(25)
         couches = p.evaluate("() => [...document.querySelectorAll('.lays button')].map(b => b.textContent.trim())")
         print('couches Prévision :', couches, flush=True)
+        if err: print('erreurs JS :', err[:12], flush=True)
+        if not couches: br.close(); return
         pic = {}
         def mesure(lab, attente=18):
             # lance la lecture si possible, puis mesure
