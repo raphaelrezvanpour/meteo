@@ -37,7 +37,9 @@ const lib = E => LIB || (LIB = (() => {
   let PUx = null; const PU = () => PUx || (PUx = (window.Capacitor.registerPlugin ? window.Capacitor.registerPlugin('Purchases') : window.Capacitor.Plugins.Purchases));
   const iapPret = () => !!(aPU() && RC[NATIF.os]);
   window.EMB_IAP = iapPret();
-  if (NATIF) SOUT.api('/api/compte').then(r => { if (r.j && r.j.rc) { Object.assign(RC, r.j.rc); keep('sx-rc', r.j.rc); window.EMB_IAP = iapPret(); } });
+  // clés pas encore reçues (1re ouverture de la page) : la page attend la réponse puis se réaffiche (sinon elle disait à tort « mets l'appli à jour »)
+  let rcFini = false;
+  const rcP = NATIF ? SOUT.api('/api/compte').then(r => { if (r.j && r.j.rc) { Object.assign(RC, r.j.rc); keep('sx-rc', r.j.rc); window.EMB_IAP = iapPret(); } }).finally(() => { rcFini = true; }) : Promise.resolve();
   const ERR = {
     email: 'Cette adresse e-mail ne semble pas valide.', 'mdp-court': 'Le mot de passe doit faire au moins 8 caractères.', 'mdp-faible': 'Ce mot de passe est trop simple : ajoute des chiffres ou des lettres.',
     existe: 'Un compte existe déjà avec cet e-mail : connecte-toi.', identifiants: 'E-mail ou mot de passe incorrect.', 'lien-expire': 'Ce lien a expiré ou a déjà servi : redemande un e-mail.',
@@ -197,13 +199,13 @@ const lib = E => LIB || (LIB = (() => {
   const Avant = () => html`<ul class="sx-avb">${SX_AVANT.map(([t, d, b], i) => html`<li>${IC[i] && html`<i aria-hidden="true">${IC[i]}</i>`}<div><b>${t}${b && html`<em>${b}</em>`}</b><span>${d}</span></div></li>`)}</ul>`;
   const OK = html`<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
   const CADENAS = html`<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
-  return { html, useState, useEffect, NB, SOUT, NATIF, go, mem, keep, SX_COEUR, MOIS, FOIS, SUGG, DUREE, rythmeDe, eur, dateL, err, payer, paieMollie, mollieJs, iapPret, PERSO, Avant, OK, CADENAS, SX_NOMS, rcPret, prixMagasin, prixDe, Tete, IC0 };
+  return { html, useState, useEffect, NB, SOUT, NATIF, go, mem, keep, SX_COEUR, MOIS, FOIS, SUGG, DUREE, rythmeDe, eur, dateL, err, payer, paieMollie, mollieJs, iapPret, PERSO, Avant, OK, CADENAS, SX_NOMS, rcPret, prixMagasin, prixDe, Tete, IC0, aPU, RC, rcP, rcFini: () => rcFini };
 })());
 
 // ---------- #soutenir ----------
 P.soutenir = E => { const L = lib(E); const { html, useState, useEffect, SOUT, NATIF, go, mem, keep, SX_COEUR, MOIS, FOIS, SUGG, DUREE, rythmeDe, eur, err, payer, iapPret, Avant, OK, IC0, prixMagasin, prixDe, rcPret } = L;
   return function Soutenir() { E.useSout(); const [, bumpP] = useState(0);
-    useEffect(() => { if (NATIF && iapPret()) prixMagasin().then(() => bumpP(x => x + 1)); }, []);
+    useEffect(() => { if (NATIF && L.aPU()) L.rcP.then(() => iapPret() ? prixMagasin() : null).then(() => bumpP(x => x + 1)); }, []);
     const ch0 = mem('sx-choix', null) || {}, [mode, setMode] = useState(ch0.formule === 'ponctuel' ? 'fois' : 'mois');
     const [duree, setDuree] = useState(FOIS[ch0.mois] && ch0.formule === 'ponctuel' ? ch0.mois : 1), liste = mode === 'mois' ? MOIS : FOIS[duree];
     const sugg = mode === 'mois' ? SUGG[1] : SUGG[duree];
@@ -214,6 +216,7 @@ P.soutenir = E => { const L = lib(E); const { html, useState, useEffect, SOUT, N
     const go2 = async () => { setE(null); keep('sx-choix', ch); if (!SOUT.ses()) { go('compte'); return; } setOcc(true); const r = await payer(ch); setOcc(false);
       if (r) setE(r.erreur === 'appli' ? 'Cette version de l’appli ne permet pas encore de soutenir : mets-la à jour.' : r.erreur === 'appli-achat' ? 'L’achat n’a pas abouti. Réessaie dans un instant.' : err(r)); };
     if (SOUT.actif() && (SOUT.etat() || {}).statut !== 'echec' && !mem('sx-choix', null) && !E.QS.get('changer')) return html`<main class="sx-pg"><${L.Tete} ic=${SX_COEUR}>Merci, tu soutiens déjà Embellie</${L.Tete}><p class="sx-in">Tu peux changer de montant depuis ton espace.</p><p style="margin-top:20px"><a class="sx-cta" href="#mon-soutien">Mon soutien</a></p></main>`;
+    if (NATIF && L.aPU() && !L.RC[NATIF.os]) return html`<main class="sx-pg"><${L.Tete} ic=${SX_COEUR}>Aide Embellie à grandir</${L.Tete}><p class="sx-in">${L.rcFini() ? 'Pas de connexion : réessaie dans un instant.' : 'Un instant…'}</p></main>`;
     if (NATIF && !iapPret()) return html`<main class="sx-pg"><${L.Tete} ic=${SX_COEUR}>Aide Embellie à grandir</${L.Tete}><p class="sx-in">Le soutien arrive bientôt dans l’appli : il faudra la mettre à jour depuis ${NATIF.os === 'ios' ? 'l’App Store' : 'Google Play'}.</p></main>`;
     return html`<main class="sx-pg"><${L.Tete} ic=${SX_COEUR}>Aide Embellie à grandir</${L.Tete}>
       <p class="sx-qui"><img src="img/fondateur.webp" srcset="img/fondateur@2x.webp 2x" alt="" width="48" height="48" decoding="async"/><span><b>Embellie, c’est Raphaël</b>, depuis la Chartreuse.</span></p>
