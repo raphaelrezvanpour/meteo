@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Widget « Embellie » de l'écran d'accueil : 4 cases de large, 2 de haut au départ ; la météo est relue toutes les 30 min (le minimum d'Android) -->
+<!-- Widget « Embellie » de l'écran d'accueil : 4 cases de large, 2 de haut au départ, réductible à 1 ; la météo est relue toutes les 30 min (le minimum d'Android) -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp"
     android:minHeight="130dp"
     android:targetCellWidth="4"
     android:targetCellHeight="2"
     android:minResizeWidth="220dp"
-    android:minResizeHeight="130dp"
+    android:minResizeHeight="50dp"
     android:updatePeriodMillis="1800000"
-    android:initialLayout="@layout/widget_meteo"
+    android:initialLayout="@layout/widget_carte"
     android:previewImage="@drawable/widget_apercu"
     android:description="@string/widget_description"
     android:resizeMode="horizontal|vertical"

@@ -11,6 +11,7 @@
     <string name="widget_heures_court">Heures ›</string>
     <string name="widget_jours">10 jours ›</string>
     <string name="widget_carte">Carte ›</string>
+    <string name="widget_demain">Demain</string>
     <string name="widget_chargement">Chargement de la météo…</string>
     <string name="widget_sans_ville">Ouvre Embellie pour choisir ta ville</string>
     <string name="widget_vieux">Météo à mettre à jour\nTouche pour ouvrir Embellie</string>

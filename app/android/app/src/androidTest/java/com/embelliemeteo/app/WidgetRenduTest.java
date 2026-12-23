@@ -68,6 +68,7 @@ public class WidgetRenduTest {
         d.put("ok", true).put("lieu", "essai").put("nom", nom).put("t", t).put("ciel", ciel).put("im", im).put("jour", jour);
         d.put("ressenti", ressenti == null ? JSONObject.NULL : ressenti);
         d.put("sec", pluie.startsWith("Pas de")).put("pluie", pluie).put("demain", demain == null ? JSONObject.NULL : demain);
+        d.put("dj", demain == null ? JSONObject.NULL : new JSONObject().put("im", "passages").put("lo", t - 3).put("hi", t + 4));
         return d;
     }
 
@@ -93,6 +94,23 @@ public class WidgetRenduTest {
         JSONObject gris = meteo("Brest", 11, 8.0, "Averses", "averse", true, "Pluie jusqu’à 17 h", "encore des averses, vent fort");
         JSONObject froid = meteo("Chamonix-Mont-Blanc", -12.6, -19.0, "Forte neige", "neige3", false, "Neige durable", "neige faible puis éclaircies");
         JSONObject court = meteo("Nice", 16, null, "Soleil", "soleil", true, "Pas de pluie dans l’heure", null);
+        JSONObject lourd = meteo("Saint-Pierre-de-Chartreuse", 2, 0.0, "Très nuageux", "tresnuageux", true, "Pas de pluie dans l’heure", "éclaircies");
+        JSONObject givre = meteo("Le Puy-en-Velay", -11, -15.0, "Brouillard givrant", "brouillardg", true, "Pas de pluie dans l’heure", "brouillard");
+        JSONObject bientot = meteo("Lyon", 9, 7.0, "Couvert", "nuages", true, "Pluie vers 18 h", "pluie");
+        for (int l : new int[] { 280, 310, 340 }) {
+            rend("30-normal-" + l, l, 190, "essai", lourd, 5 * 60_000L);
+            rend("31-bas-" + l, l, 90, "essai", lourd, 5 * 60_000L);
+            rend("32-bas-pluie-" + l, l, 90, "essai", gris, 5 * 60_000L);
+            rend("33-givre-" + l, l, 190, "essai", givre, 5 * 60_000L);
+            rend("34-bas-givre-" + l, l, 90, "essai", givre, 5 * 60_000L);
+            rend("35-bas-bientot-" + l, l, 90, "essai", bientot, 5 * 60_000L);
+        }
+        rend("40-bas-nuit", 340, 90, "essai", nuit, 5 * 60_000L);
+        rend("41-tres-bas-sans-boutons", 340, 70, "essai", nuit, 5 * 60_000L);
+        rend("42-bas-ancien", 340, 90, "essai", jour, 5 * H);
+        rend("43-bas-sans-ville", 340, 90, null, null, 0);
+        rend("44-normal-juste", 340, 131, "essai", gris, 5 * 60_000L);
+        rend("45-normal-juste-pluie", 340, 151, "essai", gris, 5 * 60_000L);
         rend("01-nuit-pluie-4x2", 340, 190, "essai", nuit, 20 * 60_000L);
         rend("02-jour-sec-4x2", 340, 190, "essai", jour, 5 * 60_000L);
         rend("03-jour-pluie-4x2", 340, 190, "essai", gris, 5 * 60_000L);
