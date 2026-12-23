@@ -232,7 +232,8 @@ public class WidgetMeteo extends AppWidgetProvider {
         }
 
         String nom = d.optString("nom", ""), ciel = d.optString("ciel", ""), pluie = d.isNull("pluie") ? "" : d.optString("pluie", "");
-        String demain = d.isNull("demain") ? "" : d.optString("demain", "");
+        String demain = d.isNull("demain") ? "" : d.optString("demain", "").trim();
+        if (!demain.isEmpty()) demain = demain.substring(0, 1).toLowerCase(Locale.FRANCE) + demain.substring(1); // « Demain · peu nuageux »
         boolean jour = d.optBoolean("jour", true), mouille = !pluie.isEmpty() && !pluie.startsWith("Pas de");
         v.setViewVisibility(R.id.w_contenu, View.VISIBLE);
         v.setViewVisibility(R.id.w_message, View.GONE);
