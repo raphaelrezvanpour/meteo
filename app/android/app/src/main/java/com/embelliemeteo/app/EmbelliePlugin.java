@@ -7,6 +7,9 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Bundle;
+import com.android.installreferrer.api.InstallReferrerClient;
+import com.android.installreferrer.api.InstallReferrerStateListener;
+import com.android.installreferrer.api.ReferrerDetails;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -14,6 +17,7 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Petit plugin propre à l'appli Embellie, appelé par le site (site/app.js, bloc « Application mobile ») :
@@ -23,7 +27,8 @@ import java.util.List;
  *    posés, ajout en un geste possible ou non), widgetAjoute (propose de poser le widget), événement « widget » quand on ouvre
  *    l'appli par un bouton du widget (cible : v ville, h heure par heure, j 10 jours, c carte) ;
  *  - pub d'ouverture chargée dès le lancement (PubLancement) : pubArme (le site dit si le prochain lancement peut avoir une pub),
- *    pubBilan (ce qui s'est passé à ce lancement ; répond quand c'est joué), événement « pubOuverture » (clic, fermee).
+ *    pubBilan (ce qui s'est passé à ce lancement ; répond quand c'est joué), événement « pubOuverture » (clic, fermee) ;
+ *  - installation : d'où vient l'installation d'après Google Play (étiquette du lien du site : bulle, menu, pied…) et sa date.
  */
 @CapacitorPlugin(name = "Embellie")
 public class EmbelliePlugin extends Plugin {
@@ -71,7 +76,63 @@ public class EmbelliePlugin extends Plugin {
         r.put("essai", BuildConfig.ADMOB_ESSAI);
         r.put("widget", true);
         r.put("pubLancement", true);
+        r.put("installation", true);
         call.resolve(r);
+    }
+
+    /* ----- installation ----- */
+
+    /**
+     * étiquette du lien Google Play qui a servi à installer l'appli (« referrer ») et date de première installation.
+     * etat : ok, absent (Google Play ne sait pas le dire sur ce téléphone), erreur (à redemander au prochain lancement).
+     */
+    @PluginMethod
+    public void installation(PluginCall call) {
+        final JSObject r = new JSObject();
+        final AtomicBoolean fait = new AtomicBoolean(false);
+        try {
+            Context c = getContext().getApplicationContext();
+            r.put("installee", c.getPackageManager().getPackageInfo(c.getPackageName(), 0).firstInstallTime);
+            final InstallReferrerClient client = InstallReferrerClient.newBuilder(c).build();
+            client.startConnection(new InstallReferrerStateListener() {
+                @Override
+                public void onInstallReferrerSetupFinished(int code) {
+                    String etat = "erreur";
+                    try {
+                        if (code == InstallReferrerClient.InstallReferrerResponse.OK) {
+                            ReferrerDetails d = client.getInstallReferrer();
+                            String s = d.getInstallReferrer();
+                            r.put("referrer", s == null ? "" : s.substring(0, Math.min(s.length(), 300)));
+                            etat = "ok";
+                        } else if (code == InstallReferrerClient.InstallReferrerResponse.FEATURE_NOT_SUPPORTED) {
+                            etat = "absent";
+                        }
+                    } catch (Throwable e) {
+                        etat = "erreur";
+                    }
+                    rend(etat);
+                    try {
+                        client.endConnection();
+                    } catch (Throwable e) {}
+                }
+
+                @Override
+                public void onInstallReferrerServiceDisconnected() {
+                    rend("erreur");
+                }
+
+                private void rend(String etat) {
+                    if (!fait.compareAndSet(false, true)) return;
+                    r.put("etat", etat);
+                    call.resolve(r);
+                }
+            });
+        } catch (Throwable e) {
+            if (fait.compareAndSet(false, true)) {
+                r.put("etat", "erreur");
+                call.resolve(r);
+            }
+        }
     }
 
     /* ----- widget ----- */

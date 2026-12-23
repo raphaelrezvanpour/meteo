@@ -82,6 +82,8 @@ dependencies {
        que le plugin @capacitor-community/admob 8.5.1 (qui ne les donne pas au code de l'appli) */
     implementation "com.google.android.gms:play-services-ads:25.4.+"
     implementation "com.google.android.ump:user-messaging-platform:4.0.0"
+    /* d'où vient l'installation : Google Play rend le « referrer » du lien (EmbelliePlugin.installation) */
+    implementation "com.android.installreferrer:installreferrer:2.2"
     testImplementation "junit:junit:$junitVersion"
     /* essais sur émulateur (WidgetRenduTest) : mêmes versions de Kotlin partout, sinon des classes en double arrêtent la fabrication des essais */
     androidTestImplementation platform("org.jetbrains.kotlin:kotlin-bom:2.2.20")
