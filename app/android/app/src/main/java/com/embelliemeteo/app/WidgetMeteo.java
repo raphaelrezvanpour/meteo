@@ -273,9 +273,12 @@ public class WidgetMeteo extends AppWidgetProvider {
         }
         v.setViewVisibility(R.id.w_trait, avecTrait ? View.VISIBLE : View.GONE);
 
-        // boutons : « Carte » disparaît quand le widget est étroit, « Heure par heure » devient « Heures »
-        v.setTextViewText(R.id.w_b_heures, c.getString(l >= 196 ? R.string.widget_heures : R.string.widget_heures_court));
-        v.setViewVisibility(R.id.w_b_carte, l >= 272 ? View.VISIBLE : View.GONE);
+        // boutons, d'après la largeur des textes (12 sp gras : « Heure par heure › » 91 dp, « 10 jours › » 42, « Carte › » 35 ; parts 1,7 / 1 / 1) :
+        // les trois dès 200 dp, avec « Heures » au lieu de « Heure par heure » sous 232 ; en dessous de 200, sans « Carte »
+        // (23/12, Raph : sur un écran à 5 colonnes, le widget en prend 4 et « Carte » manquait, l'ancien seuil était de 272)
+        boolean avecCarte = l >= 200;
+        v.setTextViewText(R.id.w_b_heures, c.getString(l >= 232 || (!avecCarte && l >= 196) ? R.string.widget_heures : R.string.widget_heures_court));
+        v.setViewVisibility(R.id.w_b_carte, avecCarte ? View.VISIBLE : View.GONE);
         v.setOnClickPendingIntent(R.id.w_b_heures, ouvre(c, "h", id, lieu, 2));
         v.setOnClickPendingIntent(R.id.w_b_jours, ouvre(c, "j", id, lieu, 3));
         v.setOnClickPendingIntent(R.id.w_b_carte, ouvre(c, "c", id, lieu, 4));

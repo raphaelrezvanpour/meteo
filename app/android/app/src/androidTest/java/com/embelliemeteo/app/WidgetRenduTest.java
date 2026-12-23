@@ -102,6 +102,8 @@ public class WidgetRenduTest {
         rend("07-tres-bas", 340, 130, "essai", nuit, 5 * 60_000L);
         rend("08-etroit-3-cases", 250, 190, "essai", jour, 5 * 60_000L);
         rend("09-tres-etroit", 190, 190, "essai", nuit, 5 * 60_000L);
+        rend("15-ecran-5-colonnes", 300, 190, "essai", jour, 5 * 60_000L);
+        rend("16-limite-trois-boutons", 282, 190, "essai", nuit, 5 * 60_000L);
         rend("10-grand", 380, 280, "essai", gris, 5 * 60_000L);
         rend("11-hier", 340, 190, "essai", nuit, 5 * H);
         rend("12-trop-vieux", 340, 190, "essai", nuit, 9 * H);
