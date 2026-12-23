@@ -1,14 +1,14 @@
 name: Essai Safari (alertes)
 on: { push: { branches: ['claude/essai-safari'] } }
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
-  safari:
-    strategy: { fail-fast: false, matrix: { os: [macos-15, ubuntu-latest] } }
+  iphone:
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: mkdir -p /tmp/e && cd /tmp/e && npm init -y >/dev/null && npm i --silent playwright esbuild@0.24.2 && npx playwright install --with-deps webkit >/dev/null
-      - run: /tmp/e/node_modules/.bin/esbuild site/app.js --minify --outfile=/tmp/e/app.js && cp outils/safari/essai.mjs /tmp/e/ && cd /tmp/e && node essai.mjs
+      - run: npx --yes esbuild@0.24.2 site/app.js --minify --outfile=/tmp/e/app.js && npx --yes esbuild@0.24.2 outils/safari/app-corrige.js --minify --outfile=/tmp/e/app2.js
+      - run: bash outils/safari/iphone.sh
