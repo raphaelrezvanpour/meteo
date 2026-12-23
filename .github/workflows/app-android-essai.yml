@@ -1,7 +1,9 @@
 name: Appli Android (essai sur émulateur)
 # Vérifie la version de test de l'appli Android sur un vrai Android (émulateur), sans rien publier : widget de l'écran d'accueil
 # (dessins, lecture de la météo, mise à jour), pub d'ouverture de TEST de Google au lancement, ouverture par les boutons du widget.
-# Résultat : copies d'écran et journal dans l'artefact « embellie-android-essai-<numéro> ». Voir app/outils/essai-emulateur.sh.
+# Deux passages : « widget » (appli de test normale, app/outils/essai-emulateur.sh) et « pub » (pub de lancement seule, avec une page
+# locale à la place du site, trop lourd pour l'émulateur : app/outils/essai-pub.sh).
+# Résultat : copies d'écran et journaux dans les artefacts « embellie-android-essai-<passage>-<numéro> » et sur la branche app-essai-resultats.
 on:
   workflow_dispatch:
   push:
@@ -16,6 +18,10 @@ jobs:
   essai:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        passage: [widget, pub]
     defaults:
       run:
         working-directory: app
@@ -31,6 +37,12 @@ jobs:
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - name: Modules
         run: npm ci --no-audit --no-fund
+      - name: Page locale à la place du site (passage « pub » seulement)
+        if: matrix.passage == 'pub'
+        run: |
+          sed -i 's#^    url: SITE,#    /* essai : page locale */#' capacitor.config.ts
+          ! grep -q '^    url: SITE,' capacitor.config.ts
+          printf '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Essai</title></head><body style="font:22px system-ui;padding:48px 24px;background:#EAF2FF"><h1>Page de l’appli</h1><p>(page d’essai à la place du site)</p></body></html>' > www/index.html
       - name: Capacitor (copie de la config et des plugins)
         run: npx cap sync android
       - name: Fabrication (APK de test et APK des essais)
@@ -55,19 +67,19 @@ jobs:
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           working-directory: app
-          script: bash outils/essai-emulateur.sh
+          script: bash outils/${{ matrix.passage == 'pub' && 'essai-pub.sh' || 'essai-emulateur.sh' }}
       - name: Copies d'écran sur la branche app-essai-resultats (lisibles sans télécharger l'artefact)
         if: always()
         run: |
           cd sortie-essai || exit 0
-          git init -q -b app-essai-resultats
+          git init -q -b app-essai-resultats-${{ matrix.passage }}
           git config user.name "essai-emulateur" && git config user.email "essai@embelliemeteo.com"
-          git add -A && git commit -qm "Essai sur émulateur n° ${{ github.run_number }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" app-essai-resultats
+          git add -A && git commit -qm "Essai sur émulateur n° ${{ github.run_number }} (${{ matrix.passage }})"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" app-essai-resultats-${{ matrix.passage }}
           rm -rf .git
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: embellie-android-essai-${{ github.run_number }}
+          name: embellie-android-essai-${{ matrix.passage }}-${{ github.run_number }}
           path: app/sortie-essai/
           retention-days: 14
