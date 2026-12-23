@@ -2932,3 +2932,6 @@ body.cielm .sx-ico,body.cield .sx-ico{color:#fff;filter:drop-shadow(0 1px 2px rg
 
 /* 23/12 paiement d'abord : e-mail seul sur la page Soutenir, mot de passe après le paiement */
 .sx-f.sx-mel{margin:22px 0 12px}.sx-mdp1 .sx-f{margin-top:6px}
+
+/* 23/12 recherche par code postal : toutes les communes du code, la liste défile */
+.res.res-lg{max-height:min(440px,52vh);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
