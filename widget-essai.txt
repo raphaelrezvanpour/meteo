@@ -1,0 +1,8 @@
+
+com.embelliemeteo.app.WidgetRenduTest:..
+
+Time: 6.366
+
+OK (2 tests)
+
+

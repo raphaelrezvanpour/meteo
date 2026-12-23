@@ -1,0 +1,8 @@
+2. premier lancement : appli arrêtée
+lieu du widget : saint-pierre-de-chartreuse-38380 (c38442)
+3. deuxième lancement : appli arrêtée
+4. troisième lancement : appli arrêtée
+5a. widget, 10 jours (appli fermée) : https://googleads.g.doubleclick.net/mads/static/sdk/native/sdk-core-v40.html « https://googleads.g.doubleclick.net/mads/static/sdk/native/sdk-core-v40.html » | about:blank « about:blank » | https://googleads.g.doubleclick.net/mads/static/mad/sdk/native/sdk-core-v40-loader.html « https://googleads.g.doubleclick.net/mads/static/mad/sdk/native/sdk-core-v40-loader.html » | https://googleads.g.doubleclick.net/mads/static/sdk/native/sdk-core-v40.html « https://googleads.g.doubleclick.net/mads/static/sdk/native/sdk-core-v40.html » | about:blank « about:blank » | https://embelliemeteo.com/saint-pierre-de-chartreuse-38380/10-jours « Météo heure par heure, radar et 10 jours | Embellie »
+5b. widget, heure par heure : https://googleads.g.doubleclick.net/mads/static/sdk/native/sdk-core-v40.html « https://googleads.g.doubleclick.net/mads/static/sdk/native/sdk-core-v40.html » | about:blank « about:blank » | https://googleads.g.doubleclick.net/mads/static/mad/sdk/native/sdk-core-v40-loader.html « https://googleads.g.doubleclick.net/mads/static/mad/sdk/native/sdk-core-v40-loader.html » | https://googleads.g.doubleclick.net/mads/static/sdk/native/sdk-core-v40.html « https://googleads.g.doubleclick.net/mads/static/sdk/native/sdk-core-v40.html » | about:blank « about:blank » | https://embelliemeteo.com/saint-pierre-de-chartreuse-38380 « Météo heure par heure, radar et 10 jours | Embellie »
+5c. widget, carte : 
+5d. widget, ville : 

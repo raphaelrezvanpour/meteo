@@ -1,0 +1,3 @@
+12-23 00:19:44.963 D/EmbelliePub( 4923): pas de pub : le site ne l'a pas permise (1 ms)
+12-23 00:22:45.739 D/EmbelliePub(10513): demandée, logo gardé 3500 ms au plus (10 ms)
+12-23 00:22:59.503 D/EmbelliePub(10696): pas de pub : ouverture par le widget ou une notification (0 ms)

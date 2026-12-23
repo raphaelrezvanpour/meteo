@@ -1,0 +1,479 @@
+12-23 00:19:33.452 D/AndroidRuntime( 4037): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-23 00:19:33.511 I/AndroidRuntime( 4037): Using default boot image
+12-23 00:19:33.511 I/AndroidRuntime( 4037): Leaving lock profiling enabled
+12-23 00:19:33.883 D/AndroidRuntime( 4037): Calling main entry com.android.commands.am.Am
+12-23 00:19:37.469 I/Ads     ( 1585): Parental control value is stale. Refreshing.
+12-23 00:19:37.470 W/Ads     ( 1585): Play store is not installed or the service for parental controls is not available.
+12-23 00:19:37.470 I/Ads     ( 1585): Initialized AdMob in container 23.18.18 (190800-535401451)
+12-23 00:19:43.685 I/AndroidRuntime( 4037): VM exiting with result code 0.
+12-23 00:19:44.963 D/EmbelliePub( 4923): pas de pub : le site ne l'a pas permise (1 ms)
+12-23 00:19:45.398 D/Capacitor( 4923): Starting BridgeActivity
+12-23 00:19:45.422 D/Capacitor( 4923): Registering plugin instance: CapacitorCookies
+12-23 00:19:45.427 D/Capacitor( 4923): Registering plugin instance: WebView
+12-23 00:19:45.429 D/Capacitor( 4923): Registering plugin instance: CapacitorHttp
+12-23 00:19:45.432 D/Capacitor( 4923): Registering plugin instance: SystemBars
+12-23 00:19:45.436 D/Capacitor( 4923): Registering plugin instance: Embellie
+12-23 00:19:45.440 D/Capacitor( 4923): Registering plugin instance: AdMob
+12-23 00:19:45.461 D/Capacitor( 4923): Registering plugin instance: InAppReview
+12-23 00:19:45.463 D/Capacitor( 4923): Registering plugin instance: App
+12-23 00:19:45.464 D/Capacitor( 4923): Registering plugin instance: Browser
+12-23 00:19:45.466 D/Capacitor( 4923): Registering plugin instance: Geolocation
+12-23 00:19:45.517 D/Capacitor( 4923): Registering plugin instance: Keyboard
+12-23 00:19:45.519 D/Capacitor( 4923): Registering plugin instance: PushNotifications
+12-23 00:19:45.523 D/Capacitor( 4923): Registering plugin instance: Share
+12-23 00:19:45.528 D/Capacitor( 4923): Registering plugin instance: SplashScreen
+12-23 00:19:45.532 D/Capacitor( 4923): Registering plugin instance: StatusBar
+12-23 00:19:45.537 V/Capacitor/StatusBarPlugin( 4923): Notifying listeners for event statusBarOverlayChanged
+12-23 00:19:45.537 D/Capacitor/StatusBarPlugin( 4923): No listeners found for event statusBarOverlayChanged
+12-23 00:19:45.538 V/Capacitor/StatusBarPlugin( 4923): Notifying listeners for event statusBarOverlayChanged
+12-23 00:19:45.538 D/Capacitor/StatusBarPlugin( 4923): No listeners found for event statusBarOverlayChanged
+12-23 00:19:45.539 D/Capacitor( 4923): Registering plugin instance: Purchases
+12-23 00:19:45.605 W/Capacitor( 4923): Unable to read file at path public/plugins
+12-23 00:19:45.611 D/Capacitor( 4923): Loading app at https://embelliemeteo.com
+12-23 00:19:45.662 D/Capacitor( 4923): App started
+12-23 00:19:45.665 D/Capacitor/AppPlugin( 4923): Firing change: true
+12-23 00:19:45.666 V/Capacitor/AppPlugin( 4923): Notifying listeners for event appStateChange
+12-23 00:19:45.666 D/Capacitor/AppPlugin( 4923): No listeners found for event appStateChange
+12-23 00:19:45.678 D/Capacitor( 4923): App resumed
+12-23 00:19:50.125 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:19:50.127 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362774, pluginId: App, methodName: addListener
+12-23 00:19:50.128 V/Capacitor( 4923): callback: 109362774, pluginId: App, methodName: addListener, methodData: {"eventName":"backButton"}
+12-23 00:19:50.128 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:19:50.128 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362775, pluginId: PushNotifications, methodName: addListener
+12-23 00:19:50.129 V/Capacitor( 4923): callback: 109362775, pluginId: PushNotifications, methodName: addListener, methodData: {"eventName":"registration"}
+12-23 00:19:50.129 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:19:50.130 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362776, pluginId: PushNotifications, methodName: addListener
+12-23 00:19:50.133 V/Capacitor( 4923): callback: 109362776, pluginId: PushNotifications, methodName: addListener, methodData: {"eventName":"registrationError"}
+12-23 00:19:50.134 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:19:50.135 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362777, pluginId: PushNotifications, methodName: addListener
+12-23 00:19:50.135 V/Capacitor( 4923): callback: 109362777, pluginId: PushNotifications, methodName: addListener, methodData: {"eventName":"pushNotificationActionPerformed"}
+12-23 00:19:50.135 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:19:50.136 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362778, pluginId: PushNotifications, methodName: createChannel
+12-23 00:19:50.136 V/Capacitor( 4923): callback: 109362778, pluginId: PushNotifications, methodName: createChannel, methodData: {"id":"alertes","name":"Alertes météo","description":"Pluie, neige, gel, vent et vigilances pour ta ville","importance":4,"visibility":1,"vibration":true,"lights":true,"lightColor":"#0B5CF0"}
+12-23 00:19:50.137 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:19:50.137 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362779, pluginId: App, methodName: getInfo
+12-23 00:19:50.137 V/Capacitor( 4923): callback: 109362779, pluginId: App, methodName: getInfo, methodData: {}
+12-23 00:19:50.147 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:19:50.147 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362780, pluginId: App, methodName: addListener
+12-23 00:19:50.148 V/Capacitor( 4923): callback: 109362780, pluginId: App, methodName: addListener, methodData: {"eventName":"appStateChange"}
+12-23 00:19:50.148 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:19:50.148 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362781, pluginId: Embellie, methodName: infos
+12-23 00:19:50.148 V/Capacitor( 4923): callback: 109362781, pluginId: Embellie, methodName: infos, methodData: {}
+12-23 00:19:50.148 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:19:50.150 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362782, pluginId: Embellie, methodName: addListener
+12-23 00:19:50.150 V/Capacitor( 4923): callback: 109362782, pluginId: Embellie, methodName: addListener, methodData: {"eventName":"pubOuverture"}
+12-23 00:19:50.150 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:19:50.151 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362783, pluginId: AdMob, methodName: addListener
+12-23 00:19:50.151 V/Capacitor( 4923): callback: 109362783, pluginId: AdMob, methodName: addListener, methodData: {"eventName":"interstitialAdDismissed"}
+12-23 00:19:50.151 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:19:50.196 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362784, pluginId: AdMob, methodName: addListener
+12-23 00:19:50.196 V/Capacitor( 4923): callback: 109362784, pluginId: AdMob, methodName: addListener, methodData: {"eventName":"interstitialAdFailedToShow"}
+12-23 00:19:50.196 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:19:50.197 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362785, pluginId: AdMob, methodName: addListener
+12-23 00:19:50.197 V/Capacitor( 4923): callback: 109362785, pluginId: AdMob, methodName: addListener, methodData: {"eventName":"appOpenAdClosed"}
+12-23 00:19:50.197 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:19:50.204 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362786, pluginId: AdMob, methodName: addListener
+12-23 00:19:50.204 V/Capacitor( 4923): callback: 109362786, pluginId: AdMob, methodName: addListener, methodData: {"eventName":"bannerAdSizeChanged"}
+12-23 00:19:50.205 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:19:50.218 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362787, pluginId: AdMob, methodName: addListener
+12-23 00:19:50.219 V/Capacitor( 4923): callback: 109362787, pluginId: AdMob, methodName: addListener, methodData: {"eventName":"bannerAdLoaded"}
+12-23 00:19:50.219 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:19:50.220 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362788, pluginId: AdMob, methodName: addListener
+12-23 00:19:50.220 V/Capacitor( 4923): callback: 109362788, pluginId: AdMob, methodName: addListener, methodData: {"eventName":"bannerAdFailedToLoad"}
+12-23 00:19:50.220 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:19:50.221 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362789, pluginId: AdMob, methodName: addListener
+12-23 00:19:50.223 V/Capacitor( 4923): callback: 109362789, pluginId: AdMob, methodName: addListener, methodData: {"eventName":"bannerAdImpression"}
+12-23 00:19:50.223 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:19:50.224 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362790, pluginId: AdMob, methodName: addListener
+12-23 00:19:50.224 V/Capacitor( 4923): callback: 109362790, pluginId: AdMob, methodName: addListener, methodData: {"eventName":"bannerAdOpened"}
+12-23 00:19:50.446 I/Capacitor/Console( 4923): File:  - Line 334 - Msg: undefined
+12-23 00:19:50.446 I/Capacitor/Console( 4923): File:  - Line 334 - Msg: {"name":"Embellie","id":"com.embelliemeteo.app","build":"4","version":"essai-4"}
+12-23 00:19:50.447 I/Capacitor/Console( 4923): File:  - Line 334 - Msg: {"firebase":false,"version":"essai-4","essai":true,"widget":true,"pubLancement":true}
+12-23 00:19:50.447 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:19:50.448 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362791, pluginId: Embellie, methodName: pubBilan
+12-23 00:19:50.448 V/Capacitor( 4923): callback: 109362791, pluginId: Embellie, methodName: pubBilan, methodData: {}
+12-23 00:19:50.448 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:19:50.448 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362792, pluginId: Embellie, methodName: widgetEtat
+12-23 00:19:50.448 V/Capacitor( 4923): callback: 109362792, pluginId: Embellie, methodName: widgetEtat, methodData: {}
+12-23 00:19:50.448 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:19:50.449 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362793, pluginId: Embellie, methodName: addListener
+12-23 00:19:50.449 V/Capacitor( 4923): callback: 109362793, pluginId: Embellie, methodName: addListener, methodData: {"eventName":"widget"}
+12-23 00:19:50.476 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:19:50.477 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362794, pluginId: SplashScreen, methodName: hide
+12-23 00:19:50.485 V/Capacitor( 4923): callback: 109362794, pluginId: SplashScreen, methodName: hide, methodData: {"fadeOutDuration":250}
+12-23 00:19:50.486 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:19:50.486 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362795, pluginId: PushNotifications, methodName: checkPermissions
+12-23 00:19:50.492 V/Capacitor( 4923): callback: 109362795, pluginId: PushNotifications, methodName: checkPermissions, methodData: {}
+12-23 00:19:50.492 I/Capacitor/Console( 4923): File:  - Line 334 - Msg: {"fait":false,"etape":"non","n":1797985184962,"ms":0,"t":0,"clic":false,"fermee":false,"widget":false}
+12-23 00:19:50.530 I/Capacitor/Console( 4923): File:  - Line 334 - Msg: {"nombre":0,"epingle":true}
+12-23 00:19:50.544 I/Capacitor/Console( 4923): File:  - Line 334 - Msg: undefined
+12-23 00:19:50.624 I/Capacitor/Console( 4923): File:  - Line 334 - Msg: {"receive":"prompt"}
+12-23 00:19:51.119 I/Ads     ( 1585): Initialized AdMob in container 23.18.18 (190800-535401451)
+12-23 00:19:56.044 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:19:56.045 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362796, pluginId: Embellie, methodName: pubArme
+12-23 00:19:56.045 V/Capacitor( 4923): callback: 109362796, pluginId: Embellie, methodName: pubArme, methodData: {"ok":false,"id":"ca-app-pub-3940256099942544\/9257395921","attente":3500,"ecart":180000,"parJour":1,"derniere":0,"ouvJour":"","ouvN":0}
+12-23 00:19:56.046 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:19:56.046 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362797, pluginId: AdMob, methodName: requestConsentInfo
+12-23 00:19:56.046 V/Capacitor( 4923): callback: 109362797, pluginId: AdMob, methodName: requestConsentInfo, methodData: {}
+12-23 00:19:56.267 I/Capacitor/Console( 4923): File:  - Line 334 - Msg: undefined
+12-23 00:19:56.287 I/ModuleSetMgr( 1585): Computing pending module set with APKs: [[AdsFdrDynamite.integ:231004600100000], [Cronetdynamite:231818190800], [Dynamiteloader:231818190000], [Dynamitemodulesa:231818190000], [Dynamitemodulesc:231818190000], [Googlecertificates:231818190000], [Mapsdynamite:231818190000], [Measurementdynamite:231818190000]]
+12-23 00:19:56.299 I/CapacitorCookies( 4923): Getting cookies at: 'https://fundingchoicesmessages.google.com/a/consent'
+12-23 00:19:56.416 W/PackageParser( 1585): Unknown element under <manifest>: queries at /data/user_de/0/com.google.android.gms/app_chimera/m/00000000/AdsDynamite.apk Binary XML file line #15
+12-23 00:19:56.856 I/ModuleSetMgr( 1585): Computing pending module set with APKs: [[AdsFdrDynamite.integ:231004600100000], [Cronetdynamite:231818190800], [Dynamiteloader:231818190000], [Dynamitemodulesa:231818190000], [Dynamitemodulesc:231818190000], [Googlecertificates:231818190000], [Mapsdynamite:231818190000], [Measurementdynamite:231818190000]]
+12-23 00:19:56.876 W/PackageParser( 1585): Unknown element under <manifest>: queries at /data/user_de/0/com.google.android.gms/app_chimera/m/00000000/AdsDynamite.apk Binary XML file line #15
+12-23 00:19:57.364 D/UserMessagingPlatform( 4923): Action[clear]: {"keys":["UMP_eids"]}
+12-23 00:19:57.376 D/UserMessagingPlatform( 4923): Action[write]: {"UMP_consentModeValues":"4444","IABTCF_CmpSdkID":300,"IABTCF_gdprApplies":0}
+12-23 00:19:57.376 D/UserMessagingPlatform( 4923): Writing to storage: [UMP_consentModeValues] 4444
+12-23 00:19:57.376 D/UserMessagingPlatform( 4923): Writing to storage: [IABTCF_CmpSdkID] 300
+12-23 00:19:57.376 D/UserMessagingPlatform( 4923): Writing to storage: [IABTCF_gdprApplies] 0
+12-23 00:19:57.536 D/UserMessagingPlatform( 4923): Action[write]: {"IABGPP_GppSID":"7"}
+12-23 00:19:57.536 D/UserMessagingPlatform( 4923): Writing to storage: [IABGPP_GppSID] 7
+12-23 00:19:57.556 D/UserMessagingPlatform( 4923): Action[write]: {"IABGPP_HDR_GppString":"DBABL~BAAAAAAAAg","GppMetadata":"[[[7,[1797985196,978287000]]]]"}
+12-23 00:19:57.556 D/UserMessagingPlatform( 4923): Writing to storage: [IABGPP_HDR_GppString] DBABL~BAAAAAAAAg
+12-23 00:19:57.556 D/UserMessagingPlatform( 4923): Writing to storage: [GppMetadata] [[[7,[1797985196,978287000]]]]
+12-23 00:19:57.583 D/UserMessagingPlatform( 4923): Action[write]: {"UMP_cdd":"ChQtNjgyNDYyOTYxNjUyMzEyOTA4MxIMCKynrNkGEJjzvdID"}
+12-23 00:19:57.583 D/UserMessagingPlatform( 4923): Writing to storage: [UMP_cdd] ChQtNjgyNDYyOTYxNjUyMzEyOTA4MxIMCKynrNkGEJjzvdID
+12-23 00:19:57.638 I/CapacitorCookies( 4923): Getting cookies at: 'https://fundingchoicesmessages.google.com/um/AGSKWxXLXs1uXTsLdSILTJYjs-4qdc1yEsyiaOVlDjUk9If-Qu0Ta3fCGWgchZkGUM9wQ_IhYm-cC034l2pORHyVOSgMfd0wINZbLaGK8c-NbF0DHPBp0yBr13jt1lcZDKj7'
+12-23 00:19:58.880 I/ModuleSetMgr( 1585): Computing pending module set with APKs: [[AdsFdrDynamite.integ:231004600100000], [Cronetdynamite:231818190800], [Dynamiteloader:231818190000], [Dynamitemodulesa:231818190000], [Dynamitemodulesc:231818190000], [Googlecertificates:231818190000], [Mapsdynamite:231818190000], [Measurementdynamite:231818190000]]
+12-23 00:19:59.383 W/PackageParser( 1585): Unknown element under <manifest>: queries at /data/user_de/0/com.google.android.gms/app_chimera/m/00000000/AdsDynamite.apk Binary XML file line #15
+12-23 00:19:59.876 I/Capacitor/Console( 4923): File:  - Line 334 - Msg: {"status":"NOT_REQUIRED","isConsentFormAvailable":true,"canRequestAds":true,"privacyOptionsRequirementStatus":"REQUIRED"}
+12-23 00:19:59.878 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:19:59.880 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362798, pluginId: AdMob, methodName: initialize
+12-23 00:19:59.880 V/Capacitor( 4923): callback: 109362798, pluginId: AdMob, methodName: initialize, methodData: {"initializeForTesting":false}
+12-23 00:20:07.774 I/ModuleSetMgr( 1585): Computing pending module set with APKs: [[AdsFdrDynamite.integ:231004600100000], [Cronetdynamite:231818190800], [Dynamiteloader:231818190000], [Dynamitemodulesa:231818190000], [Dynamitemodulesc:231818190000], [Googlecertificates:231818190000], [Mapsdynamite:231818190000], [Measurementdynamite:231818190000]]
+12-23 00:20:07.883 W/PackageParser( 1585): Unknown element under <manifest>: queries at /data/user_de/0/com.google.android.gms/app_chimera/m/00000000/AdsDynamite.apk Binary XML file line #15
+12-23 00:20:08.209 I/ModuleSetMgr( 1585): Computing pending module set with APKs: [[AdsFdrDynamite.integ:231004600100000], [Cronetdynamite:231818190800], [Dynamiteloader:231818190000], [Dynamitemodulesa:231818190000], [Dynamitemodulesc:231818190000], [Googlecertificates:231818190000], [Mapsdynamite:231818190000], [Measurementdynamite:231818190000]]
+12-23 00:20:08.745 W/PackageParser( 1585): Unknown element under <manifest>: queries at /data/user_de/0/com.google.android.gms/app_chimera/m/00000000/AdsDynamite.apk Binary XML file line #15
+12-23 00:20:13.660 I/ModuleSetMgr( 5758): Computing pending module set with APKs: [[AdsFdrDynamite.integ:231004600100000], [Cronetdynamite:231818190800], [Dynamiteloader:231818190000], [Dynamitemodulesa:231818190000], [Dynamitemodulesc:231818190000], [Googlecertificates:231818190000], [Mapsdynamite:231818190000], [Measurementdynamite:231818190000]]
+12-23 00:20:15.438 W/PackageParser( 5758): Unknown element under <manifest>: queries at /data/user_de/0/com.google.android.gms/app_chimera/m/00000000/AdsDynamite.apk Binary XML file line #15
+12-23 00:20:26.440 I/Ads     ( 5758): Parental control value is stale. Refreshing.
+12-23 00:20:26.440 W/Ads     ( 5758): Play store is not installed or the service for parental controls is not available.
+12-23 00:20:26.441 I/Ads     ( 5758): Initialized AdMob in container 23.18.18 (190800-535401451)
+12-23 00:20:38.333 W/UserMessagingPlatform( 4923): Web view timed out.
+12-23 00:20:38.333 E/UserMessagingPlatform( 4923): Failed to load and cache a form, error=Web view timed out.
+12-23 00:21:21.230 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:21:21.233 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362799, pluginId: Embellie, methodName: pubArme
+12-23 00:21:21.233 V/Capacitor( 4923): callback: 109362799, pluginId: Embellie, methodName: pubArme, methodData: {"ok":true,"id":"ca-app-pub-3940256099942544\/9257395921","attente":3500,"ecart":180000,"parJour":1,"derniere":0,"ouvJour":"","ouvN":0}
+12-23 00:21:21.239 D/UserMessagingPlatform( 4923): Receive consent action: consent://consent/?action=configure_app_assets
+12-23 00:21:21.306 I/Capacitor/Console( 4923): File:  - Line 334 - Msg: undefined
+12-23 00:21:21.306 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:21:21.307 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362800, pluginId: AdMob, methodName: setApplicationMuted
+12-23 00:21:21.307 V/Capacitor( 4923): callback: 109362800, pluginId: AdMob, methodName: setApplicationMuted, methodData: {"muted":true}
+12-23 00:21:21.418 I/Capacitor/Console( 4923): File:  - Line 334 - Msg: undefined
+12-23 00:21:21.419 I/Capacitor/Console( 4923): File:  - Line 334 - Msg: undefined
+12-23 00:21:21.483 D/UserMessagingPlatform( 4923): Action[configure_app_assets]: {}
+12-23 00:21:22.001 I/Capacitor/Console( 4923): File:  - Line 350 - Msg: [object Object]
+12-23 00:21:22.037 V/Capacitor/Plugin( 4923): To native (Capacitor plugin): callbackId: 109362801, pluginId: AdMob, methodName: prepareInterstitial
+12-23 00:21:22.037 V/Capacitor( 4923): callback: 109362801, pluginId: AdMob, methodName: prepareInterstitial, methodData: {"adId":"ca-app-pub-3940256099942544\/1033173712","isTesting":true}
+12-23 00:21:41.085 E/AndroidRuntime(  551): *** FATAL EXCEPTION IN SYSTEM PROCESS: FinalizerWatchdogDaemon
+12-23 00:21:41.085 E/AndroidRuntime(  551): java.util.concurrent.TimeoutException: android.content.res.XmlBlock$Parser.finalize() timed out after 10 seconds
+12-23 00:21:41.085 E/AndroidRuntime(  551): 	at android.content.res.AssetManager.xmlBlockGone(AssetManager.java:1133)
+12-23 00:21:41.085 E/AndroidRuntime(  551): 	at android.content.res.XmlBlock.decOpenCountLocked(XmlBlock.java:78)
+12-23 00:21:41.085 E/AndroidRuntime(  551): 	at android.content.res.XmlBlock.-$$Nest$mdecOpenCountLocked(Unknown Source:0)
+12-23 00:21:41.085 E/AndroidRuntime(  551): 	at android.content.res.XmlBlock$Parser.close(XmlBlock.java:583)
+12-23 00:21:41.085 E/AndroidRuntime(  551): 	at android.content.res.XmlBlock$Parser.finalize(XmlBlock.java:589)
+12-23 00:21:41.085 E/AndroidRuntime(  551): 	at java.lang.Daemons$FinalizerDaemon.doFinalize(Daemons.java:339)
+12-23 00:21:41.085 E/AndroidRuntime(  551): 	at java.lang.Daemons$FinalizerDaemon.processReference(Daemons.java:324)
+12-23 00:21:41.085 E/AndroidRuntime(  551): 	at java.lang.Daemons$FinalizerDaemon.runInternal(Daemons.java:300)
+12-23 00:21:41.085 E/AndroidRuntime(  551): 	at java.lang.Daemons$Daemon.run(Daemons.java:145)
+12-23 00:21:41.085 E/AndroidRuntime(  551): 	at java.lang.Thread.run(Thread.java:1012)
+12-23 00:21:54.553 E/AndroidRuntime( 5674): FATAL EXCEPTION: FinalizerWatchdogDaemon
+12-23 00:21:54.553 E/AndroidRuntime( 5674): Process: com.google.android.gms.persistent, PID: 5674
+12-23 00:21:54.553 E/AndroidRuntime( 5674): java.util.concurrent.TimeoutException: android.content.res.AssetManager$AssetInputStream.finalize() timed out after 10 seconds
+12-23 00:21:54.553 E/AndroidRuntime( 5674): 	at android.content.res.AssetManager$AssetInputStream.close(AssetManager.java:1369)
+12-23 00:21:54.553 E/AndroidRuntime( 5674): 	at android.content.res.AssetManager$AssetInputStream.finalize(AssetManager.java:1377)
+12-23 00:21:54.553 E/AndroidRuntime( 5674): 	at java.lang.Daemons$FinalizerDaemon.doFinalize(Daemons.java:339)
+12-23 00:21:54.553 E/AndroidRuntime( 5674): 	at java.lang.Daemons$FinalizerDaemon.processReference(Daemons.java:324)
+12-23 00:21:54.553 E/AndroidRuntime( 5674): 	at java.lang.Daemons$FinalizerDaemon.runInternal(Daemons.java:300)
+12-23 00:21:54.553 E/AndroidRuntime( 5674): 	at java.lang.Daemons$Daemon.run(Daemons.java:145)
+12-23 00:21:54.553 E/AndroidRuntime( 5674): 	at java.lang.Thread.run(Thread.java:1012)
+12-23 00:22:08.278 W/Capacitor/Console( 4923): File:  - Line 44 - Msg: Embellie : d/pollens/jour.json vide ou incomplet, copie de secours
+12-23 00:22:08.278 W/Capacitor/Console( 4923): File:  - Line 44 - Msg: Embellie : d/air.json vide ou incomplet, copie de secours
+12-23 00:22:08.278 W/Capacitor/Console( 4923): File:  - Line 44 - Msg: Embellie : d/nuages-02.json vide ou incomplet, copie de secours
+12-23 00:22:08.285 W/Capacitor/Console( 4923): File: https://donnees.embelliemeteo.com/carte.js?v=b31ba5bd - Line 152 - Msg: Embellie : d/pi/2223_0015.webp manquant (muet)
+12-23 00:22:08.285 W/Capacitor/Console( 4923): File: https://donnees.embelliemeteo.com/carte.js?v=b31ba5bd - Line 152 - Msg: Embellie : d/pi/2223_0030.webp manquant (muet)
+12-23 00:22:08.286 W/Capacitor/Console( 4923): File: https://donnees.embelliemeteo.com/carte.js?v=b31ba5bd - Line 152 - Msg: Embellie : d/nuages-02.json?v=20261222T234000Z manquant (muet)
+12-23 00:22:08.368 W/Capacitor/AdMob|AdRewardExecutor( 4923): This device is registered as Testing Device. The real Ad Id will be used
+12-23 00:22:08.469 E/AndroidRuntime( 4923): FATAL EXCEPTION: Google consent worker #2
+12-23 00:22:08.469 E/AndroidRuntime( 4923): Process: com.embelliemeteo.app, PID: 4923
+12-23 00:22:08.469 E/AndroidRuntime( 4923): DeadSystemException: The system died; earlier logs will point to the root cause
+12-23 00:22:08.684 E/AndroidRuntime( 1086): FATAL EXCEPTION: NetworkMonitor/100
+12-23 00:22:08.684 E/AndroidRuntime( 1086): Process: com.android.networkstack.process, PID: 1086
+12-23 00:22:08.684 E/AndroidRuntime( 1086): DeadSystemException: The system died; earlier logs will point to the root cause
+12-23 00:22:08.749 E/AndroidRuntime( 4923): FATAL EXCEPTION: AdWorker(ClientSingle) #1
+12-23 00:22:08.749 E/AndroidRuntime( 4923): Process: com.embelliemeteo.app, PID: 4923
+12-23 00:22:08.749 E/AndroidRuntime( 4923): DeadSystemException: The system died; earlier logs will point to the root cause
+12-23 00:22:09.430 E/AndroidRuntime( 3284): FATAL EXCEPTION: GoogleApiHandler
+12-23 00:22:09.430 E/AndroidRuntime( 3284): Process: com.google.android.gms.unstable, PID: 3284
+12-23 00:22:09.430 E/AndroidRuntime( 3284): DeadSystemException: The system died; earlier logs will point to the root cause
+12-23 00:22:09.446 E/AndroidRuntime( 4660): FATAL EXCEPTION: ProvisioningStateMachine
+12-23 00:22:09.446 E/AndroidRuntime( 4660): Process: com.google.android.apps.messaging, PID: 4660
+12-23 00:22:09.446 E/AndroidRuntime( 4660): DeadSystemException: The system died; earlier logs will point to the root cause
+12-23 00:22:09.562 D/AndroidRuntime( 1810): Shutting down VM
+12-23 00:22:09.562 E/AndroidRuntime( 1810): FATAL EXCEPTION: main
+12-23 00:22:09.562 E/AndroidRuntime( 1810): Process: com.google.android.googlequicksearchbox:interactor, PID: 1810
+12-23 00:22:09.562 E/AndroidRuntime( 1810): DeadSystemException: The system died; earlier logs will point to the root cause
+12-23 00:22:09.563 E/AndroidRuntime( 5674): FATAL EXCEPTION: lowpool[6]
+12-23 00:22:09.563 E/AndroidRuntime( 5674): Process: com.google.android.gms.persistent, PID: 5674
+12-23 00:22:09.563 E/AndroidRuntime( 5674): DeadSystemException: The system died; earlier logs will point to the root cause
+12-23 00:22:09.564 D/AndroidRuntime( 1138): Shutting down VM
+12-23 00:22:09.564 E/AndroidRuntime( 1138): FATAL EXCEPTION: main
+12-23 00:22:09.564 E/AndroidRuntime( 1138): Process: com.android.phone, PID: 1138
+12-23 00:22:09.564 E/AndroidRuntime( 1138): DeadSystemException: The system died; earlier logs will point to the root cause
+12-23 00:22:09.565 E/AndroidRuntime( 1810): FATAL EXCEPTION: GoogleApiHandler
+12-23 00:22:09.565 E/AndroidRuntime( 1810): Process: com.google.android.googlequicksearchbox:interactor, PID: 1810
+12-23 00:22:09.565 E/AndroidRuntime( 1810): DeadSystemException: The system died; earlier logs will point to the root cause
+12-23 00:22:09.566 D/AndroidRuntime( 2381): Shutting down VM
+12-23 00:22:09.566 E/AndroidRuntime( 2381): FATAL EXCEPTION: main
+12-23 00:22:09.566 E/AndroidRuntime( 2381): Process: com.google.android.contacts, PID: 2381
+12-23 00:22:09.566 E/AndroidRuntime( 2381): DeadSystemException: The system died; earlier logs will point to the root cause
+12-23 00:22:09.570 E/AndroidRuntime( 4660): FATAL EXCEPTION: ProvisioningStateMachine
+12-23 00:22:09.570 E/AndroidRuntime( 4660): Process: com.google.android.apps.messaging, PID: 4660
+12-23 00:22:09.570 E/AndroidRuntime( 4660): DeadSystemException: The system died; earlier logs will point to the root cause
+12-23 00:22:10.163 D/AndroidRuntime( 6671): >>>>>> START com.android.internal.os.ZygoteInit uid 0 <<<<<<
+12-23 00:22:10.172 I/AndroidRuntime( 6671): Using default boot image
+12-23 00:22:10.172 I/AndroidRuntime( 6671): Leaving lock profiling enabled
+12-23 00:22:12.356 I/AndroidRuntime( 6976): VM exiting with result code 0, cleanup skipped.
+12-23 00:22:22.514 W/PackageParser( 7841): Unknown element under <manifest>: queries at /data/user_de/0/com.google.android.gms/app_chimera/m/00000000/AdsDynamite.apk Binary XML file line #15
+12-23 00:22:23.454 I/ModuleSetMgr( 7841): Computing pending module set with APKs: [[AdsFdrDynamite.integ:231004600100000], [Cronetdynamite:231818190800], [Dynamiteloader:231818190000], [Dynamitemodulesa:231818190000], [Dynamitemodulesc:231818190000], [Googlecertificates:231818190000], [Mapsdynamite:231818190000], [Measurementdynamite:231818190000]]
+12-23 00:22:23.837 W/ziparchive( 7844): Unable to open '/data/user_de/0/com.google.android.gms/app_chimera/m/00000000/AdsDynamite.dm': No such file or directory
+12-23 00:22:23.837 W/ziparchive( 7844): Unable to open '/data/user_de/0/com.google.android.gms/app_chimera/m/00000000/AdsDynamite.dm': No such file or directory
+12-23 00:22:23.883 W/PackageParser( 7841): Unknown element under <manifest>: queries at /data/user_de/0/com.google.android.gms/app_chimera/m/00000000/AdsDynamite.apk Binary XML file line #15
+12-23 00:22:24.643 I/ModuleSetMgr( 7841): Computing pending module set with APKs: [[AdsFdrDynamite.integ:231004600100000], [Cronetdynamite:231818190800], [Dynamiteloader:231818190000], [Dynamitemodulesa:231818190000], [Dynamitemodulesc:231818190000], [Googlecertificates:231818190000], [Mapsdynamite:231818190000], [Measurementdynamite:231818190000]]
+12-23 00:22:25.010 W/PackageParser( 7841): Unknown element under <manifest>: queries at /data/user_de/0/com.google.android.gms/app_chimera/m/00000000/AdsDynamite.apk Binary XML file line #15
+12-23 00:22:25.607 I/Ads     ( 7841): Parental control value is stale. Refreshing.
+12-23 00:22:25.609 W/Ads     ( 7841): Play store is not installed or the service for parental controls is not available.
+12-23 00:22:25.609 I/Ads     ( 7841): Initialized AdMob in container 23.18.18 (190800-535401451)
+12-23 00:22:25.838 W/PackageParser( 7841): Unknown element under <manifest>: queries at /data/user_de/0/com.google.android.gms/app_chimera/m/00000000/AdsDynamite.apk Binary XML file line #15
+12-23 00:22:25.976 I/ModuleSetMgr( 7841): Computing pending module set with APKs: [[AdsFdrDynamite.integ:231004600100000], [Cronetdynamite:231818190800], [Dynamiteloader:231818190000], [Dynamitemodulesa:231818190000], [Dynamitemodulesc:231818190000], [Googlecertificates:231818190000], [Mapsdynamite:231818190000], [Measurementdynamite:231818190000]]
+12-23 00:22:26.113 W/PackageParser( 7841): Unknown element under <manifest>: queries at /data/user_de/0/com.google.android.gms/app_chimera/m/00000000/AdsDynamite.apk Binary XML file line #15
+12-23 00:22:38.100 I/Ads     ( 7841): Initialized AdMob in container 23.18.18 (190800-535401451)
+12-23 00:22:45.739 D/EmbelliePub(10513): demandée, logo gardé 3500 ms au plus (10 ms)
+12-23 00:22:45.741 I/UserMessagingPlatform(10513): Use new ConsentDebugSettings.Builder().addTestDeviceHashedId("B3EEABB8EE11C2BE770B684D95219ECB") to set this as a debug device.
+12-23 00:22:45.938 D/Capacitor(10513): Starting BridgeActivity
+12-23 00:22:45.941 D/AndroidRuntime(10513): Shutting down VM
+12-23 00:22:45.943 E/AndroidRuntime(10513): FATAL EXCEPTION: main
+12-23 00:22:45.943 E/AndroidRuntime(10513): Process: com.embelliemeteo.app, PID: 10513
+12-23 00:22:45.943 E/AndroidRuntime(10513): java.lang.RuntimeException: Unable to start activity ComponentInfo{com.embelliemeteo.app/com.embelliemeteo.app.MainActivity}: java.lang.NullPointerException: Attempt to invoke virtual method 'android.webkit.WebSettings android.webkit.WebView.getSettings()' on a null object reference
+12-23 00:22:45.943 E/AndroidRuntime(10513): 	at android.app.ActivityThread.performLaunchActivity(ActivityThread.java:3782)
+12-23 00:22:45.943 E/AndroidRuntime(10513): 	at android.app.ActivityThread.handleLaunchActivity(ActivityThread.java:3922)
+12-23 00:22:45.943 E/AndroidRuntime(10513): 	at android.app.servertransaction.LaunchActivityItem.execute(LaunchActivityItem.java:103)
+12-23 00:22:45.943 E/AndroidRuntime(10513): 	at android.app.servertransaction.TransactionExecutor.executeCallbacks(TransactionExecutor.java:139)
+12-23 00:22:45.943 E/AndroidRuntime(10513): 	at android.app.servertransaction.TransactionExecutor.execute(TransactionExecutor.java:96)
+12-23 00:22:45.943 E/AndroidRuntime(10513): 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2443)
+12-23 00:22:45.943 E/AndroidRuntime(10513): 	at android.os.Handler.dispatchMessage(Handler.java:106)
+12-23 00:22:45.943 E/AndroidRuntime(10513): 	at android.os.Looper.loopOnce(Looper.java:205)
+12-23 00:22:45.943 E/AndroidRuntime(10513): 	at android.os.Looper.loop(Looper.java:294)
+12-23 00:22:45.943 E/AndroidRuntime(10513): 	at android.app.ActivityThread.main(ActivityThread.java:8177)
+12-23 00:22:45.943 E/AndroidRuntime(10513): 	at java.lang.reflect.Method.invoke(Native Method)
+12-23 00:22:45.943 E/AndroidRuntime(10513): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:552)
+12-23 00:22:45.943 E/AndroidRuntime(10513): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:971)
+12-23 00:22:45.943 E/AndroidRuntime(10513): Caused by: java.lang.NullPointerException: Attempt to invoke virtual method 'android.webkit.WebSettings android.webkit.WebView.getSettings()' on a null object reference
+12-23 00:22:45.943 E/AndroidRuntime(10513): 	at com.android.webview.chromium.a.setAcceptThirdPartyCookies(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:7)
+12-23 00:22:45.943 E/AndroidRuntime(10513): 	at com.getcapacitor.cordova.CapacitorCordovaCookieManager.<init>(CapacitorCordovaCookieManager.java:15)
+12-23 00:22:45.943 E/AndroidRuntime(10513): 	at com.getcapacitor.cordova.MockCordovaWebViewImpl.init(MockCordovaWebViewImpl.java:57)
+12-23 00:22:45.943 E/AndroidRuntime(10513): 	at com.getcapacitor.Bridge$Builder.create(Bridge.java:1675)
+12-23 00:22:45.943 E/AndroidRuntime(10513): 	at com.getcapacitor.BridgeActivity.load(BridgeActivity.java:48)
+12-23 00:22:45.943 E/AndroidRuntime(10513): 	at com.getcapacitor.BridgeActivity.onCreate(BridgeActivity.java:42)
+12-23 00:22:45.943 E/AndroidRuntime(10513): 	at com.embelliemeteo.app.MainActivity.onCreate(MainActivity.java:15)
+12-23 00:22:45.943 E/AndroidRuntime(10513): 	at android.app.Activity.performCreate(Activity.java:8595)
+12-23 00:22:45.943 E/AndroidRuntime(10513): 	at android.app.Activity.performCreate(Activity.java:8573)
+12-23 00:22:45.943 E/AndroidRuntime(10513): 	at android.app.Instrumentation.callActivityOnCreate(Instrumentation.java:1456)
+12-23 00:22:45.943 E/AndroidRuntime(10513): 	at android.app.ActivityThread.performLaunchActivity(ActivityThread.java:3764)
+12-23 00:22:45.943 E/AndroidRuntime(10513): 	... 12 more
+12-23 00:22:59.503 D/EmbelliePub(10696): pas de pub : ouverture par le widget ou une notification (0 ms)
+12-23 00:22:59.656 D/Capacitor(10696): Starting BridgeActivity
+12-23 00:22:59.701 D/Capacitor(10696): Registering plugin instance: CapacitorCookies
+12-23 00:22:59.703 D/Capacitor(10696): Registering plugin instance: WebView
+12-23 00:22:59.704 D/Capacitor(10696): Registering plugin instance: CapacitorHttp
+12-23 00:22:59.706 D/Capacitor(10696): Registering plugin instance: SystemBars
+12-23 00:22:59.707 D/Capacitor(10696): Registering plugin instance: Embellie
+12-23 00:22:59.709 V/Capacitor/EmbelliePlugin(10696): Notifying listeners for event widget
+12-23 00:22:59.709 D/Capacitor/EmbelliePlugin(10696): No listeners found for event widget
+12-23 00:22:59.711 D/Capacitor(10696): Registering plugin instance: AdMob
+12-23 00:22:59.722 D/Capacitor(10696): Registering plugin instance: InAppReview
+12-23 00:22:59.723 D/Capacitor(10696): Registering plugin instance: App
+12-23 00:22:59.724 D/Capacitor(10696): Registering plugin instance: Browser
+12-23 00:22:59.726 D/Capacitor(10696): Registering plugin instance: Geolocation
+12-23 00:22:59.742 D/Capacitor(10696): Registering plugin instance: Keyboard
+12-23 00:22:59.744 D/Capacitor(10696): Registering plugin instance: PushNotifications
+12-23 00:22:59.746 D/Capacitor(10696): Registering plugin instance: Share
+12-23 00:22:59.748 D/Capacitor(10696): Registering plugin instance: SplashScreen
+12-23 00:22:59.750 D/Capacitor(10696): Registering plugin instance: StatusBar
+12-23 00:22:59.754 V/Capacitor/StatusBarPlugin(10696): Notifying listeners for event statusBarOverlayChanged
+12-23 00:22:59.754 D/Capacitor/StatusBarPlugin(10696): No listeners found for event statusBarOverlayChanged
+12-23 00:22:59.754 V/Capacitor/StatusBarPlugin(10696): Notifying listeners for event statusBarOverlayChanged
+12-23 00:22:59.754 D/Capacitor/StatusBarPlugin(10696): No listeners found for event statusBarOverlayChanged
+12-23 00:22:59.755 D/Capacitor(10696): Registering plugin instance: Purchases
+12-23 00:22:59.792 W/Capacitor(10696): Unable to read file at path public/plugins
+12-23 00:22:59.795 D/Capacitor(10696): Loading app at https://embelliemeteo.com
+12-23 00:22:59.816 D/Capacitor(10696): App started
+12-23 00:22:59.818 D/Capacitor/AppPlugin(10696): Firing change: true
+12-23 00:22:59.819 V/Capacitor/AppPlugin(10696): Notifying listeners for event appStateChange
+12-23 00:22:59.819 D/Capacitor/AppPlugin(10696): No listeners found for event appStateChange
+12-23 00:22:59.822 D/Capacitor(10696): App resumed
+12-23 00:23:01.357 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:01.359 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723152, pluginId: App, methodName: addListener
+12-23 00:23:01.359 V/Capacitor(10696): callback: 106723152, pluginId: App, methodName: addListener, methodData: {"eventName":"backButton"}
+12-23 00:23:01.360 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:01.360 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723153, pluginId: PushNotifications, methodName: addListener
+12-23 00:23:01.360 V/Capacitor(10696): callback: 106723153, pluginId: PushNotifications, methodName: addListener, methodData: {"eventName":"registration"}
+12-23 00:23:01.360 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:01.361 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723154, pluginId: PushNotifications, methodName: addListener
+12-23 00:23:01.361 V/Capacitor(10696): callback: 106723154, pluginId: PushNotifications, methodName: addListener, methodData: {"eventName":"registrationError"}
+12-23 00:23:01.361 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:01.362 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723155, pluginId: PushNotifications, methodName: addListener
+12-23 00:23:01.362 V/Capacitor(10696): callback: 106723155, pluginId: PushNotifications, methodName: addListener, methodData: {"eventName":"pushNotificationActionPerformed"}
+12-23 00:23:01.363 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:01.363 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723156, pluginId: PushNotifications, methodName: createChannel
+12-23 00:23:01.363 V/Capacitor(10696): callback: 106723156, pluginId: PushNotifications, methodName: createChannel, methodData: {"id":"alertes","name":"Alertes météo","description":"Pluie, neige, gel, vent et vigilances pour ta ville","importance":4,"visibility":1,"vibration":true,"lights":true,"lightColor":"#0B5CF0"}
+12-23 00:23:01.364 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:01.364 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723157, pluginId: App, methodName: getInfo
+12-23 00:23:01.364 V/Capacitor(10696): callback: 106723157, pluginId: App, methodName: getInfo, methodData: {}
+12-23 00:23:01.365 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:01.365 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723158, pluginId: App, methodName: addListener
+12-23 00:23:01.365 V/Capacitor(10696): callback: 106723158, pluginId: App, methodName: addListener, methodData: {"eventName":"appStateChange"}
+12-23 00:23:01.366 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:01.366 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723159, pluginId: Embellie, methodName: infos
+12-23 00:23:01.366 V/Capacitor(10696): callback: 106723159, pluginId: Embellie, methodName: infos, methodData: {}
+12-23 00:23:01.366 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:01.367 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723160, pluginId: Embellie, methodName: addListener
+12-23 00:23:01.367 V/Capacitor(10696): callback: 106723160, pluginId: Embellie, methodName: addListener, methodData: {"eventName":"pubOuverture"}
+12-23 00:23:01.367 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:01.368 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723161, pluginId: AdMob, methodName: addListener
+12-23 00:23:01.368 V/Capacitor(10696): callback: 106723161, pluginId: AdMob, methodName: addListener, methodData: {"eventName":"interstitialAdDismissed"}
+12-23 00:23:01.368 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:01.368 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723162, pluginId: AdMob, methodName: addListener
+12-23 00:23:01.369 V/Capacitor(10696): callback: 106723162, pluginId: AdMob, methodName: addListener, methodData: {"eventName":"interstitialAdFailedToShow"}
+12-23 00:23:01.369 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:01.369 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723163, pluginId: AdMob, methodName: addListener
+12-23 00:23:01.369 V/Capacitor(10696): callback: 106723163, pluginId: AdMob, methodName: addListener, methodData: {"eventName":"appOpenAdClosed"}
+12-23 00:23:01.370 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:01.370 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723164, pluginId: AdMob, methodName: addListener
+12-23 00:23:01.370 V/Capacitor(10696): callback: 106723164, pluginId: AdMob, methodName: addListener, methodData: {"eventName":"bannerAdSizeChanged"}
+12-23 00:23:01.371 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:01.371 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723165, pluginId: AdMob, methodName: addListener
+12-23 00:23:01.371 V/Capacitor(10696): callback: 106723165, pluginId: AdMob, methodName: addListener, methodData: {"eventName":"bannerAdLoaded"}
+12-23 00:23:01.371 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:01.372 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723166, pluginId: AdMob, methodName: addListener
+12-23 00:23:01.372 V/Capacitor(10696): callback: 106723166, pluginId: AdMob, methodName: addListener, methodData: {"eventName":"bannerAdFailedToLoad"}
+12-23 00:23:01.372 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:01.373 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723167, pluginId: AdMob, methodName: addListener
+12-23 00:23:01.373 V/Capacitor(10696): callback: 106723167, pluginId: AdMob, methodName: addListener, methodData: {"eventName":"bannerAdImpression"}
+12-23 00:23:01.373 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:01.373 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723168, pluginId: AdMob, methodName: addListener
+12-23 00:23:01.373 V/Capacitor(10696): callback: 106723168, pluginId: AdMob, methodName: addListener, methodData: {"eventName":"bannerAdOpened"}
+12-23 00:23:01.421 I/Capacitor/Console(10696): File:  - Line 334 - Msg: undefined
+12-23 00:23:01.421 I/Capacitor/Console(10696): File:  - Line 334 - Msg: {"name":"Embellie","id":"com.embelliemeteo.app","build":"4","version":"essai-4"}
+12-23 00:23:01.422 I/Capacitor/Console(10696): File:  - Line 334 - Msg: {"firebase":false,"version":"essai-4","essai":true,"widget":true,"pubLancement":true}
+12-23 00:23:01.422 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:01.423 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723169, pluginId: Embellie, methodName: pubBilan
+12-23 00:23:01.423 V/Capacitor(10696): callback: 106723169, pluginId: Embellie, methodName: pubBilan, methodData: {}
+12-23 00:23:01.423 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:01.424 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723170, pluginId: Embellie, methodName: widgetEtat
+12-23 00:23:01.424 V/Capacitor(10696): callback: 106723170, pluginId: Embellie, methodName: widgetEtat, methodData: {}
+12-23 00:23:01.424 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:01.424 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723171, pluginId: Embellie, methodName: addListener
+12-23 00:23:01.424 V/Capacitor(10696): callback: 106723171, pluginId: Embellie, methodName: addListener, methodData: {"eventName":"widget"}
+12-23 00:23:01.425 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:01.425 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723172, pluginId: AdMob, methodName: requestConsentInfo
+12-23 00:23:01.425 V/Capacitor(10696): callback: 106723172, pluginId: AdMob, methodName: requestConsentInfo, methodData: {}
+12-23 00:23:01.428 I/Capacitor/Console(10696): File:  - Line 334 - Msg: {"fait":false,"etape":"non","n":1797985379503,"ms":0,"t":0,"clic":false,"fermee":false,"widget":true}
+12-23 00:23:01.430 V/Capacitor/EmbelliePlugin(10696): Notifying listeners for event widget
+12-23 00:23:01.431 I/Capacitor/Console(10696): File:  - Line 334 - Msg: {"nombre":0,"epingle":true}
+12-23 00:23:01.431 I/Capacitor/Console(10696): File:  - Line 334 - Msg: {"cible":"j","id":"c38442","lieu":"saint-pierre-de-chartreuse-38380"}
+12-23 00:23:01.442 I/CapacitorCookies(10696): Getting cookies at: 'https://fundingchoicesmessages.google.com/a/consent'
+12-23 00:23:01.652 D/UserMessagingPlatform(10696): Action[clear]: {"keys":["UMP_eids"]}
+12-23 00:23:01.653 D/UserMessagingPlatform(10696): Action[write]: {"UMP_consentModeValues":"4444","IABTCF_CmpSdkID":300,"IABTCF_gdprApplies":0}
+12-23 00:23:01.653 D/UserMessagingPlatform(10696): Writing to storage: [UMP_consentModeValues] 4444
+12-23 00:23:01.654 D/UserMessagingPlatform(10696): Writing to storage: [IABTCF_CmpSdkID] 300
+12-23 00:23:01.654 D/UserMessagingPlatform(10696): Writing to storage: [IABTCF_gdprApplies] 0
+12-23 00:23:01.654 D/UserMessagingPlatform(10696): Action[write]: {"IABGPP_GppSID":"7"}
+12-23 00:23:01.654 D/UserMessagingPlatform(10696): Writing to storage: [IABGPP_GppSID] 7
+12-23 00:23:01.667 I/CapacitorCookies(10696): Getting cookies at: 'https://fundingchoicesmessages.google.com/um/AGSKWxUhYmzgs5ct8z5rS2p840mff0CcRDExhqsI8uU0fUKL9In4UNRMa-Z3X7Z_BsPVyOViFlqRk8xKBfcEqbBuK1Ggo32ZBzmlZeTCAbXWjXcF3JOPpAmUZWhu6uz4q5-G'
+12-23 00:23:01.672 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:01.673 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723173, pluginId: SplashScreen, methodName: hide
+12-23 00:23:01.673 V/Capacitor(10696): callback: 106723173, pluginId: SplashScreen, methodName: hide, methodData: {"fadeOutDuration":250}
+12-23 00:23:01.674 W/Capacitor(10696): fadeOutDuration parameter doesn't work on initial splash screen, use launchFadeOutDuration configuration option
+12-23 00:23:01.961 I/Capacitor/Console(10696): File:  - Line 334 - Msg: undefined
+12-23 00:23:02.013 I/Capacitor/Console(10696): File:  - Line 334 - Msg: {"status":"NOT_REQUIRED","isConsentFormAvailable":true,"canRequestAds":true,"privacyOptionsRequirementStatus":"REQUIRED"}
+12-23 00:23:02.013 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:02.014 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723174, pluginId: AdMob, methodName: initialize
+12-23 00:23:02.014 V/Capacitor(10696): callback: 106723174, pluginId: AdMob, methodName: initialize, methodData: {"initializeForTesting":false}
+12-23 00:23:03.298 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:03.299 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723175, pluginId: Embellie, methodName: pubArme
+12-23 00:23:03.299 V/Capacitor(10696): callback: 106723175, pluginId: Embellie, methodName: pubArme, methodData: {"ok":true,"id":"ca-app-pub-3940256099942544\/9257395921","attente":3500,"ecart":180000,"parJour":1,"derniere":0,"ouvJour":"","ouvN":0}
+12-23 00:23:03.323 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:03.340 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723176, pluginId: PushNotifications, methodName: checkPermissions
+12-23 00:23:03.340 V/Capacitor(10696): callback: 106723176, pluginId: PushNotifications, methodName: checkPermissions, methodData: {}
+12-23 00:23:03.343 D/UserMessagingPlatform(10696): Receive consent action: consent://consent/?action=configure_app_assets
+12-23 00:23:03.350 D/UserMessagingPlatform(10696): Action[configure_app_assets]: {}
+12-23 00:23:03.502 I/Capacitor/Console(10696): File:  - Line 334 - Msg: undefined
+12-23 00:23:03.507 I/Capacitor/Console(10696): File:  - Line 334 - Msg: {"receive":"prompt"}
+12-23 00:23:03.511 D/UserMessagingPlatform(10696): Wall html loaded.
+12-23 00:23:04.994 D/UserMessagingPlatform(10696): Receive consent action: consent://consent/?action=load_complete&args=%7B%22status%22%3A%22ok%22%7D
+12-23 00:23:04.996 D/UserMessagingPlatform(10696): Action[load_complete]: {"status":"ok"}
+12-23 00:23:04.996 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:04.997 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723177, pluginId: Embellie, methodName: widgetLieu
+12-23 00:23:04.997 V/Capacitor(10696): callback: 106723177, pluginId: Embellie, methodName: widgetLieu, methodData: {"lieu":"nantes-44000","id":"nantes"}
+12-23 00:23:05.577 I/Capacitor/Console(10696): File:  - Line 334 - Msg: {"nombre":0,"epingle":true}
+12-23 00:23:05.858 I/Ads     (10696): JS: The jsLoaded GMSG has been sent (https://googleads.g.doubleclick.net/mads/static/sdk/native/sdk-core-v40.html:1123)
+12-23 00:23:05.913 I/Capacitor/Console(10696): File:  - Line 334 - Msg: undefined
+12-23 00:23:05.913 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:05.914 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723178, pluginId: AdMob, methodName: setApplicationMuted
+12-23 00:23:05.914 V/Capacitor(10696): callback: 106723178, pluginId: AdMob, methodName: setApplicationMuted, methodData: {"muted":true}
+12-23 00:23:05.916 I/Capacitor/Console(10696): File:  - Line 334 - Msg: undefined
+12-23 00:23:05.924 I/Capacitor/Console(10696): File:  - Line 350 - Msg: [object Object]
+12-23 00:23:05.925 V/Capacitor/Plugin(10696): To native (Capacitor plugin): callbackId: 106723179, pluginId: AdMob, methodName: prepareInterstitial
+12-23 00:23:05.925 V/Capacitor(10696): callback: 106723179, pluginId: AdMob, methodName: prepareInterstitial, methodData: {"adId":"ca-app-pub-3940256099942544\/1033173712","isTesting":true}
+12-23 00:23:05.927 W/Capacitor/AdMob|AdRewardExecutor(10696): This device is registered as Testing Device. The real Ad Id will be used
+12-23 00:23:05.937 I/Ads     (10696): This request is sent from a test device.
+12-23 00:23:06.062 W/Ads     (10696): Invoke Firebase method getInstance error.
+12-23 00:23:06.063 W/Ads     (10696): The Google Mobile Ads SDK will not integrate with Firebase. Admob/Firebase integration requires the latest Firebase SDK jar, but Firebase SDK is either missing or out of date
+12-23 00:23:06.090 W/Ads     (10696): Not retrying to fetch app settings
+12-23 00:23:06.336 I/Ads     (10696): JS: The jsLoaded GMSG has been sent (https://googleads.g.doubleclick.net/mads/static/mad/sdk/native/production/sdk-core-v40-impl.js?n=true&lv=sdk_20190107_RC02:1116)
+12-23 00:23:06.343 I/Ads     (10696): Received log message: <Google:HTML> You are currently using version 262180000.262180000.0 of the SDK, which is out of date. Please consider updating your SDK to the most recent SDK version to get the latest features and bug fixes. The latest SDK can be installed from https://goo.gle/android-install-instructions. More information about the SDK deprecation schedule is available at https://developers.google.com/admob/android/deprecation.
+12-23 00:23:06.365 I/Ads     (10696): SDK version: afma-sdk-a-v262180000.262180000.0
+12-23 00:23:06.365 I/Ads     (10696): HTTP timeout: 60000 milliseconds.
+12-23 00:23:06.382 I/CapacitorCookies(10696): Getting cookies at: 'https://googleads.g.doubleclick.net/mads/gma?submodel=sdk_gphone64_x86_64&adid_p=1&format=interstitial_mb&ini_pn=com.android.shell&omid_v=a.1.5.2-google_20241009&client_purpose_one=false&dv=231004600&gl=US&hl=en&js=afma-sdk-a-v262180000.262180000.0&lv=262180000&ms=CoACv71B3CjOncYxoihPCaaTK8DF_bC5Lhkaj3NSe6Iom18jSdZnyaQQhY94Tr8N-CkGdKSWefOnSRtoL8IZIgYHwmmgHKHknjNZZFeSN6cbe1gwsOu5apIrLVd8i-YS75SDO2O1Kbi6Xn1jWrQF9WaqwJBDaBtb9NpJ-M112d-xMpw5TrO90mVKBxyDHwk8rDKLwSr9VKL8NHW8pL1x1TVhXrzefXu7WlWZjPaLjkcA1KJ-O-Cw-8mOegx-KPJqxGk3nF0vzvJCDtzaiRsfwMLvgdUjfeQd6Erg5tpC4frexdP7IHlYoa--KZ1k_ygCQr36kBbT_dUpcCmXEE86HheOLgqAAiZJBpGtxeVnrnv5TfYek88x58NMox0V9XZIg8YDQlyY2qfZ29dAdV4Z8QFJqcf39ys5Wk5J4KUgpYjCZc04J3AJC8UCBW2J86of9lvYP_nPYF94fAPQixNa2VhoOqAvCEzuBsStGPQ0xXVqw210aoVX5StRxA3fpkfXc0ueWScnnfPMNqzGlP5FAr_MGzsFaHsSYvcveDPfQYzV6Mz3qUkLULytmurzD_ngHXVpEwMgMUbfoIqdClWwYCXvV27klp4Wk-rN-R0yAG6t3RqX25JPdiV2PSgNASmdm0LznCqsR0n9sAOSg4awBtjzeO4w11nfFpppogyTkYPj4blRjSMSEBwdsYLgtgrDncq_Ujz69rw&lft=0&vnm=essai-4&plbs=0&plcs=0&risd=1&u_sd=2.625&request_id=1091267414&target_api=36&carrier=310260&seq_num=1&gdpr=0&gpp=DBABL~BAAAAAAAAg&gpp_sid=7&guci=0.0.0.0.0.0.0.128&adtest=on&sdk_apis=7%2C8&omid_p=Google%2Fafma-sdk-a-v262180000.262180000.0&cap=m&u_w=412&u_h=842&msid=com.embelliemeteo.app&an=4.android.com.embelliemeteo.app&u_audio=3&net=wi&u_so=p&loeid=44766145%2C44785828%2C318502621&preqs_in_session=0&preqs=0&time_in_session=0&pcc=0&sst=1797985380000&output=html&region=mobile_app&u_tz=0&client=ca-app-pub-3940256099942544&slotname=1033173712&gsb=wi&lite=0&app_wp_code=ca-app-pub-3940256099942544&app_code=3347511713&num_ads=1&vpt=8&vfmt=18&vst=0&sdkv=o.262180000.262180000.0&sdmax=0&dmax=1&sdki=3c4d&stbg=1&bisch=true&blev=1&canm=false&mv=1801.com.android.vending&heap_free=28031448&heap_max=201326592&heap_total=50331648&wv_count=1&avail_mem_tier=0&avail_proc_tier=0&rdps=4700&caps=inlineVideo_interactiveVideo_mraid1_mraid2_mraid3_sdkVideo_exo3_th_autoplay_mediation_scroll_av_transparentBackground_sdkAdmobApiForAds_di_aso_sfv_dinm_dim_nav_navc_dinmo_ipdof_gls_xSeconds&eo_idl=36&eo_id_tsl=10&is_lat=false&rdidl=36&idtypel=4&blob=ABPQqLGZ2Fx-VoEc8GMxwJRa3yd6LCkX64-rEQVWKZKO1O7DDICD8zCbUNMaj5F1GHbmg1G8X-frIJfcxLNhtJF7AurF3IOfLsFTILUGuwYKpLKWxVUTU6alQNMFFESxf9vRTaWpOgHdfPcfc6VcMHXNIeIU89WGLRwY2I-2dJlVG36kpAD0uzsxzdYMATxbPl3waeXbzwS_rq3duAbkRzlgwyvie87jwXdmXJG0ybsfPZpk29p1XCqWNamVPQISmjX9W9enwbDeaLTDag1iLxQOV7pZtdswJvZPTaw487Z9X0zAyVYS2Pm7H6SediVPzFEyNs0DXmPeDMt_laqSAHF1HIwge_mfsc-C0jCJP3mVh_icX5Q8HJhBG8ob8GtCKlSOdGiMn5bYcKCdnAs&jsv=sdk_20190107_RC02-production-sdk_20261214_RC00#caps=inlineVideo_interactiveVideo_mraid1_mraid2_mraid3_sdkVideo_exo3_th_autoplay_mediation_scroll_av_transparentBackground_sdkAdmobApiForAds_di_aso_sfv_dinm_dim_nav_navc_dinmo_ipdof_gls_xSeconds&format=interstitial_mb&heap_free=28031448&heap_max=201326592&heap_total=50331648&js=afma-sdk-a-v262180000.262180000.0&msid=com.embelliemeteo.app&preqs=0&seq_num=1&target_api=36'
+12-23 00:23:06.872 I/CapacitorCookies(10696): Setting cookie 'IDE=AHWqTUnPr5qTtE6loestCEjjU1sbIYzrPkcmNxQ6OHcUYt6WNlX3azT6lTyWaSpGWW8; expires=Fri, 22-Dec-2028 00:23:06 GMT; path=/; domain=.doubleclick.net; Secure; HttpOnly; SameSite=none' at: 'https://googleads.g.doubleclick.net/mads/gma?submodel=sdk_gphone64_x86_64&adid_p=1&format=interstitial_mb&ini_pn=com.android.shell&omid_v=a.1.5.2-google_20241009&client_purpose_one=false&dv=231004600&gl=US&hl=en&js=afma-sdk-a-v262180000.262180000.0&lv=262180000&ms=CoACv71B3CjOncYxoihPCaaTK8DF_bC5Lhkaj3NSe6Iom18jSdZnyaQQhY94Tr8N-CkGdKSWefOnSRtoL8IZIgYHwmmgHKHknjNZZFeSN6cbe1gwsOu5apIrLVd8i-YS75SDO2O1Kbi6Xn1jWrQF9WaqwJBDaBtb9NpJ-M112d-xMpw5TrO90mVKBxyDHwk8rDKLwSr9VKL8NHW8pL1x1TVhXrzefXu7WlWZjPaLjkcA1KJ-O-Cw-8mOegx-KPJqxGk3nF0vzvJCDtzaiRsfwMLvgdUjfeQd6Erg5tpC4frexdP7IHlYoa--KZ1k_ygCQr36kBbT_dUpcCmXEE86HheOLgqAAiZJBpGtxeVnrnv5TfYek88x58NMox0V9XZIg8YDQlyY2qfZ29dAdV4Z8QFJqcf39ys5Wk5J4KUgpYjCZc04J3AJC8UCBW2J86of9lvYP_nPYF94fAPQixNa2VhoOqAvCEzuBsStGPQ0xXVqw210aoVX5StRxA3fpkfXc0ueWScnnfPMNqzGlP5FAr_MGzsFaHsSYvcveDPfQYzV6Mz3qUkLULytmurzD_ngHXVpEwMgMUbfoIqdClWwYCXvV27klp4Wk-rN-R0yAG6t3RqX25JPdiV2PSgNASmdm0LznCqsR0n9sAOSg4awBtjzeO4w11nfFpppogyTkYPj4blRjSMSEBwdsYLgtgrDncq_Ujz69rw&lft=0&vnm=essai-4&plbs=0&plcs=0&risd=1&u_sd=2.625&request_id=1091267414&target_api=36&carrier=310260&seq_num=1&gdpr=0&gpp=DBABL~BAAAAAAAAg&gpp_sid=7&guci=0.0.0.0.0.0.0.128&adtest=on&sdk_apis=7%2C8&omid_p=Google%2Fafma-sdk-a-v262180000.262180000.0&cap=m&u_w=412&u_h=842&msid=com.embelliemeteo.app&an=4.android.com.embelliemeteo.app&u_audio=3&net=wi&u_so=p&loeid=44766145%2C44785828%2C318502621&preqs_in_session=0&preqs=0&time_in_session=0&pcc=0&sst=1797985380000&output=html&region=mobile_app&u_tz=0&client=ca-app-pub-3940256099942544&slotname=1033173712&gsb=wi&lite=0&app_wp_code=ca-app-pub-3940256099942544&app_code=3347511713&num_ads=1&vpt=8&vfmt=18&vst=0&sdkv=o.262180000.262180000.0&sdmax=0&dmax=1&sdki=3c4d&stbg=1&bisch=true&blev=1&canm=false&mv=1801.com.android.vending&heap_free=28031448&heap_max=201326592&heap_total=50331648&wv_count=1&avail_mem_tier=0&avail_proc_tier=0&rdps=4700&caps=inlineVideo_interactiveVideo_mraid1_mraid2_mraid3_sdkVideo_exo3_th_autoplay_mediation_scroll_av_transparentBackground_sdkAdmobApiForAds_di_aso_sfv_dinm_dim_nav_navc_dinmo_ipdof_gls_xSeconds&eo_idl=36&eo_id_tsl=10&is_lat=false&rdidl=36&idtypel=4&blob=ABPQqLGZ2Fx-VoEc8GMxwJRa3yd6LCkX64-rEQVWKZKO1O7DDICD8zCbUNMaj5F1GHbmg1G8X-frIJfcxLNhtJF7AurF3IOfLsFTILUGuwYKpLKWxVUTU6alQNMFFESxf9vRTaWpOgHdfPcfc6VcMHXNIeIU89WGLRwY2I-2dJlVG36kpAD0uzsxzdYMATxbPl3waeXbzwS_rq3duAbkRzlgwyvie87jwXdmXJG0ybsfPZpk29p1XCqWNamVPQISmjX9W9enwbDeaLTDag1iLxQOV7pZtdswJvZPTaw487Z9X0zAyVYS2Pm7H6SediVPzFEyNs0DXmPeDMt_laqSAHF1HIwge_mfsc-C0jCJP3mVh_icX5Q8HJhBG8ob8GtCKlSOdGiMn5bYcKCdnAs&jsv=sdk_20190107_RC02-production-sdk_20261214_RC00#caps=inlineVideo_interactiveVideo_mraid1_mraid2_mraid3_sdkVideo_exo3_th_autoplay_mediation_scroll_av_transparentBackground_sdkAdmobApiForAds_di_aso_sfv_dinm_dim_nav_navc_dinmo_ipdof_gls_xSeconds&format=interstitial_mb&heap_free=28031448&heap_max=201326592&heap_total=50331648&js=afma-sdk-a-v262180000.262180000.0&msid=com.embelliemeteo.app&preqs=0&seq_num=1&target_api=36'
+12-23 00:23:06.876 I/CapacitorCookies(10696): Setting cookie 'IDE=AHWqTUnPr5qTtE6loestCEjjU1sbIYzrPkcmNxQ6OHcUYt6WNlX3azT6lTyWaSpGWW8; expires=Fri, 22-Dec-2028 00:23:06 GMT; path=/; domain=.doubleclick.net; Secure; HttpOnly; SameSite=none' at: 'https://.doubleclick.net'
+12-23 00:23:08.129 I/Ads     (10696): JS: The jsLoaded GMSG has been sent (https://googleads.g.doubleclick.net/mads/static/sdk/native/sdk-core-v40.html:1123)
+12-23 00:23:08.195 V/Capacitor/AdMob(10696): Notifying listeners for event interstitialAdLoaded
+12-23 00:23:08.195 D/Capacitor/AdMob(10696): No listeners found for event interstitialAdLoaded
+12-23 00:23:08.203 I/Capacitor/Console(10696): File:  - Line 334 - Msg: {"adUnitId":"ca-app-pub-3940256099942544/1033173712"}
+12-23 00:23:08.217 I/CapacitorCookies(10696): Getting cookies at: 'https://googleads.g.doubleclick.net/pagead/interaction/?ai=CC6xtahQra-ubKqqd998P7s66gQEAj_XAmaIJwI23ARABIMLs3CBgyZ75hoCAoBmIAQGgAfvU0tcDqQKxctaS89ClPqgDAaoE3wFP0Fl7uFUYJRvwJOoWWuF5EYoIG-mUB46mXa_usduob5XigFqkWeLd9bPdAd4qIsTASlEEyoCAcmY-82f-nmqUO_lpj2s0Cn0x7wsstEd5Pm2B7TJMseu8OaV0ZM2_x8CSNA8--bpzSIBaWtclQryggM-MC5jMLQuQtjFdHOg3dCf9cVd4gY9tMSn3Tb4AYMzEjyks102OFjSTyT1fUdz0Y6EY1GzuZkOPyewFxUy7g2xr56Whi0QnmlU0Wt7EQ_ZDIh0rtsebqsWzn3LMwPuO30pSdneQW85LVgiJsCE4wATPi7aG5wGIBaivteoFkAYBoAY5wAYLgAftqq0omAcBqAeo67ECqAf_nrECqAemvhuoB9XJG6gHoQGoB_PRG6gHltgbqAeo7bECqAeqm7ECqAffn7ECqAeO3BuoB_a4sQKoB-bUsQKoB4PbsQKoB6brsQLYBwGgCNiAqQSwCALSCDMIgGEQARjfAzIIioKAgICAgAg6D4BAgMCAgICAqIACqIOQGEi9_cE6WNmtosKh6JgDYAGACgLICwGiDBaaARNzZGtfZ3Bob25lNjRfeDg2XzY0qg0CVVPqDRMIjf2jwqHomAMVqs79BR1upy4QghQkGiJtb2JpbGVhcHA6OjItY29tLmVtYmVsbGllbWV0ZW8uYXBw0BUBmBYB-BYBgBcBshceChgIABIUcHViLTM5NDAyNTYwOTk5NDI1NDQYAVAEshgDIgEA&sigh=FNL9OWWBJ-8&cid=CAQS0QIAogo4dfn5TIdwjeLVmUrq2XGjfrr3aQnFtTl7yRIfCIJytYZeNXuoraLGQfrD7sSbLuJBLFAqI_KZlbkQ6j9CVVXUdzWTc0TrCjKewlj6XG9gvuFegf2xeUcpxplL4XKeGkRKj0VpeqLo292vchVr5K5VVwOcKPow35rR7Vxn2J1hkgsQfK50fGn6-A7wNiRXSy3Y73dD10f315MsUceUOisgzH6UfUArCgroU7IIjM5BHIbnPzE1sVdHuQthXSyhWipVk4c5KB1IMKoRxV7Jt_PoWyY3rgtdvW7fmm6shE78-Z6B_3v2Bt2ABjtR_HZC1bzRfWY3j1DsIv808N13lPWbiW1rQkdqqR6iLVLkcFgeLsZrZop-42hxNBug1k_SpmcHkG1kPm96byaGPh_5RRwz6JDXt_yM_CWV4xJOUgwLG4aBckZsiz9IWsaVU2tK&label=admob_mediation_request_fill_result&mediation_fill_status=4665218928925097.0.302.4665218928925097&ttr=303&smc_index=0'
+12-23 00:23:14.329 V/Capacitor/AppPlugin(10696): Notifying listeners for event pause
+12-23 00:23:14.329 D/Capacitor/AppPlugin(10696): No listeners found for event pause
+12-23 00:23:14.330 D/Capacitor(10696): App paused
+12-23 00:23:14.330 V/Capacitor/EmbelliePlugin(10696): Notifying listeners for event widget
+12-23 00:23:14.332 D/Capacitor/AppPlugin(10696): Firing change: true
+12-23 00:23:14.332 V/Capacitor/AppPlugin(10696): Notifying listeners for event appStateChange
+12-23 00:23:14.332 V/Capacitor/AppPlugin(10696): Notifying listeners for event resume
+12-23 00:23:14.332 D/Capacitor/AppPlugin(10696): No listeners found for event resume
+12-23 00:23:14.336 D/Capacitor(10696): App resumed
+12-23 00:23:14.337 I/Capacitor/Console(10696): File:  - Line 334 - Msg: {"cible":"h","id":"c38442","lieu":"saint-pierre-de-chartreuse-38380"}
+12-23 00:23:14.535 I/Capacitor/Console(10696): File:  - Line 334 - Msg: {"isActive":true}
+12-23 00:23:23.139 V/Capacitor/AppPlugin(10696): Notifying listeners for event pause
+12-23 00:23:23.140 D/Capacitor/AppPlugin(10696): No listeners found for event pause
+12-23 00:23:23.158 D/Capacitor(10696): App paused
+12-23 00:23:23.159 V/Capacitor/EmbelliePlugin(10696): Notifying listeners for event widget
+12-23 00:23:23.160 D/Capacitor/AppPlugin(10696): Firing change: true
+12-23 00:23:23.160 V/Capacitor/AppPlugin(10696): Notifying listeners for event appStateChange
+12-23 00:23:23.160 V/Capacitor/AppPlugin(10696): Notifying listeners for event resume
+12-23 00:23:23.160 D/Capacitor/AppPlugin(10696): No listeners found for event resume
+12-23 00:23:23.164 D/Capacitor(10696): App resumed
+12-23 00:23:23.435 I/Capacitor/Console(10696): File:  - Line 334 - Msg: {"cible":"c","id":"c38442","lieu":"saint-pierre-de-chartreuse-38380"}
+12-23 00:23:23.681 I/Capacitor/Console(10696): File:  - Line 334 - Msg: {"isActive":true}
+12-23 00:23:28.133 E/BLASTSyncEngine( 6732): WM sent Transaction to organized, but never received commit callback. Application ANR likely to follow.
+12-23 00:24:08.613 E/BLASTSyncEngine( 6732): WM sent Transaction to organized, but never received commit callback. Application ANR likely to follow.
+12-23 00:24:12.767 V/Capacitor/AppPlugin(10696): Notifying listeners for event pause
+12-23 00:24:12.767 D/Capacitor/AppPlugin(10696): No listeners found for event pause
+12-23 00:24:12.853 D/Capacitor(10696): App paused
+12-23 00:24:12.859 V/Capacitor/EmbelliePlugin(10696): Notifying listeners for event widget
+12-23 00:24:12.860 D/Capacitor/AppPlugin(10696): Firing change: true
+12-23 00:24:12.860 V/Capacitor/AppPlugin(10696): Notifying listeners for event appStateChange
+12-23 00:24:12.860 V/Capacitor/AppPlugin(10696): Notifying listeners for event resume
+12-23 00:24:12.860 D/Capacitor/AppPlugin(10696): No listeners found for event resume
+12-23 00:24:13.194 D/Capacitor(10696): App resumed
+12-23 00:24:13.198 I/Capacitor/Console(10696): File:  - Line 334 - Msg: {"cible":"v","id":"c38442","lieu":"saint-pierre-de-chartreuse-38380"}
