@@ -482,13 +482,13 @@ CC2, JC2 = ['pm', 'z0', 'p3'], ['pm', 'z0', 'a', 'h', 'fi', 'rp', 'l7', 'lb', 'l
 # pn (depuis le 18/12, jours « au lieu », modeles.lieu_jours / parts_lieu) : part de neige au lieu (%, par 0,4) de l'eau du pas qui commence à l'échéance
 # (eau de neige / eau des modèles, poids de la pluie) ; le site en tire pluie (< 30 %), mêlée (30-70 %) ou neige (>= 70 %). Ajoutée en dernier : un site plus
 # ancien l'ignore (il lit les colonnes par leur nom et saute celles qu'il ne connaît pas).
-# nb, nm, nh (depuis le 23/12, demande d'une visiteuse) : nuages bas, moyens, hauts des jours (%, arrondis à 5 pour des fichiers plus légers), même avis des modèles
+# nb, nm, nh (depuis le 23/12, demande d'une visiteuse) : nuages bas, moyens, hauts des jours (%, arrondis à 10 pour des fichiers plus légers), même avis des modèles
 # que la couverture c (modeles.melange) ; pour « Plus de données » des prochains jours, comme l'heure par heure.
 def octet2(k, x):
     """Colonnes cles2 / jcles2 : 255 = inconnu ; pression 950 à 1077 hPa par demi-hPa ; isotherme 0 °C 0 à 5 080 m par 20 m ; direction 0 à 359° (254 pas) ; humidité et fiabilité % (par 0,4) ;
     p3 (heures, depuis le 18/12) : part des modèles qui font tomber au moins 0,2 mm sur [t − 1 h, t + 2 h] (%, par 0,4 ; modeles.melange), moyennée par le site avec PE-AROME."""
     x = np.asarray(x, 'f4'); y = {'pm': lambda v: (v - 950) * 2, 'z0': lambda v: v / 20, 'p3': lambda v: v * 2.5, 'a': lambda v: (v % 360) / 360 * 254, 'h': lambda v: v * 2.5, 'fi': lambda v: v * 2.5,
-         'rp': lambda v: np.log1p(np.clip(v, 0, None) * 10) / np.log(2001) * 255, 'l7': lambda v: v / 20, 'lb': lambda v: v / 20, 'lh': lambda v: v / 20, 'pn': lambda v: np.clip(v, 0, 100) * 2.5, **{n: (lambda v: np.round(np.clip(v, 0, 100) / 5) * 12.5) for n in ('nb', 'nm', 'nh')}}[k](x)   # rp : pluie du pas (mm), 0 à ~196 mm (254)
+         'rp': lambda v: np.log1p(np.clip(v, 0, None) * 10) / np.log(2001) * 255, 'l7': lambda v: v / 20, 'lb': lambda v: v / 20, 'lh': lambda v: v / 20, 'pn': lambda v: np.clip(v, 0, 100) * 2.5, **{n: (lambda v: np.round(np.clip(v, 0, 100) / 10) * 25) for n in ('nb', 'nm', 'nh')}}[k](x)   # rp : pluie du pas (mm), 0 à ~196 mm (254)
     return np.where(np.isfinite(y), np.clip(np.round(np.nan_to_num(y)), 0, 254), 255).astype('uint8')
 def pluie_pas(jours, a, b):
     """Pluie de chaque pas des jours (mm) pour les points a:b : de l'échéance i à l'échéance i + 1 (cumul tp), comme le site la lit (TP[i + 1] - TP[i]) ;

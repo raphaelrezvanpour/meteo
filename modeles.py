@@ -1783,7 +1783,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             if src is None or not src.get(k): return None
             v = src[k].get(int(round((T - src['run']).total_seconds() / 3600))); return None if v is None else np.asarray(v, 'f8')
         ETJ = ('nb', 'nm', 'nh'); E2 = {k: [] for k in ETJ}   # nuages bas, moyens, hauts des jours (%) ; EI : ceux d'IFS (absents d'une partie IFS gardée d'avant le 23/12)
-        EI = {k: np.array(jours[k], 'f4').T for k in ETJ if jours.get(k) and len(jours[k]) == len(la)}
+        EI = {k: np.array(jours.pop(k), 'uint8').T for k in ETJ if jours.get(k) and len(jours[k]) == len(la)}   # un octet par valeur, listes d'origine libérées (mémoire)
         T2, P2, W2, G2, C2, U2, MT, MP, PL, CD = [], [], [], [], [], [], [], [], [], []; prev = None; T20 = []   # T20 : température d'avant les réglages du 16/12 (archive)
         # ICON-CH2 (réglage 4, voir ICH2_POIDS) : CH2r = partie lue (archivée même si coupée), CH2 = celle qui entre dans le mélange ; WC = part par point
         from zoneinfo import ZoneInfo
@@ -1802,7 +1802,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             mt = {'ifs': tI[j]}; srcs = [(s, n, w * fa(n)) for s, n, w in ((A, 'arp', .2), (I, 'icon', .2), (G, 'gfs', .25)) if vers(s, 't', T) is not None]; wi = .35 * fa('ifs')   # x retard (18/12)
             PJ = poids_appris('jours', 't', s, zA, POIDS_FIXES['j_t'])   # température : poids appris par échéance (biais/poids.json), sinon fixes
             PX = poids_maxi(PJ, part_apres_midi(T)) if vers(I, 't', T) is not None else PJ   # l'après-midi (le maxi), ICON-EU pèse plus là où il est (réglage du 16/12, voir ICON_MAXI)
-            temps = [(PX['ifs'], tI[j])]; temps0 = [(PJ['ifs'], tI[j])]; pl = [(wi, tpI[j] - (tpI[j - 1] if j else 0))]; pd = {'ifs': np.clip(pl[0][1], 0, None)}; vw = [(wi, wI[j])]; vg = [(wi, gI[j])]; vc = [(.4 * fa('ifs'), cI[j])]; ve = {k: ([(.4 * fa('ifs'), EI[k][j])] if k in EI else []) for k in ETJ}
+            temps = [(PX['ifs'], tI[j])]; temps0 = [(PJ['ifs'], tI[j])]; pl = [(wi, tpI[j] - (tpI[j - 1] if j else 0))]; pd = {'ifs': np.clip(pl[0][1], 0, None)}; vw = [(wi, wI[j])]; vg = [(wi, gI[j])]; vc = [(.4 * fa('ifs'), cI[j])]; ve = {k: ([(.4 * fa('ifs'), EI[k][j].astype('f4'))] if k in EI else []) for k in ETJ}
             for src, nom, wt in srcs:
                 ts = vers(src, 't', T); temps.append((PX[nom], ts)); temps0.append((PJ[nom], ts)); mt[nom] = ts; c1, c0 = cumul(src, T), cumul(src, Tp)
                 if c1 is not None and c0 is not None: pl.append((wt, np.clip(c1 - c0, 0, None))); pd[nom] = pl[-1][1]
@@ -1877,7 +1877,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             if len(vc) > 1: V_ = np.array([v for _, v in vc]); ec = np.nanmax(V_, axis=0) - np.nanmin(V_, axis=0); md = avis(V_, [w for w, _ in vc]); C2.append(np.where(np.isfinite(md), md, vc[0][1])); CD.append(ec > 50)
             else: C2.append(vc[0][1]); CD.append(np.zeros(len(la), bool))
             for k_ in ETJ:   # nuages par étage : même avis des modèles que la couverture (NaN si aucun modèle ne les donne)
-                E2[k_].append(en4(np.clip(avis(np.array([v for _, v in ve[k_]]), [w for w, _ in ve[k_]]), 0, 100)) if ve[k_] else np.full(len(la), np.nan, 'f4'))
+                X_e = avis(np.array([v for _, v in ve[k_]]), [w for w, _ in ve[k_]]) if ve[k_] else np.full(len(la), np.nan); E2[k_].append(np.where(np.isfinite(X_e), np.clip(np.rint(np.nan_to_num(X_e)), 0, 100), 255).astype('uint8'))
             # dispersion : écart entre modèles (température) et désaccord sur la pluie, ramenés à « degrés d'incertitude »
             MT.append(mt); MP.append(np.std([v for _, v in pl], axis=0) if len(pl) > 1 else np.zeros(len(la)))
             if os.environ.get('PARTIES_F4', '1') != '0':   # mémoire (19/12) : ce que la boucle garde pour chaque pas, en 4 octets
@@ -2085,8 +2085,8 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         memoire('iso 0 des jours'); compacte(jours)
         jours.update(t=col(T2), tp=col(P2), w=col(W2, 0), g=col(G2, 0), c=col(C2, 0), u=col(U2), pq=col(PQ, 0), source='Mélange IFS (CEPMMT, CC BY 4.0), ARPEGE (Météo-France), ICON-EU (DWD, CC BY 4.0), GFS (NOAA)')
         for k_ in ETJ:
-            X_e = np.array(E2[k_], 'f4').T; jours[k_] = [[None if not np.isfinite(x) else partage(int(round(float(x)))) for x in r] for r in X_e]
-        print('nuages par étage des jours : IFS', 'oui' if EI else 'non (partie gardée)', '; moyenne bas, moyens, hauts', *[round(float(np.nanmean(np.array(E2[k_])))) for k_ in ETJ], '%', flush=True)
+            jours[k_] = [[None if x == 255 else x for x in r] for r in np.array(E2[k_]).T.tolist()]
+        print('nuages par étage des jours : IFS', 'oui' if EI else 'non (partie gardée)', '; moyenne bas, moyens, hauts', *[round(float(np.mean(np.array(E2[k_])))) for k_ in ETJ], '%', flush=True)
         E2 = EI = X_e = None
         memoire('jours mélangés')
         if 'ch2' in MJ: jours['source'] += ' ; de J+2 à J+4, sur la moitié est de la France, ICON-CH2 (MeteoSwiss, via les données ouvertes d’Open-Meteo, CC BY 4.0)'
