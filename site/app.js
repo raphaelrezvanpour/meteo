@@ -693,7 +693,9 @@ window.EMB_GO = go; window.EMB_H = H;
 // 23/12 (Raph, appli iPhone) : depuis la carte en direct sans ville choisie, le logo et « Prévisions » (lien « # ») ne menaient nulle part.
 // Le chargeur du serveur (embelliemeteo.com) intercepte tous les liens « #… » et fait location.hash = '' : sur une adresse sans ancre (/carte),
 // rien ne change, et il bloque aussi le gestionnaire ci-dessous. Pris ici en premier (window, phase de capture : avant le document).
-if (NAVA.chemin) addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (!a || a.getAttribute('href') !== '#' || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+// Seulement les vrais liens vers l'accueil : pas ceux qui servent de bouton (« Suivis » de la barre du bas ouvre sa feuille, « Widget météo »),
+// dont le clic est géré par la page (23/12 : « Suivis » ramenait à l'accueil).
+if (NAVA.chemin) addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (!a || a.getAttribute('href') !== '#' || a.matches('[role="button"],[aria-haspopup],.vm-ap') || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
   e.preventDefault(); e.stopPropagation(); go(''); }, true);
 // ancre tapée ou ancien lien (« /#ville-… », « #carte » du chargeur) : adresse propre, sans nouvel élément d'historique
 addEventListener('hashchange', e => { if (!e.isTrusted) return; let a = location.hash.slice(1); try { a = decodeURIComponent(a); } catch {} if (!NAVA.chemin) { NAVA.ancre = a; return; } if (a) { NAVA.ancre = a; posa(a, true); } });
