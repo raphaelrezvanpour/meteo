@@ -324,7 +324,8 @@ P['conditions-soutien'] = E => { const L = lib(E); const { html, useEffect } = L
 // ---------- #compte (connexion, création, mot de passe oublié, nouveau mot de passe) ----------
 P.compte = E => { const L = lib(E); const { html, useState, useEffect, SOUT, go, mem, keep, err, payer, PERSO } = L;
   return function Compte({ jeton }) { E.useSout();
-    const [o0] = useState(() => { const o = mem('sx-ong', null); keep('sx-ong', null); return o || {}; });
+    // lien « Choisir mon mot de passe » de l'e-mail de remerciement (compte express) : /compte?oubli=<e-mail> ouvre « mot de passe oublié », e-mail rempli
+    const [o0] = useState(() => { const o = mem('sx-ong', null); keep('sx-ong', null); const q = E.QS.get('oubli'); if (q && !jeton) return { onglet: 'oubli', email: q.includes('@') ? q : '' }; return o || {}; });
     const [onglet, setOng] = useState(jeton ? 'nouveau' : o0.onglet || (mem('sx-choix', null) ? 'inscription' : 'connexion'));
     const [email, setEmail] = useState(o0.email || ''), [mdp, setMdp] = useState(''), [voir, setVoir] = useState(false), [occ, setOcc] = useState(false), [e, setE] = useState(null), [ok, setOk] = useState(null);
     useEffect(() => { document.title = 'Mon compte Embellie'; if (SOUT.ses() && !jeton) go('mon-soutien', true); }, []);
