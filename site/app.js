@@ -372,7 +372,7 @@ const NATIF = (() => {
   let wDe = null, wNb = null, wVue = 0;   // d'où vient la demande d'ajout en cours ; widgets posés (null : pas encore su) ; fenêtre montrée à ce lancement
   const wCompte = r => { const n = r && r.nombre; if (typeof n !== 'number') return; wNb = n; const a = lit('widget-nb', 0); if (n === a) return; garde('widget-nb', n);
     if (n > a) { wEv('installe', wDe && Date.now() - wDe.t < 120e3 ? wDe.de : ''); wDe = null; } else wEv('retire'); };
-  const W_IMG = 'img/widget/exemple.webp?v=2', wImg = '<img class="w" src="' + W_IMG + '" alt="Le widget Embellie : la météo de ta ville, la pluie à venir, demain, et des boutons Heure par heure, 10 jours et Carte" width="887" height="493">';
+  const W_IMG = 'img/widget/exemple.webp?v=3', wImg = '<img class="w" src="' + W_IMG + '" alt="Le widget Embellie : la météo de ta ville, la pluie à venir, demain, et des boutons Heure par heure, 10 jours et Carte" width="887" height="332">';
   const wFen = (html, fin) => { const d = fenetre('emb-widget', '<button type="button" class="wx" aria-label="Fermer" data-r="croix">✕</button>' + html); d.classList.add('emb-w');
     const ferme = k => { d.remove(); removeEventListener('keydown', esc, true); if (fin) fin(k); }, esc = e => { if (e.key === 'Escape') { e.stopPropagation(); ferme('croix'); } };
     addEventListener('keydown', esc, true);
