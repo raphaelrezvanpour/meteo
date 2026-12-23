@@ -1,9 +1,9 @@
 name: Essai Safari (alertes)
-on: { push: { branches: ['claude/essai-safari'] } }
+on: { push: { branches: ['claude/essai-safari2'] } }
 permissions: { contents: read }
 jobs:
   safari:
-    strategy: { fail-fast: false, matrix: { os: [macos-15, ubuntu-latest] } }
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:

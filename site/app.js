@@ -3122,7 +3122,7 @@ const alrAide = () => { const u = navigator.userAgent, and = /Android/.test(u);
   return ['Clique sur l’icône à gauche de l’adresse du site.', 'Mets « Notifications » sur « Autoriser ».', 'Recharge la page et clique de nouveau sur « Activer ».']; };
 const alrRefus = (txt) => Object.assign(new Error(txt), { aide: alrAide() });
 // depuis la page #noel : demande l'autorisation, s'abonne si besoin, ajoute la ville de Noël ; renvoie la phrase à afficher (ou lève une erreur lisible)
-async function alerteNoel(v, niveau) {
+const alerteNoel = async (v, niveau) => {
   const e = await alrEtat();
   if (e === 'ios') throw new Error('Sur iPhone : ajoute d’abord Embellie à l’écran d’accueil (Partager, puis « Sur l’écran d’accueil »), ouvre-la depuis son icône et reviens ici.');
   if (e === 'vieux' || e === 'non') throw new Error('Ce navigateur ne sait pas recevoir de notifications. Essaie avec Chrome, Firefox, Edge ou Safari à jour.');
@@ -3140,7 +3140,7 @@ async function alerteNoel(v, niveau) {
   await alrPost({ action: 'abonner', abonnement: s.toJSON(), villes, reglages, origine: location.origin });
   MESURE.ev('alerte_creee', { type: 'notification', page: 'noel' });
   return `C’est noté : on te prévient si la neige devient ${niveau === 2 ? 'probable (60 %)' : 'possible (30 %)'} à ${v.n}.`;
-}
+};
 /* alertes PAR EMAIL (en plus des notifications) : l'adresse, la ville et les réglages vont au même service (actions « email-… ») ;
    actives tout de suite (pas de confirmation), un email de bienvenue part avec « Gérer » et « Me désabonner », puis les alertes
    (Amazon SES) : au plus un email par jour et par alerte.
@@ -3159,7 +3159,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[^\s@.]{2,}$/,
   alrErr = x => !x || !x.st ? 'erreur' : x.st === 429 ? (x.err === 'occupe' ? 'occupe' : 'trop') : x.st === 503 || x.err === 'action' ? 'bientot' : x.err === 'email' ? 'adresse' : 'erreur',
   ALR_EMSG = { adresse: 'Cette adresse email ne semble pas valide.', trop: 'Cette adresse a déjà été inscrite plusieurs fois aujourd’hui. Réessaie demain.', occupe: 'Beaucoup de demandes en ce moment : réessaie dans quelques minutes.', bientot: 'Les alertes par email ouvrent très bientôt.', erreur: 'L’envoi n’a pas marché. Vérifie ta connexion et réessaie.' };
 // depuis la page #noel, par email : ajoute la ville de Noël à l'abonnement email de cet appareil, ou en crée un (actif tout de suite, email de bienvenue)
-async function alerteNoelEmail(v, niveau, email) {
+const alerteNoelEmail = async (v, niveau, email) => {
   email = String(email || '').trim();
   if (!EMAIL_RE.test(email)) throw new Error(ALR_EMSG.adresse);
   const vn = { ...v, t: ['noel'] }, m = mem('alertes-email', null), meme = !!(m && m.s && m.a.toLowerCase() === email.toLowerCase()), base = meme && m.base;
@@ -3170,23 +3170,25 @@ async function alerteNoelEmail(v, niveau, email) {
   keep('alertes-email', { a: email, s: 'actif', base: !!base });
   MESURE.ev('alerte_creee', { type: 'email', page: 'noel' });   // jamais l'adresse
   return `C’est noté : on t’écrit à ${email} si la neige devient ${niveau === 2 ? 'probable (60 %)' : 'possible (30 %)'} à ${v.n}.`;
-}
+};
 // « Arrêter » dans le panneau Noël : retire l'alerte Noël de l'abonnement email (ou l'arrête s'il ne servait qu'à elle)
-async function arretNoelEmail() {
+const arretNoelEmail = async () => {
   const m = mem('alertes-email', null); keep('alertes-noel', null);
   if (!m || !m.s) return;
   if (m.base) await alrMail('email-modifier', m.a, { villes: [mem('alertes-ville', null)].filter(Boolean), reglages: { ...alrRegl(mem('alertes', { pluie: 1, vigi: 1 })), noel: 0 } }).catch(() => {});
   else { await alrMail('email-desabonner', m.a).catch(() => {}); keep('alertes-email', null); }
-}
+};
 // état de départ : ios (à installer d'abord), vieux (iOS trop ancien), non (navigateur sans push), refuse, pret, actif
-async function alrEtat() {
-  if (IOS && !APPLI()) return 'ios';
-  if (!PUSH()) return IOS ? 'vieux' : 'non';
+// 23/12 (Raph, iPhone : « Can't find variable: qr », le nom raccourci de IOS) : plus de « async function » déclarée dans le bloc du fichier (le moteur de l'iPhone
+// n'y retrouvait plus les variables du bloc), des fonctions fléchées ; et dans l'appli, les tests propres au navigateur (iPhone, Web Push) ne sont pas lus
+const alrEtat = async () => {
+  if (!NATIF && IOS && !APPLI()) return 'ios';
+  if (!NATIF && !PUSH()) return IOS ? 'vieux' : 'non';
   const pe = await alrPerm();
   if (pe === 'denied') return 'refuse';
   const r = await alrReg(), s = r && await r.pushManager.getSubscription();
   return s && pe === 'granted' && mem('alertes-actif', null) === s.endpoint ? 'actif' : 'pret';
-}
+};
 const AlrCase = ({ e, c, a, act, desact, sync, rai, versEmail }) => {
   const nb = ALR.filter(x => a[x[0]]).map(x => x[1].replace(/ dans l’heure| Météo-France/, '').toLowerCase()), liste = nb.length ? nb.slice(0, -1).join(', ') + (nb.length > 1 ? ' et ' : '') + nb[nb.length - 1] : '';
   const T = {
@@ -4510,7 +4512,7 @@ const scIx = () => SC_IX || (SC_IX = Promise.all([scIxF('ens'), scIxF('gefs')]).
   return ok(e) && (!ok(g) || Date.parse(g.run) - Date.parse(e.run) <= 12 * 36e5) ? { ...e, base: 'ens' } : ok(g) ? { ...g, base: 'gefs' } : null; }));
 const scCase = (IX, i, j) => { const q = `${IX.base}/panache/${i}_${j}.bin?v=${IX.run.replace(/\D/g, '')}`;
   return SC_C[q] || (SC_C[q] = fetch(SC_D() + q).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && new Int16Array(b)).catch(() => null)); };
-async function scLieu(la, lo) {
+const scLieu = async (la, lo) => {
   const IX = await scIx(), P = IX && IX.panache; if (!P) return null;
   const fi = (P.nord - la) / P.pas, fj = (lo - P.ouest) / P.pas; if (fi < 0 || fj < 0 || fi > P.ny - 1 || fj > P.nx - 1) return null;
   const i0 = Math.min(P.ny - 2, Math.floor(fi)), j0 = Math.min(P.nx - 2, Math.floor(fj)), a = fi - i0, b = fj - j0;
@@ -4522,7 +4524,7 @@ async function scLieu(la, lo) {
   const run = Date.parse(IX.run), T = P.echeances.map(h => run + h * 36e5);
   const fam = (IX.ens && IX.ens.familles) || [{ id: 'gefs', nom: 'GEFS', n: M, debut: 0 }];
   return { run, T, M, fam, t850: m => T.map((_, e) => v(0, m, e)), t2: m => T.map((_, e) => v(1, m, e)), p6: m => T.map((_, e) => v(2, m, e)), ...(NC === 4 ? { sf6: m => T.map((_, e) => v(3, m, e)) } : {}) };
-}
+};
 const SC_LC = {}, scLieuM = (la, lo) => SC_LC[la + ',' + lo] || (SC_LC[la + ',' + lo] = scLieu(la, lo).catch(() => null));
 // scénarios : 1, 2 ou 3 selon ce que disent vraiment les versions (jamais plus), chacun avec au moins 15 % des versions (20 sur 133, 5 sur 31).
 //  1) type de temps de chaque version (sec : moins de 1 mm ; pluie ; neige ; mêlée) ; les petits groupes rejoignent le plus proche ;
