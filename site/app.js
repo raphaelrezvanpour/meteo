@@ -63,7 +63,7 @@ const PUB = {
   bandeau: 'ca-app-pub-6047115060954947/9878390718', bandeauEssai: 'ca-app-pub-3940256099942544/9214589741', bandeauPart: 1,
   ecart: 3 * 60e3, seuils: [3 * 60e3, 10 * 60e3], ouvParJour: 1, ouvAttente: 4000, retourMin: 30e3, ouvValide: 3.9 * 36e5,
   /* pub d'ouverture demandée par l'appli Android elle-même dès son lancement, derrière son logo (versions de l'appli du 23/12 et après, accord de Raph) :
-     natif false = l'appli ne le fait plus à partir du lancement d'après ; natifAttente = temps maximum du logo, en ms (entre 1500 et 6000) */
+     natif false = l'appli ne le fait plus à partir du lancement d'après ; natifAttente = temps maximum du logo, en ms (entre 1500 et 8000) */
   natif: true, natifAttente: 3500,
 };
 PUB.parJour = PUB.seuils.length;
