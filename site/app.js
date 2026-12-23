@@ -67,6 +67,14 @@ const PUB = {
   natif: true, natifAttente: 3500,
 };
 PUB.parJour = PUB.seuils.length;
+/* INSTALL:debut — réponse du plugin (EmbelliePlugin.installation) → événement appli_installee ; null : à redemander au prochain lancement (essai : node outils/installation_test.js) */
+const instEv = r => { if (!r || (r.etat !== 'ok' && r.etat !== 'absent')) return null;
+  let s = 'autre'; const q = new URLSearchParams(String(r.referrer || '')), m = q.get('utm_medium') || '';
+  if (q.get('utm_source') === 'site' && q.get('utm_campaign') === 'appli_android') s = /^[a-z-]{1,20}$/.test(m) && m !== 'play' ? m : 'autre';
+  else if (r.etat === 'ok' && (m === 'organic' || !r.referrer)) s = 'play';
+  const t = Number(r.installee) > 1.7e12 ? Number(r.installee) : Date.now();
+  return { source: s, os: 'android', jour: new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(t) }; };
+/* INSTALL:fin */
 const NATIF = (() => {
   const C = window.Capacitor;
   if (!C || typeof C.isNativePlatform !== 'function' || !C.isNativePlatform() || typeof C.nativePromise !== 'function') return null;
@@ -370,6 +378,12 @@ const NATIF = (() => {
         const y = Math.max(0, Math.round(e.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(h).getPropertyValue('--hh')) || 60) - 6));
         if (Math.abs(scrollY - y) > 4) scrollTo(0, y); pose++; }, 150); });
   }).catch(() => {});
+  /* ----- d'où vient l'installation (Android, versions de l'appli après le 23/12 : EmbelliePlugin.installation, accord de Raph) -----
+     Google Play rend l'étiquette du lien qui a servi à installer (appliLien : utm_source=site, utm_medium=bulle, menu, pied…). Compté une seule fois
+     par installation, dans la mesure d'audience d'Embellie seulement (ni Google, ni Meta) : l'endroit, « android » et le jour de l'installation. */
+  if (OS === 'android') setTimeout(() => firebase().then(i => { if (!i || !i.installation || SUIVI.etat !== 'on') return;
+    const d = lit('installation', null); if (d && d.f) return;
+    return appel('Embellie', 'installation').then(r => { const x = instEv(r); if (!x) return; garde('installation', { f: 1, s: x.source }); SUIVI.act('appli_installee', x); }); }).catch(() => {}), 2000);
   const compte = {};
   /* à chaque changement de page : interstitiel si tout le permet */
   setInterval(() => { const a = location.pathname + location.hash; if (a === adresse) return; adresse = a;
@@ -527,7 +541,7 @@ const SUIVI_FAB = (W, o = {}) => {
   const ACT = { carte_ouverte: ['couche', 'depuis'], recherche_lieu: ['lieu', 'type', 'zone'], alerte_creee: ['type', 'page'], animation: ['quoi'], noel_commune: [], noel_meteo: [],
     ville_devinee: ['mode', 'ville', 'co', 'pr'], ville_choisie: ['depuis', 'ville', 'km', 'co', 'pr'], ville_aucune: ['res', 'co', 'pr'], avis: ['note'], plus_donnees: ['action', 'endroit'],
     carte_vue: ['surface', 'mode', 'couche'], carte_utilisee: ['surface', 'action', 'mode', 'couche'], nouveautes: ['action', 'diapo'], scenarios: ['action', 'jour', 'fiabilite', 'endroit'],
-    appli_vue: ['source'], appli_fermee: ['source'], appli_clic: ['source'],
+    appli_vue: ['source'], appli_fermee: ['source'], appli_clic: ['source'], appli_installee: ['source', 'os', 'jour'],
     soutien: ['etape', 'canal', 'moyen', 'formule', 'montant', 'mois', 'compte'], pub: ['type', 'etape', 'os'], widget: ['etape', 'cible', 'os'] };   // soutien et pubs de l'appli (sections Soutien et Pubs de /visiteurs, 22/12)   // appli : bulle, clics pour l'installer (bloc Appli de /visiteurs, 20/12)   // cartes (MESURE.carteVue / carteUtil) : liste blanche aussi côté serveur (/api/suivi)
   const act = (nom, p) => { if (!(nom in ACT) || E.length > 200) return; const x = {}; for (const k of ACT[nom]) if (p && p[k] != null && p[k] !== '') x[k] = String(p[k]).slice(0, 60);
     E.push({ i: P ? P.i : Math.max(0, s.i - 1), t: now(), n: nom, x }); if (nom === 'alerte_creee') s.al += 1; mod = true; };
@@ -6876,7 +6890,7 @@ const JUR = {
       'Le bouton « Utiliser ma position » (ou « Me localiser ») utilise la position de ton appareil, seulement si tu le touches et que tu l’autorises. Si tu l’as déjà autorisée, Embellie s’en sert à chaque visite pour ouvrir ta commune, sans te redemander ; tu peux retirer cette autorisation à tout moment dans les réglages de ton navigateur. Elle sert, dans ton navigateur, à trouver la commune la plus proche ; elle n’est ni envoyée à Embellie, ni à Meta, ni conservée.']],
     ['Les applications mobiles (Android et iPhone)', [
       'L’appli Embellie affiche le site embelliemeteo.com et y ajoute quelques fonctions du téléphone. Tout ce qui est décrit plus haut pour embelliemeteo.com vaut aussi dans l’appli, sauf les différences ci-dessous. Elle s’utilise sans compte, sauf si tu choisis de soutenir Embellie.',
-      ['•', html`<b>Pas de traceur de Meta ni de publicité AdSense</b> dans l’appli : à la place, la publicité vient de Google AdMob (voir ci-dessous). Google Analytics et la mesure d’audience d’Embellie fonctionnent comme sur le site, en notant en plus que la visite vient de l’appli, sur Android ou sur iPhone ; Google Analytics note aussi la version de l’appli.`],
+      ['•', html`<b>Pas de traceur de Meta ni de publicité AdSense</b> dans l’appli : à la place, la publicité vient de Google AdMob (voir ci-dessous). Google Analytics et la mesure d’audience d’Embellie fonctionnent comme sur le site, en notant en plus que la visite vient de l’appli, sur Android ou sur iPhone ; Google Analytics note aussi la version de l’appli. Sur Android, la mesure d’audience d’Embellie compte une fois le jour de l’installation et l’endroit d’où elle vient (par exemple le lien du menu du site), que Google Play indique à l’appli.`],
       ['•', html`<b>Publicité Google AdMob</b> : Google Ireland Limited (même adresse que plus haut) affiche des publicités en plein écran, à l’ouverture de l’appli et entre deux pages, et en mesure l’efficacité. Dans l’Union européenne, l’Espace économique européen, au Royaume-Uni et en Suisse, un message de Google te demande ton accord à la première ouverture ; tu peux tout refuser, et changer d’avis à tout moment avec « Choix publicitaires », en bas des pages. Selon ton choix, Google reçoit des informations techniques sur ton téléphone, ton adresse IP et, sur Android, l’identifiant publicitaire du téléphone, que tu peux réinitialiser ou supprimer dans les réglages Google du téléphone. Sur iPhone, l’appli ne demande pas l’autorisation de suivi d’Apple et n’utilise donc pas l’identifiant publicitaire de l’iPhone. Transferts vers les États-Unis : comme pour AdSense, plus haut (${LK('https://policies.google.com/technologies/partner-sites', 'comment Google utilise les données des applis partenaires')}).`],
       ['•', html`<b>Notifications d’alertes</b> : l’autorisation n’est demandée que quand tu actives les alertes par notification (page Alertes ou Neige à Noël), jamais au lancement. Le téléphone crée alors un jeton de notification chez Google (Firebase Cloud Messaging, qui passe par le service d’Apple sur iPhone), qu’Embellie enregistre avec la ville, les alertes choisies et le type de téléphone (Android ou iPhone), dans le même service que les alertes du site. Rien d’autre : ni nom, ni adresse e-mail, ni position. Le texte des alertes transite par Google (et Apple sur iPhone) pour arriver sur ton téléphone. Le jeton est effacé quand tu touches « Désactiver » ; si tu coupes les notifications dans les réglages du téléphone ou désinstalles l’appli, il cesse de marcher et est retiré au plus tard lors d’un envoi suivant. Toucher une notification ouvre la ville concernée.`],
       ['•', html`<b>Ta position</b> : le bouton « Utiliser ma position » passe par la demande d’autorisation du téléphone (sur iPhone : seulement quand l’appli est ouverte). Comme sur le site, la position sert seulement, dans l’appli, à trouver la commune la plus proche ; elle n’est ni envoyée à Embellie, ni conservée, et tu peux retirer l’autorisation dans les réglages du téléphone.`],
