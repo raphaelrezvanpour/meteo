@@ -8,12 +8,12 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(EmbelliePlugin.class);
-        // pub d'ouverture : demandée dès maintenant, pendant que le site se charge (PubLancement) ; toute erreur est sans effet
+        super.onCreate(savedInstanceState);
+        // Pub d'ouverture : demandée dès que la vue web existe, pendant que le site se charge derrière le logo (PubLancement).
+        // Jamais avant super.onCreate : les bibliothèques de Google touchent à la vue web d'Android, et la demander avant que
+        // Capacitor ait créé la sienne l'empêche de se créer (« This app requires a WebView to work », vu à l'essai du 23/12).
         try {
             PubLancement.demarre(this, savedInstanceState);
-        } catch (Throwable e) {}
-        super.onCreate(savedInstanceState);
-        try {
             PubLancement.ecran(this);
         } catch (Throwable e) {}
     }

@@ -32,7 +32,7 @@ import java.util.TimeZone;
  *
  * Avant : le site (site/app.js) demandait la pub une fois la page chargée ; elle arrivait souvent après la météo, sous le doigt
  * (41 % de clics le 22/12) ou trop tard pour être montrée. Ici : la demande part dès la création de l'appli, pendant que le site
- * se charge derrière le logo, et la pub n'est montrée que par-dessus le logo (règle de Google : depuis un écran de chargement,
+ * se charge derrière le logo (juste après la création de la vue web, jamais avant : voir MainActivity), et la pub n'est montrée que par-dessus le logo (règle de Google : depuis un écran de chargement,
  * jamais une fois la personne arrivée sur le contenu). Pas prête à temps : le logo s'efface, la pub est abandonnée, le site suit
  * sa règle habituelle (pub gardée pour le retour dans l'appli).
  *
@@ -126,11 +126,16 @@ final class PubLancement {
         return this == courant && "encours".equals(etape);
     }
 
-    /** au tout début de MainActivity.onCreate : décide s'il y a une pub à ce lancement et lance son chargement */
+    /** dans MainActivity.onCreate, une fois la vue web créée : décide s'il y a une pub à ce lancement et lance son chargement */
     static void demarre(Activity a, Bundle garde) {
         PubLancement p = new PubLancement();
         courant = p;
-        p.debut = SystemClock.elapsedRealtime();
+        // temps comptés depuis le démarrage de l'appli (son processus) quand il vient d'avoir lieu, sinon depuis la création de l'écran
+        long t = SystemClock.elapsedRealtime(), depart = t;
+        try {
+            depart = android.os.Process.getStartElapsedRealtime();
+        } catch (Throwable e) {}
+        p.debut = t - depart >= 0 && t - depart < 5000 ? depart : t;
         p.numero = System.currentTimeMillis();
         p.activite = a;
         p.lance(a, garde);
@@ -214,7 +219,7 @@ final class PubLancement {
                 () -> {
                     if (enCours() && !montree) fin("trop_lente");
                 },
-                attente
+                Math.max(800, attente - (SystemClock.elapsedRealtime() - debut))
             );
         } catch (Throwable e) {
             if (enCours()) fin("refusee");
