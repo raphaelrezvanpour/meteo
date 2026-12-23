@@ -202,6 +202,23 @@ public class WidgetMeteo extends AppWidgetProvider {
         }
     }
 
+    private static final int BLANC = 0xFFFFFFFF, ENCRE = 0xFF0C1522, GRIS = 0xFF5B6675;
+
+    /** couleurs : blanc le jour, bleu nuit la nuit (23/12, choix de Raph) ; toutes posées à chaque fois, le widget garde sinon celles d'avant */
+    private static void teinte(RemoteViews v, boolean clair) {
+        v.setInt(R.id.w_racine, "setBackgroundResource", clair ? R.drawable.widget_fond_jour : R.drawable.widget_fond_nuit);
+        v.setImageViewResource(R.id.w_pin, clair ? R.drawable.widget_pin_jour : R.drawable.widget_pin);
+        v.setImageViewResource(R.id.w_trait, clair ? R.drawable.widget_trait_jour : R.drawable.widget_trait);
+        for (int id : new int[] { R.id.w_ville, R.id.w_temp, R.id.w_ciel, R.id.w_pluie, R.id.w_message }) v.setTextColor(id, clair ? ENCRE : BLANC);
+        v.setTextColor(R.id.w_maj, clair ? GRIS : 0xA6FFFFFF);
+        v.setTextColor(R.id.w_ressenti, clair ? GRIS : 0xBFFFFFFF);
+        v.setTextColor(R.id.w_demain, clair ? GRIS : 0xD9FFFFFF);
+        for (int id : new int[] { R.id.w_b_heures, R.id.w_b_jours, R.id.w_b_carte }) {
+            v.setInt(id, "setBackgroundResource", clair ? R.drawable.widget_bouton_jour : R.drawable.widget_bouton);
+            v.setTextColor(id, clair ? 0xFF0B4CC4 : BLANC);
+        }
+    }
+
     static RemoteViews vues(Context c, Bundle options, String lieu, String id, JSONObject d, long quand, long maintenant) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_meteo);
         boolean paysage = c.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
@@ -222,7 +239,7 @@ public class WidgetMeteo extends AppWidgetProvider {
         if (lieu == null || lieu.isEmpty() || d == null || vieux) {
             v.setViewVisibility(R.id.w_contenu, View.GONE);
             v.setViewVisibility(R.id.w_message, View.VISIBLE);
-            v.setInt(R.id.w_racine, "setBackgroundResource", R.drawable.widget_fond_nuit);
+            teinte(v, false);
             v.setTextViewText(R.id.w_ville, d != null ? d.optString("nom", c.getString(R.string.app_name)) : c.getString(R.string.app_name));
             v.setTextViewText(R.id.w_maj, "");
             v.setTextViewText(
@@ -238,12 +255,14 @@ public class WidgetMeteo extends AppWidgetProvider {
         boolean jour = d.optBoolean("jour", true), mouille = !pluie.isEmpty() && !pluie.startsWith("Pas de");
         v.setViewVisibility(R.id.w_contenu, View.VISIBLE);
         v.setViewVisibility(R.id.w_message, View.GONE);
-        v.setInt(R.id.w_racine, "setBackgroundResource", !jour ? R.drawable.widget_fond_nuit : mouille ? R.drawable.widget_fond_gris : R.drawable.widget_fond_jour);
+        teinte(v, jour);
         v.setTextViewText(R.id.w_ville, nom);
         v.setTextViewText(R.id.w_maj, quand(quand, maintenant, nom.length() > 14 || l < 272));
         v.setTextViewText(R.id.w_temp, degres(d.optDouble("t", 0)));
-        int icone = c.getResources().getIdentifier("w_" + d.optString("im", ""), "drawable", c.getPackageName());
-        v.setImageViewResource(R.id.w_icone, icone != 0 ? icone : R.drawable.w_nuages);
+        // sur le fond blanc, les nuages sont un peu plus foncés (wj_…) ; pas de version claire pour les pictos de nuit
+        int icone = jour ? c.getResources().getIdentifier("wj_" + d.optString("im", ""), "drawable", c.getPackageName()) : 0;
+        if (icone == 0) icone = c.getResources().getIdentifier("w_" + d.optString("im", ""), "drawable", c.getPackageName());
+        v.setImageViewResource(R.id.w_icone, icone != 0 ? icone : jour ? R.drawable.wj_nuages : R.drawable.w_nuages);
         v.setTextViewText(R.id.w_ciel, ciel);
         if (d.isNull("ressenti")) v.setViewVisibility(R.id.w_ressenti, View.GONE);
         else {
@@ -262,13 +281,13 @@ public class WidgetMeteo extends AppWidgetProvider {
         v.setViewVisibility(R.id.w_pluie, avecPluie ? View.VISIBLE : View.GONE);
         if (avecPluie) {
             v.setTextViewText(R.id.w_pluie, pluie);
-            v.setTextColor(R.id.w_pluie, mouille ? 0xFFFFC24A : 0xFFFFFFFF);
+            v.setTextColor(R.id.w_pluie, mouille ? (jour ? 0xFF0B5CF0 : 0xFFFFC24A) : jour ? ENCRE : BLANC);
         }
         v.setViewVisibility(R.id.w_demain, avecDemain ? View.VISIBLE : View.GONE);
         if (avecDemain) {
             SpannableString s = new SpannableString("Demain · " + demain);
             s.setSpan(new StyleSpan(Typeface.BOLD), 0, 6, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            s.setSpan(new ForegroundColorSpan(0xFFFFFFFF), 0, 6, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            s.setSpan(new ForegroundColorSpan(jour ? ENCRE : BLANC), 0, 6, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             v.setTextViewText(R.id.w_demain, s);
         }
         v.setViewVisibility(R.id.w_trait, avecTrait ? View.VISIBLE : View.GONE);

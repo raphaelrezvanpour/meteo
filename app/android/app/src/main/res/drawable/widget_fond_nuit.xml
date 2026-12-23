@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- widget : fond de nuit (dégradé du haut gauche vers le bas droit), coins arrondis -->
+<!-- widget : fond de nuit, bleu nuit uni, coins arrondis -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient android:angle="315" android:startColor="#17203C" android:endColor="#2B3557" android:type="linear" />
+    <solid android:color="#13224A" />
     <corners android:radius="24dp" />
 </shape>
