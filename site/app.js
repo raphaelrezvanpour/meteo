@@ -58,8 +58,9 @@ const PUB = {
      aucune pub, de quelque sorte, pendant la toute première utilisation de l'appli. seuils[n] = délai depuis le lancement
      pour la (n+1)e pub entre deux pages du jour. */
   /* bandeau en haut de l'appli (22/12, accord de Raph) : essai de 7 jours sur Android, chez la moitié des appareils (tirage gardé dans « pub-bandeau ») ;
+     23/12 (Raph) : pour tout le monde sur Android, l'essai s'arrête (bandeauPart = 1) ;
      jamais pour un soutien, ni à la toute première utilisation, ni sur les pages alertes / soutien / compte. bandeauPart : 0 = coupé, 1 = tout le monde */
-  bandeau: 'ca-app-pub-6047115060954947/9878390718', bandeauEssai: 'ca-app-pub-3940256099942544/9214589741', bandeauPart: .5,
+  bandeau: 'ca-app-pub-6047115060954947/9878390718', bandeauEssai: 'ca-app-pub-3940256099942544/9214589741', bandeauPart: 1,
   ecart: 3 * 60e3, seuils: [3 * 60e3, 10 * 60e3], ouvParJour: 1, ouvAttente: 4000, retourMin: 30e3, ouvValide: 3.9 * 36e5,
   /* pub d'ouverture demandée par l'appli Android elle-même dès son lancement, derrière son logo (versions de l'appli du 23/12 et après, accord de Raph) :
      natif false = l'appli ne le fait plus à partir du lancement d'après ; natifAttente = temps maximum du logo, en ms (entre 1500 et 6000) */
