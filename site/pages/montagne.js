@@ -1084,6 +1084,10 @@ void main(){
         <${Meteo} s=${s}/>
         <div class="mt-sec"><${Avalanche} la=${s.la} lo=${s.lo}/></div>
         <div class="mt-lks">${s.so && html`<a class="mt-lk" href=${s.so} target="_blank" rel="noopener">Site de la station ↗</a>`}<a class="mt-lk" href=${s.u || 'https://skiradar.fr'} target="_blank" rel="noopener">Fiche skiradar.fr ↗</a></div></div>`; };
+    // chaque station affichée renvoie vers SA fiche skiradar.fr, pas vers l'accueil (demande de SkiRadar, 23/12 ; adresse : champ « url » de leur flux)
+    const lienSk = s => html`<a href=${s.u || 'https://skiradar.fr'} target="_blank" rel="noopener">${s.n}</a>`;
+    const fichesSk = L => { L = L.filter(s => s && s.u); if (!L.length) return null; const T = html`${L.map((s, k) => html`${k ? ', ' : ''}${lienSk(s)}`)}`;
+      return L.length <= 15 ? html`<p class="mt-src" style="margin-top:8px">Fiches skiradar.fr : ${T}.</p>` : html`<details class="mt-src" style="margin-top:8px"><summary style="cursor:pointer;padding:6px 0">Fiches skiradar.fr des ${L.length} stations affichées</summary>${T}.</details>`; };
     const ligneS = (s, extra) => { const e = etat(s), c = couche === 'neige' && ok(s.nh) && e !== 'nc' ? coulEp(s.nh) : coulEt(s);
       return html`<li><button type="button" onClick=${() => choisir(s.id, true)}><i class=${'mt-dot' + (c ? '' : ' mt-v')} style=${c ? `background:${c}` : ''}></i><span><b>${s.n}</b>${autres(s) > 0 ? html` <span class="mt-mu" style="font-size:12px">et ${autres(s)} autre${autres(s) > 1 ? 's' : ''}</span>` : ''}<small>${extra || ''}${ETAT[e]}${ouv(s) && s.po != null && s.pt ? ` · ${s.po}/${s.pt} pistes` : ''}</small></span><b>${ok(s.nh) && e !== 'nc' ? `${s.nh}${NB}cm` : '—'}</b></button></li>`; };
     const FicheAcc = () => { if (!SK) return html`<div class="mt-fi" ref=${ficheR}><p class="mt-lab2">Stations de ski</p><div class="mt-big"><b style="font-size:24px">Données indisponibles</b></div><div class="mt-na">Les bulletins des stations (skiradar.fr) ne se chargent pas : la source ou notre copie est en panne. Nouvel essai dans un moment. La carte de la neige et les prévisions restent affichées.</div><div class="mt-sec"><${Avalanche} la=${45.3} lo=${6.3}/></div></div>`;
@@ -1097,7 +1101,7 @@ void main(){
         ${pres.length > 0 && html`<button type="button" class="mt-lk" onClick=${versVille}>${vue === 1 ? 'Voir tous les massifs' : `Centrer la carte sur ${vi.nom}`}</button>`}
         ${pill && pill.n !== 1 && html`<p class="mt-src" style="font-size:13.5px;color:#13224A">${pill.t.includes(' : ') ? html`<b>${pill.t.split(' : ')[0]}</b> : ${pill.t.split(' : ').slice(1).join(' : ')}` : html`<b>${pill.t}</b>.`}</p>`}
         <p class="mt-src">Touche une station sur la carte pour sa fiche : pistes ouvertes par couleur, neige, météo et risque d’avalanche.</p>
-        <p class="mt-src">Ouverture et hauteurs : déclarées par les stations, relayées par <a href="https://skiradar.fr" target="_blank" rel="noopener">skiradar.fr</a>${SK.t ? `, flux du ${dC(SK.t)} à ${hP(Date.parse(SK.t))}` : ''}.</p></div>`; };
+        <p class="mt-src">Ouverture et hauteurs : déclarées par les stations, relayées par <a href="https://skiradar.fr" target="_blank" rel="noopener">skiradar.fr</a>${SK.t ? `, flux du ${dC(SK.t)} à ${hP(Date.parse(SK.t))}` : ''}.</p>${fichesSk(pres.length ? pres.map(o => o.s) : Hs.filter(ouv).slice(0, 5))}</div>`; };
     const fiche = selS ? html`<${FicheS} s=${selS}/>` : html`<${FicheAcc}/>`;
     // ---------- légende ----------
     const legC = couche === 'neige' ? html`${CF && html`<${Barre}/><span>${CF && CF.bra ? 'épaisseur au sol (cm) : bulletins Météo-France dans les massifs, modèles ailleurs' : 'épaisseur estimée par les modèles (cm)'}</span>`}${SK && html`<span class="mt-lg"><b style=${`display:inline-block;background:${coulEp(90)};color:${fgEp(90)};border-radius:4px;padding:0 4px;font-size:10.5px;line-height:14px`}>90</b>neige en haut des pistes (cm), d’après la station</span><span class="mt-lg"><i class="mt-v"></i>pas de bulletin récent</span>`}${zOk && html`<span class="mt-lg"><i class="mt-dm" style="background:#CFEFF5"></i>hauteur mesurée (Météo-France, zoom)</span>`}`
@@ -1126,7 +1130,7 @@ void main(){
     const brM = BR ? BR.massifs.filter(m => m.rmax) : [], rMax = brM.length ? Math.max(...brM.map(m => m.rmax)) : null;
     const chiffres = [SK && { l: 'Stations ouvertes', v: `${O.length}`, s: `${O100.length ? `dont ${O100.length} en entier · ` : ''}${avecB.length} bulletins récents sur ${S.length} stations` },
       SK && sPt > 0 && { l: 'Pistes ouvertes', v: NBm(sPo), s: `sur ${NBm(sPt)} dans ces stations (${Math.round(sPo / sPt * 100)}${NB}%)` },
-      Hs[0] && { l: 'Le plus de neige en haut', v: `${Hs[0].nh}${NB}cm`, s: `${Hs[0].n} (${MASSIF[Hs[0].m] || ''}), d’après la station` },
+      Hs[0] && { l: 'Le plus de neige en haut', v: `${Hs[0].nh}${NB}cm`, s: html`${lienSk(Hs[0])} (${MASSIF[Hs[0].m] || ''}), d’après la station` },
       A3[0] && { l: 'Neige à venir (3 jours)', v: A3[0].a3 ? `+${A3[0].a3}${NB}cm` : 'pas de neige', s: A3[0].a3 ? `en haut à ${A3[0].n}` : `sur les ${MGS.length} stations suivies` },
       rMax && { l: 'Risque d’avalanche le plus fort', v: `${rMax} sur 5`, s: `${M.AVN ? M.AVN[rMax].toLowerCase() : ''} : ${brM.filter(m => m.rmax === rMax).map(m => m.n).slice(0, 3).join(', ')}${brM.filter(m => m.rmax === rMax).length > 3 ? '…' : ''}` }].filter(Boolean);
     // où trouver le soleil : mer de nuages (aujourd'hui, demain) et grand soleil demain
@@ -1191,6 +1195,7 @@ void main(){
           ${LST.length && mob ? html`<ul class="mt-ls mt-lsm">${LST.map(ligneM)}</ul>${nL > LST.length && html`<button type="button" class="mt-more" onClick=${() => setTout(true)}>Voir tout (${nL})</button>`}`
           : LST.length ? html`<div class="mt-tw"><table class="mt-tb"><thead><tr><th>Station</th><th>État</th><th>Pistes ouvertes</th><th>Neige haut / bas</th><th class="mt-h">Domaine</th><th class="mt-h">Neige à venir</th><th class="mt-h">Demain</th></tr></thead><tbody>${LST.map(ligneT)}</tbody></table></div>
             ${nL > LST.length && html`<button type="button" class="mt-more" onClick=${() => setTout(true)}>Voir tout (${nL})</button>`}` : html`<p class="mt-src" style="font-size:13.5px">${qn.length >= 2 ? `Aucune station de ce nom parmi les ${S.length}.` : fil === 'ouvertes' ? 'Aucune station n’a publié d’ouverture récente.' : fil === 'soleil' ? 'Prévisions du soleil indisponibles.' : 'Rien à afficher pour ce tri.'}</p>`}
+          ${fichesSk(LST)}
           <p class="mt-src" style="margin-top:8px">« Neige à venir » et « Demain » : seulement pour les ${MGS.length} stations dont Embellie calcule la prévision. Pistes : vertes, bleues, rouges, noires.</p>`
         : html`<div class="mt-na">Les bulletins des stations (skiradar.fr) ne se chargent pas pour le moment : nouvel essai dans un moment.</div>`}</${StBloc}>
       ${BR && M.AvListe ? html`<div class="mtn mt-avw"><${M.AvListe}/></div>` : bra === null ? html`<${StBloc} titre="Risque d’avalanche"><div class="mt-na">Bulletins d’avalanche indisponibles pour le moment. Lis le <a href="https://meteofrance.com/meteo-montagne" target="_blank" rel="noopener">bulletin officiel de Météo-France</a> avant toute sortie hors piste.</div></${StBloc}>` : ''}
