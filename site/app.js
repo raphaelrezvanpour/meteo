@@ -2204,11 +2204,22 @@ const satCorr = (c, s) => { const S = SATG; if (!S) return null; const now = Dat
   // nébulosité observée, dans la même échelle que la prévision (les voiles d'altitude y comptent moins) : bas + 80 % des autres nuages
   // nuages bas inconnus (canal G vide) : 85 % des nuages vus, et on ne touche pas aux nuages bas de la prévision
   const bas = S.gok ? Math.min(o.b, o.r) : null, co = bas == null ? cl(.85 * o.r, 0, 1) : cl(bas + .8 * (Math.max(o.r, bas) - bas), 0, 1), h0 = cl(Math.floor((now - ms(0)) / 36e5), 0, N - 1);   // dès l'heure en cours (picto de « Maint. »)
+  // vu : part du ciel où le satellite peut voir les nuages bas. Sous des nuages plus hauts, « pas de nuage bas » veut dire « caché », pas « dégagé » : on ne retire
+  // alors rien à la prévision (23/12, Raph, Saint-Pierre-de-Chartreuse : presque du brouillard sous un voile, affiché « Soleil voilé » parce que les nuages bas étaient effacés)
+  const vu = bas == null ? 1 : 1 - cl(o.r - bas, 0, 1);
   for (let k = h0; k <= Math.min(N - 1, h0 + 6); k++) { if ((s.r[k] || 0) >= .1) continue;   // pluie prévue : on n'y touche pas
     // la nuit, le satellite rate une bonne partie des nuages bas (vérifié contre la nébulosité des stations) : il peut alors ajouter des nuages, jamais en retirer
     // de jour, l'observation prime sur la prévision (la Chartreuse « claire » du 13/12 au matin venait d'un bug de traitement, corrigé) ; la nuit, le satellite rate des nuages bas : il peut seulement en ajouter
-    const jr = jour(c, ms(k)), p = Math.exp(-(k - h0) / 2) * (jr ? 1 : .5), pr = jr ? p : 0; s.c[k] += (co - s.c[k]) * (co > s.c[k] ? p : pr); if (bas != null) s.cl[k] += (bas * 100 - s.cl[k]) * (bas * 100 > s.cl[k] ? p : pr); }
+    const jr = jour(c, ms(k)), p = Math.exp(-(k - h0) / 2) * (jr ? 1 : .5), pr = jr ? p * vu : 0; s.c[k] += (co - s.c[k]) * (co > s.c[k] ? p : pr); if (bas != null) s.cl[k] += (bas * 100 - s.cl[k]) * (bas * 100 > s.cl[k] ? p : pr); }
+  // nuages bas cachés, mais une station voisine (10 km, 150 m de dénivelé) à 95 % d'humidité ou plus, de jour et au sec : gris (relevés du 9 au 23/12, 8 h-15 h UTC,
+  // stations qui mesurent les nuages : ciel couvert 87 % des fois à 95 % d'humidité ou plus, 45 % entre 60 et 80 % ; il l'est encore 94 % des fois 1 h après, 90 % 2 h après)
+  if (bas != null && vu <= .3 && jour(c, now)) { const h = humPres(c); if (h && h.u >= 95) { s.gris = h; for (let k = h0; k <= Math.min(N - 1, h0 + 2); k++) if (!((s.r[k] || 0) >= .1) && jour(c, ms(k)) && (k === h0 || (s.h[k] || 0) >= 85)) { s.cl[k] = Math.max(s.cl[k] || 0, 95); s.c[k] = Math.max(s.c[k], .97); } } }
   return { t: S.t, c: co, b: bas }; };
+// humidité de la station la plus proche qui la mesure : moins de 10 km, dénivelé de moins de 150 m, relevé de moins de 90 min ; { n, u, d } ou null
+const humPres = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t, 6e5); let b = null, bd = 10;
+  for (const s of OBS.s) { if (!s || s[1] == null || s[7] == null) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d >= bd || (z != null && s[3] != null && Math.abs(s[3] - z) >= 150)) continue;
+    const ag = now - Date.parse(s[5]); if (ag > -6e5 && ag < 54e5) { b = s; bd = d; } }
+  return b && { n: b[0], u: b[7], d: bd }; };
 const DEMO = !(window.DATA_BASE || /github\.io$/.test(location.hostname)), MAINT = (src, d) => DEMO && src ? Date.parse(src) + d : Date.now();
 const dkm = (a1, o1, a2, o2) => Math.hypot((o2 - o1) * Math.cos((a1 + a2) * Math.PI / 360), a2 - a1) * 111.2;
 // neige vue par les stations au point (la, lo, altitude z) : le même calcul que la carte radar (outils/obs_carte.py, neige_obs ; garder les deux pareils).
@@ -2241,7 +2252,8 @@ const brObs = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t,
   for (const s of OBS.s) { if (!s || s[6] == null || s[1] == null) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d >= bd) continue; if (z != null && s[3] != null && Math.abs(s[3] - z) >= 150) continue; const ag = now - Date.parse(s[5]); if (!(ag > -6e5 && ag < 54e5)) continue; b = s; bd = d; }
   return b && b[6] < 1000 ? { n: b[0], vv: b[6], d: bd, t: b[5] } : null; };
 // brouillard d'après l'humidité, là où aucune station proche ne mesure la visibilité (Grenoble : ni Grenoble-CEA ni Le Versoud ne la mesurent) :
-// station à moins de 10 km (dénivelé < 150 m) à 99 % d'humidité ou plus, vent <= 2 m/s (7 km/h), relevé de moins de 90 min,
+// station à moins de 10 km (dénivelé < 150 m) à 99 % d'humidité ou plus, vent <= 3 m/s (11 km/h ; 7 avant le 23/12 : de jour, du 9 au 23/12, visibilité
+// sous 1 000 m 25 % des fois entre 2 et 3 m/s, 32 % entre 1 et 2, 17 % au-delà : Saint-Pierre-de-Chartreuse à 2,4 m/s passait à côté), relevé de moins de 90 min,
 // ET soit du brouillard mesuré dans la région (une station de visibilité à moins de 60 km, dénivelé < 150 m, sous 1 000 m),
 // soit de l'air sec plus haut (une station au moins 300 m au-dessus, à moins de 50 km, à 90 % d'humidité ou moins : mer de nuages, soleil au-dessus).
 // Vérifié sur les relevés horaires du 5 au 14/12 (137 stations qui mesurent humidité et visibilité, chacune prise comme un lieu sans visibilité à moins de 10 km) :
@@ -2260,7 +2272,7 @@ const brHum = (c, hm) => { if (!OBS) return null; const z = zde(c), now = MAINT(
   for (const s of OBS.s) { if (!s || s[1] == null) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d >= 10 || !dz(s, z) || !frais(s)) continue;
     if (s[6] != null) return null;   // visibilité mesurée tout près : brObs décide seul
     if (s[7] != null && s[8] != null && d < hd) { h = s; hd = d; } }
-  if (!h || !(h[7] >= 99 && h[8] <= 2)) return null; const zr = z ?? h[3];
+  if (!h || !(h[7] >= 99 && h[8] <= 3)) return null; const zr = z ?? h[3];
   // Nuit claire, pas brouillard (vaut pour les deux branches ci-dessous) : de nuit, si les stations au même niveau (± 150 m, à moins de 25 km) qui mesurent
   // l'humidité sont toutes sous 93 % et qu'une station au même niveau est au moins 2 °C plus douce que la station saturée, l'air saturé vient du refroidissement
   // propre au lieu (rosée, givre d'une nuit claire). Sous un vrai brouillard ou une nappe, le fond de vallée est homogène : voisins saturés aussi, mêmes températures.
