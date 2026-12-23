@@ -564,6 +564,48 @@
     }
   }
 
+  // ---------- traîneau du père Noël (23 au 25 décembre, demande de Raph) : traverse lentement le ciel, au-dessus du décor ----------
+  // Dessiné vers la droite ; quatre rennes (le premier a le nez rouge), chacun galope avec un petit décalage. La nuit, tout est un peu assombri et
+  // les lumières ressortent. Rien ne bouge si l'appareil demande moins d'animations : le traîneau n'est alors pas affiché.
+  function renne(x, y, i, nez) {
+    var c = i % 2 ? '#8A5A35' : '#9A6840', f = i % 2 ? '#6E4527' : '#7C5030';
+    function pate(px, py, a, cl) { return '<g class="tn-p ' + cl + '" style="transform-origin:' + px + 'px ' + py + 'px"><path d="M' + px + ' ' + py + 'l' + a + ' 6.5l' + (a < 0 ? -2.6 : 1.6) + ' 5.5" fill="none" stroke="' + f + '" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></g>'; }
+    return '<g transform="translate(' + x + ' ' + y + ')"><g class="tn-r" style="animation-delay:-' + (i * .37).toFixed(2) + 's">' +
+      pate(11, 25, -4, 'a') + pate(26, 25, 4, 'b') +
+      '<path d="M7.5 19.5c-2.4-.6-3.6-2.6-3.2-4.4 1.8.2 3.6 1.3 4.6 3z" fill="#F3E6D3"/>' +
+      '<path d="M7 21.5c0-4 3.6-5.6 8.4-5.4 4.4.2 7.4.2 10-1.6 2.2-1.6 3.4-4.4 4.8-6.6l5 3.4c-1.6 3.6-3 7-4.6 10-1.7 3.3-4.6 5.3-9 5.3h-7c-4.6 0-7.6-1.6-7.6-5.1z" fill="' + c + '"/>' +
+      '<path d="M28.4 8.6c1-2.6 3.6-3.8 6.2-3 2.4.7 4.6 2.6 6.4 4.4 1 1.1.6 2.8-.9 3.1-2.3.5-5 .7-7.2.3-2.8-.5-5.2-2.5-4.5-4.8z" fill="' + c + '"/>' +
+      '<path d="M29.6 7.6c-2.6-.6-4.4-2-5-3.8 2.4-.4 4.8.6 6.2 2.4z" fill="' + f + '"/>' +
+      '<path d="M31.4 5.8c-1.2-3-1.4-5.8-.4-8.8M30.7 1.6c-1.8-.6-3.2-1.8-3.9-3.5M33.4 5.4c.4-2.8 1.7-5 4-6.6M34.6 2.2c.1-1.8-.2-3.2-1-4.6" fill="none" stroke="#E3C9A0" stroke-width="1.5" stroke-linecap="round"/>' +
+      '<circle cx="34.6" cy="8.7" r=".95" fill="#24160C"/>' +
+      (nez ? '<circle class="tn-l" cx="41" cy="10.8" r="4.6" fill="#FF5A4A" opacity=".35"/><circle cx="41" cy="10.8" r="2" fill="#F2362B"/>' : '<circle cx="40.6" cy="10.9" r="1.4" fill="#2B1A10"/>') +
+      '<path d="M26.2 13.6c1.6 1.7 3.6 3 6 3.7" fill="none" stroke="#D8332B" stroke-width="2.2" stroke-linecap="round"/><circle cx="29.6" cy="17.4" r="1.5" fill="#FFCB45"/>' +
+      '<path d="M17.4 16.2c-.8 3.4-.7 7 .2 10.3" fill="none" stroke="#D8332B" stroke-width="1.8"/>' +
+      pate(12.5, 25.4, 3, 'b') + pate(24.5, 25.4, -3, 'a') + '</g></g>';
+  }
+  function traineau(lum) {
+    injecte();
+    var nuit = okLum(lum) === 'nuit', x0 = 92, pas = 47, i, r = '', et = '';
+    for (i = 0; i < 4; i++) r += renne(x0 + i * pas, 20 - i * 3.2, i, i === 3);
+    // rênes, du père Noël au premier renne
+    var re = '<path d="M56 27C72 34 84 36 ' + (x0 + 17) + ' 38S190 34 ' + (x0 + 3 * pas + 28) + ' 26" fill="none" stroke="' + (nuit ? '#C9A678' : '#5B3A1E') + '" stroke-width="1.1" opacity=".85"/>';
+    // poussière d'étoiles derrière le traîneau
+    [[-6, 44, 1.5], [-15, 38, 1.1], [-22, 47, 1.6], [-33, 41, 1.1], [-42, 49, 1.3], [-54, 44, .9], [-66, 50, 1]].forEach(function (q, j) { et += '<circle class="' + (j % 2 ? 'sc' : 'sc2') + '" cx="' + q[0] + '" cy="' + q[1] + '" r="' + q[2] + '" fill="#FFE39A"/>'; });
+    var tr = '<g class="tn-t">' +
+      // sac de cadeaux
+      '<path d="M7 33C3 22 6 12 15 9.6 13.600 7.600 14.600 6 16.400 6.200c1.600-1.300 3.400-1.200 4.200.3 1.800.2 2.300 1.900.9 3.300C31 13.200 33 24 29 34z" fill="#7A4B26"/><path d="M14.200 9.900c2.600 1.100 5 1.100 7.600 0" fill="none" stroke="#FFCB45" stroke-width="1.7" stroke-linecap="round"/>' +
+      '<rect x="4.500" y="14.500" width="8.500" height="8.500" rx="1" transform="rotate(-14 8.700 18.700)" fill="#2E9B62"/><path d="M8.700 14.500v8.600M4.400 18.800h8.600" transform="rotate(-14 8.700 18.700)" stroke="#FFE39A" stroke-width="1.500"/>' +
+      // père Noël : manteau, bras, barbe, visage, bonnet
+      '<path d="M31 37c-1.600-9 1.200-16.500 9.300-17.300 8-.5 11.600 7 11.200 17.300z" fill="#D8332B"/><path d="M42.600 25.500c3.600 2.600 7.700 3.400 12 2.400" fill="none" stroke="#C02A23" stroke-width="5" stroke-linecap="round"/><path d="M52.600 28.200l1.900-.4" stroke="#fff" stroke-width="5.200" stroke-linecap="butt"/><circle cx="56.800" cy="27.200" r="2.500" fill="#2B3A55"/>' +
+      '<circle cx="42.600" cy="13.700" r="5.600" fill="#F6CDA9"/><path d="M36.600 14.500c.6 1.500 2.700 1.700 4.600 1 2.300-.8 4.600-.9 7.300.2.500 5.700-2.300 9.900-6.300 9.900-4.300 0-6.600-5.200-5.600-11.100z" fill="#fff"/><circle cx="48.200" cy="14.200" r="1.400" fill="#EFA98A"/><circle cx="45.200" cy="12.700" r=".8" fill="#2B1A10"/>' +
+      '<path d="M36.300 11C35.700 4.600 39.300.6 44 2.400c3 1.100 4.400 4.100 4.500 7.300z" fill="#D8332B"/><path d="M38.800 3.700C35.200 1.900 31.200 2.700 28.800 6.200l1.800 1.500c2.300-1.600 4.800-1.600 7.200-.1z" fill="#C02A23"/><circle cx="29.200" cy="7.300" r="2.400" fill="#fff"/><path d="M36.200 11.200c3.900-1.700 8.100-2.100 12.500-1.300" stroke="#fff" stroke-width="3.300" stroke-linecap="round" fill="none"/>' +
+      // traîneau
+      '<path d="M1.500 27.500c-3-1.200-3.300-5.300-.2-6.300 2.500-.8 4.600 1.200 4 3.600 1.700 5.200 6 7.600 13 7.600h27c7.600 0 11.700-2.900 14.200-8.200 1-2.200 4.200-2.400 5.400-.3 1 1.900-.2 4-2.300 4.100-.7 10.500-6.200 17.500-16.600 17.500H19C8.500 45.500 2.800 38.600 1.500 27.500z" fill="#B3221C"/><path d="M4.600 31.500c3 3.500 7.600 4.900 13.700 4.900h27c6.600 0 11.300-1.700 14.500-5.400" fill="none" stroke="#FFCB45" stroke-width="1.700" stroke-linecap="round"/>' +
+      '<path d="M16 45.500v6M46 45.500v6" stroke="#E9B23C" stroke-width="2.200"/><path d="M4 51.500h54c7 0 10.500-3.400 10.500-8" fill="none" stroke="#E9B23C" stroke-width="2.500" stroke-linecap="round"/></g>';
+    var W0 = 370, H0 = 74;
+    return '<div class="tn" aria-hidden="true"><div class="tn-v"><svg viewBox="-72 -8 ' + W0 + ' ' + H0 + '" style="' + (nuit ? 'filter:brightness(1.12) drop-shadow(0 0 4px rgba(255,226,150,.22))' : '') + '">' + et + re + tr + r + '</svg></div></div>';
+  }
+
   // ---------- animations ----------
   var CSS = null;
   function css() {
@@ -589,6 +631,13 @@
     o += '.ec,.ec2{opacity:0;animation:cv-eclair 7s infinite}@keyframes cv-eclair{0%,88%,100%{opacity:0}89%{opacity:.5}90%{opacity:.08}91.5%{opacity:.38}93%{opacity:0}}';
     o += '.bm1{animation:cv-brume1 70s linear infinite}.bm2{animation:cv-brume2 48s linear infinite}';
     o += '@keyframes cv-brume1{from{background-position:0 100%}to{background-position:780px 100%}}@keyframes cv-brume2{from{background-position:0 100%}to{background-position:620px 100%}}';
+    // traîneau : une traversée de 40 s, puis 15 s de ciel vide ; il ondule et monte un peu en avançant
+    o += '.tn{position:absolute;left:0;top:0;bottom:0;width:100%;overflow:hidden;z-index:-1;pointer-events:none}.tn-v{position:absolute;left:0;bottom:38px;width:232px;transform:translateX(-240px);animation:tn-v 55s linear infinite 1.5s;will-change:transform}.tn-v svg{display:block;width:100%;overflow:visible;animation:tn-o 7s ease-in-out infinite alternate}';
+    o += '@keyframes tn-v{0%{transform:translateX(-240px)}73%,100%{transform:translateX(calc(100vw + 40px))}}@keyframes tn-o{from{transform:translateY(5px) rotate(-3.5deg)}to{transform:translateY(-7px) rotate(.5deg)}}';
+    o += '.tn-r{animation:tn-r 1.5s ease-in-out infinite alternate}@keyframes tn-r{from{transform:translateY(1.4px)}to{transform:translateY(-1.6px)}}.tn-t{animation:tn-r 2.6s ease-in-out infinite alternate}';
+    o += '.tn-p{animation:tn-a .75s ease-in-out infinite alternate}.tn-p.b{animation-name:tn-b}@keyframes tn-a{from{transform:rotate(-16deg)}to{transform:rotate(20deg)}}@keyframes tn-b{from{transform:rotate(20deg)}to{transform:rotate(-16deg)}}.tn-l{animation:cv-scint 1.6s ease-in-out infinite}';
+    o += '.vd-ciel .tn-v{width:300px;bottom:52px;transform:translateX(-310px);animation-name:tn-w;animation-duration:75s}@keyframes tn-w{0%{transform:translateX(-310px)}80%,100%{transform:translateX(calc(100vw + 40px))}}';
+    o += 'html:not(.anim-ok) .tn *{animation-play-state:paused!important}@media (prefers-reduced-motion:reduce){.tn{display:none}}';
     o += '@media (prefers-reduced-motion:reduce){' + nu.concat(pf).join(',') + ',.ray0,.ray1,.lu2,.et,.sc,.sc2,.ec,.ec2,.bm1,.bm2{animation:none}.averse{opacity:1;animation:none}}';
     return (CSS = o);
   }
@@ -636,5 +685,5 @@
   }
 
   injecte();
-  window.CIELV = { html: html, picto: picto, css: css, kind: kindOf, lum: lumOf, KINDS: KINDS.slice() };
+  window.CIELV = { html: html, traineau: traineau, picto: picto, css: css, kind: kindOf, lum: lumOf, KINDS: KINDS.slice() };
 })();
