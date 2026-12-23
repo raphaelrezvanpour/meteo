@@ -402,6 +402,7 @@ def semaine_run(la, lo, d, pas, zt=None):
         print('IFS : nébulosité par étage (unités', ', '.join(f'{k} {UN.get(k) or "?"}' for k in ('tcc', 'lcc', 'mcc', 'hcc')), ') : moyenne', round(float(m3)), '% ; couverture totale', round(float(mt)), '%', flush=True)
         if mt > 10 and m3 < mt / 4: print('IFS : ATTENTION, nébulosité par étage bien plus faible que la couverture totale : unités à vérifier', flush=True)
     cle = 'c3' if 'c3' in R[0][1] else 'tcc'
+    et = {n: col([[int(round(float(x))) for x in 100 * fr(k, o[k])] for _, o in R]) for n, k in (('nb', 'lcc'), ('nm', 'mcc'), ('nh', 'hcc'))} if cle == 'c3' else {}   # nuages par étage (%), pour les prochains jours
     # ensoleillement de chaque pas (part du pas au soleil, en %) : rayonnement reçu IFS / ciel clair (formule de Haurwitz), réglage vérifié sur 150 stations
     # (597 jours-stations, 10-13/12/2026, échéances 3 à 24 h) : (kc - 0,5) / 0,4 borné à [0, 1], fois la part du pas où le soleil dépasse 4°
     so = None
@@ -466,11 +467,11 @@ def semaine_run(la, lo, d, pas, zt=None):
     if all('2d' in o for _, o in R):
         es = lambda t: np.exp(17.625 * t / (243.04 + t)); hr = col([[int(round(float(x))) for x in np.clip(100 * es(o['2d'] - 273.15) / es(o['2t'] - 273.15), 1, 100)] for _, o in R]); print('IFS : humidité', flush=True)
     else: print('IFS : pas de point de rosée, humidité indisponible au-delà d\'AROME', flush=True)
-    return dict(run=f'{d:%Y-%m-%d}T{z:02d}:00:00Z', pas=pas, source='CEPMMT (ECMWF), modèle IFS, CC BY 4.0', **({'pm': pm} if pm else {}), **({'z0': z0} if z0 else {}), **({'l7': l7} if l7 else {}), **({'tl': tl} if tl else {}), **({'z0v': z0v} if z0v else {}), **({'sf': col(F('sf', lambda x: x * 1000))} if all('sf' in o for _, o in R) else {}), a=a, **({'h': hr} if hr else {}), t=col(F('2t', lambda x: x - 273.15)), tp=col(F('tp', lambda x: x * 1000)), w=col(w), g=col([[round(float(x) * 3.6) for x in (l if l is not None else np.zeros(len(la)))] for l in gs]), c=col(F(cle, lambda x: x * (1 if cle == 'c3' else tc))), **({'so': so} if so else {}))
+    return dict(run=f'{d:%Y-%m-%d}T{z:02d}:00:00Z', pas=pas, source='CEPMMT (ECMWF), modèle IFS, CC BY 4.0', **({'pm': pm} if pm else {}), **({'z0': z0} if z0 else {}), **({'l7': l7} if l7 else {}), **({'tl': tl} if tl else {}), **({'z0v': z0v} if z0v else {}), **({'sf': col(F('sf', lambda x: x * 1000))} if all('sf' in o for _, o in R) else {}), a=a, **({'h': hr} if hr else {}), t=col(F('2t', lambda x: x - 273.15)), tp=col(F('tp', lambda x: x * 1000)), w=col(w), g=col([[round(float(x) * 3.6) for x in (l if l is not None else np.zeros(len(la)))] for l in gs]), c=col(F(cle, lambda x: x * (1 if cle == 'c3' else tc))), **et, **({'so': so} if so else {}))
 # prévisions de toutes les communes : une image sans perte par département, une ligne par commune, un octet par valeur
 CC, JC, TC = ['r', 'n', 't', 'h', 'w', 'g', 'a', 'cl', 'cm', 'ch', 'pq', 'or', 'gl', 'so'], ['t', 'tp', 'w', 'g', 'c', 'u', 'pq', 'so'], ['t', 'o', 'p', 'q', 's']   # TC : tendances (contrôle GEFS, GFS, pluies sur 6 h, dispersion)
 # colonnes ajoutées après les tendances (pression mer, isotherme 0 °C) : un site plus ancien lit cles, jcles, tcles dans l'ordre et ignore la suite
-CC2, JC2 = ['pm', 'z0', 'p3'], ['pm', 'z0', 'a', 'h', 'fi', 'rp', 'l7', 'lb', 'lh', 'pn']   # jours : aussi la direction du vent, l'humidité (absentes des colonnes jcles), la fiabilité du jour (%, ens.py)
+CC2, JC2 = ['pm', 'z0', 'p3'], ['pm', 'z0', 'a', 'h', 'fi', 'rp', 'l7', 'lb', 'lh', 'pn', 'nb', 'nm', 'nh']   # jours : aussi la direction du vent, l'humidité (absentes des colonnes jcles), la fiabilité du jour (%, ens.py)
 # et la pluie de chaque pas (rp). Pourquoi rp : « tp » (jcles) est le cumul depuis le début du run, sur un octet à l'échelle logarithmique ; vers 30 à 45 mm de cumul,
 # un octet vaut ~1 mm, si bien que la pluie d'un pas de 3 h (différence de deux cumuls) ne pouvait valoir que 0 ou ~1 mm (Saint-Pierre-de-Chartreuse, lundi 21/12 :
 # créneaux à 0 ou 1 mm, risques de 100 % sur des créneaux « secs »). rp code la pluie du pas elle-même (de l'échéance i à i + 1, comme le site la calcule) sur la
@@ -481,11 +482,13 @@ CC2, JC2 = ['pm', 'z0', 'p3'], ['pm', 'z0', 'a', 'h', 'fi', 'rp', 'l7', 'lb', 'l
 # pn (depuis le 18/12, jours « au lieu », modeles.lieu_jours / parts_lieu) : part de neige au lieu (%, par 0,4) de l'eau du pas qui commence à l'échéance
 # (eau de neige / eau des modèles, poids de la pluie) ; le site en tire pluie (< 30 %), mêlée (30-70 %) ou neige (>= 70 %). Ajoutée en dernier : un site plus
 # ancien l'ignore (il lit les colonnes par leur nom et saute celles qu'il ne connaît pas).
+# nb, nm, nh (depuis le 23/12, demande d'une visiteuse) : nuages bas, moyens, hauts des jours (%, arrondis à 5 pour des fichiers plus légers), même avis des modèles
+# que la couverture c (modeles.melange) ; pour « Plus de données » des prochains jours, comme l'heure par heure.
 def octet2(k, x):
     """Colonnes cles2 / jcles2 : 255 = inconnu ; pression 950 à 1077 hPa par demi-hPa ; isotherme 0 °C 0 à 5 080 m par 20 m ; direction 0 à 359° (254 pas) ; humidité et fiabilité % (par 0,4) ;
     p3 (heures, depuis le 18/12) : part des modèles qui font tomber au moins 0,2 mm sur [t − 1 h, t + 2 h] (%, par 0,4 ; modeles.melange), moyennée par le site avec PE-AROME."""
     x = np.asarray(x, 'f4'); y = {'pm': lambda v: (v - 950) * 2, 'z0': lambda v: v / 20, 'p3': lambda v: v * 2.5, 'a': lambda v: (v % 360) / 360 * 254, 'h': lambda v: v * 2.5, 'fi': lambda v: v * 2.5,
-         'rp': lambda v: np.log1p(np.clip(v, 0, None) * 10) / np.log(2001) * 255, 'l7': lambda v: v / 20, 'lb': lambda v: v / 20, 'lh': lambda v: v / 20, 'pn': lambda v: np.clip(v, 0, 100) * 2.5}[k](x)   # rp : pluie du pas (mm), 0 à ~196 mm (254)
+         'rp': lambda v: np.log1p(np.clip(v, 0, None) * 10) / np.log(2001) * 255, 'l7': lambda v: v / 20, 'lb': lambda v: v / 20, 'lh': lambda v: v / 20, 'pn': lambda v: np.clip(v, 0, 100) * 2.5, **{n: (lambda v: np.round(np.clip(v, 0, 100) / 5) * 12.5) for n in ('nb', 'nm', 'nh')}}[k](x)   # rp : pluie du pas (mm), 0 à ~196 mm (254)
     return np.where(np.isfinite(y), np.clip(np.round(np.nan_to_num(y)), 0, 254), 255).astype('uint8')
 def pluie_pas(jours, a, b):
     """Pluie de chaque pas des jours (mm) pour les points a:b : de l'échéance i à l'échéance i + 1 (cumul tp), comme le site la lit (TP[i + 1] - TP[i]) ;
