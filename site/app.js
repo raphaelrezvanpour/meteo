@@ -359,7 +359,7 @@ const NATIF = (() => {
         .catch(e => { console.warn('appli : bandeau', e); if (!chargee) { refus = true; tour(); } }); } }; })();
   /* ----- widget de l'écran d'accueil (Android, versions de l'appli du 23/12 et après : WidgetMeteo.java) -----
      Le widget montre la ville de l'appli : son adresse (lyon-69001) est donnée à l'appli à chaque changement. Un bouton du widget ouvre l'appli
-     au bon endroit (cible v : la ville, h : heure par heure, j : 10 jours, c : carte). Compté : widget posé ou retiré, ouvertures par bouton,
+     au bon endroit (cible v : la ville, h : heure par heure, j : les 10 jours sur cette même page, c : carte). Compté : widget posé ou retiré, ouvertures par bouton,
      demandes « Ajouter le widget » du menu (événement widget : etape installe / retire / ouverture / demande, cible) ; pour installe, cible dit d'où
      vient l'ajout (fenetre ou menu, dans les 2 min qui suivent l'appui ; vide : posé à la main).
      Fenêtre « La météo sur ton écran d'accueil » (23/12, accord de Raph) : montre à quoi ressemble le widget et propose de l'ajouter. À partir de la
@@ -410,12 +410,13 @@ const NATIF = (() => {
       const va = a => { try { if (ANCR() !== a) location.hash = a; } catch (e) {} };
       if (c === 'c') return va('carte');
       if (!id || !/^[a-zA-Z0-9-]{1,40}$/.test(id)) return;
-      if (c === 'j') return va('jours-' + id);
       va('ville-' + id);
-      if (c !== 'h') return;
-      /* « Heure par heure » : la page de la ville, descendue jusqu'au tableau (replacé tant que la page se charge au-dessus, sauf si la personne touche l'écran) */
-      const t0 = Date.now(); let n = 0, pose = 0;
-      const tic = setInterval(() => { const e = document.querySelector('.vm-hh'); if (++n > 60 || doigt > t0 || pose > 8) return clearInterval(tic); if (!e || !e.offsetParent) return;
+      if (c !== 'h' && c !== 'j') return;
+      /* « Heure par heure » et « 10 jours » : la page de la ville, descendue jusqu'au bloc (replacé tant que la page se charge au-dessus, sauf si la personne
+         touche l'écran) ; 10 jours (23/12, Raph) : « Les prochains jours », sous l'heure par heure, déplié sur les 10 jours (plus la page à part) */
+      const t0 = Date.now(); let n = 0, pose = 0, depl = false;
+      const tic = setInterval(() => { const e = document.querySelector(c === 'j' ? '.vm-7' : '.vm-hh'); if (++n > 60 || doigt > t0 || pose > 8) return clearInterval(tic); if (!e || !e.offsetParent) return;
+        const plus = c === 'j' && !depl && e.querySelector('.t7plus'); if (plus) { depl = true; if (plus.getAttribute('aria-expanded') === 'false') plus.click(); }
         const y = Math.max(0, Math.round(e.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(h).getPropertyValue('--hh')) || 60) - 6));
         if (Math.abs(scrollY - y) > 4) scrollTo(0, y); pose++; }, 150); });
   }).catch(() => {});
