@@ -326,6 +326,7 @@ public class WidgetMeteo extends AppWidgetProvider {
         float caseD = mm.isEmpty() ? 0 : 26 + Math.max(large(c, mm, 12.5f), large(c, c.getString(R.string.widget_demain), 11.5f));
         int imD = mm.isEmpty() ? 0 : image(c, dj.optString("im", ""), jour);
         boolean deux = !basse && ciel.indexOf(' ') > 0 && hauteur >= (lignePluie ? 76 + 81 * police : 72 + 65 * police);
+        boolean sousEntier = sousPluie || !basse; // la pluie et le ressenti se lisent en entier ; le nom de la ville peut être coupé
         float mot = 0;
         for (String m : ciel.split(" ")) mot = Math.max(mot, large(c, m, 14));
         float taille = 15;
@@ -333,14 +334,14 @@ public class WidgetMeteo extends AppWidgetProvider {
         if (!mm.isEmpty()) {
             for (int e = imD != 0 ? 0 : 1; e <= 1 && etat == 3; e++) {
                 float reste = place - caseD - (e == 0 ? 32 : 0);
-                if (sousPluie && large(c, sous, 12) > reste) continue;
+                if (sousEntier && large(c, sous, 12) > reste) continue;
                 for (float t = 15; t >= 13; t -= 0.5f) if (large(c, ciel, t) <= reste) {
                     etat = e;
                     taille = t;
                     break;
                 }
             }
-            if (etat == 3 && deux && mot <= place - caseD && !(sousPluie && large(c, sous, 12) > place - caseD)) {
+            if (etat == 3 && deux && mot <= place - caseD && !(sousEntier && large(c, sous, 12) > place - caseD)) {
                 etat = 2;
                 taille = 14;
             }
