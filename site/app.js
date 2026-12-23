@@ -1051,7 +1051,7 @@ function serie(c) {
       // pression, isotherme 0 °C, direction du vent et humidité du mélange de modèles (IFS) : seulement si la série du jour est complète
       ...Object.fromEntries(['pm', 'z0', 'a', 'h'].map(k => [k, J[k] && J[k][c.i] && x.every(i => J[k][c.i][i] != null) ? x.map(i => J[k][c.i][i]) : (k === 'pm' || k === 'z0') && J[k] && J[k][c.i] ? x.map(i => J[k][c.i][i]) : null]).filter(([, v]) => v)),
       // nuages bas, moyens, hauts (%) des jours (collecte du 23/12 et après) : « Plus de données » des prochains jours
-      ...Object.fromEntries([['eb', 'nb'], ['em', 'nm'], ['eh', 'nh']].filter(([, k]) => J[k] && J[k][c.i]).map(([e, k]) => [e, x.map(i => J[k][c.i][i])])),
+      ...Object.fromEntries([['eb', 'nb'], ['em', 'nm'], ['eh', 'nh']].filter(([, k]) => J[k] && J[k][c.i]).map(([e, k]) => [e, x.map(i => J[k][c.i][i] == null ? null : Math.round(J[k][c.i][i] / 10) * 10)])),
       so: J.so && J.so[c.i] ? x.map(i => { const v = J.so[c.i][i + 1]; return v == null || v < 0 ? -1 : v * (J.pas[i + 1] - J.pas[i]); }) : null,
       dt: x.map(i => J.pas[i + 1] != null ? J.pas[i + 1] - J.pas[i] : null), ts: x.map(i => it[i]) }; };   // dt : durée réelle de chaque pas (h), jusqu'à l'échéance suivante ; ts : son heure (ms)
   const jourS = (_, n) => { const p = paris(J0() + (n + 1) * 864e5), hs = Array.from({ length: N }, (_, k) => k).filter(k => P(k).k === p.k); let g, src;
@@ -5333,10 +5333,10 @@ const nlC7 = x => x.k === 'x' ? html`<span class="t7nd" aria-hidden="true">–</
 // « Plus de données » d'un jour (23/12, demande d'une visiteuse, maquette validée par Raph) : les mêmes familles que l'heure par heure (HpPlus2), dans l'ordre
 // iso 0 (courbe), humidité, nuages par étage, pression (courbe) ; bandeaux teintés en alternance, une colonne par créneau. Avant : iso 0 et pression en chiffres.
 // courbe d'une ligne : V valeurs (null : pas de point), T textes, dit : colonnes où la valeur est écrite, sp : étendue minimale, inv : colonnes en inversion
-const Cb7 = ({ V, T, dit, sp, cl: k, inv }) => { const n = V.length, W = V.filter(v => v != null); if (!W.length) return ''; const hi = Math.max(...W), et = Math.max(sp, hi - Math.min(...W)), Y = v => 28 + 14 * (hi - v) / et, S = []; let cur = [];
+const Cb7 = ({ V, T, dit, sp, cl: k, inv }) => { const n = V.length, W = V.filter(v => v != null); if (!W.length) return ''; const hi = Math.max(...W), et = Math.max(sp, hi - Math.min(...W)), Y = v => 32 + 14 * (hi - v) / et, S = []; let cur = [];
   V.forEach((v, i) => { if (v == null) { if (cur.length > 1) S.push(cur); cur = []; } else cur.push([(i + .5) * 100, Y(v)]); }); if (cur.length > 1) S.push(cur);
-  const I = inv && inv.some(Boolean), H = 48 + (I ? 11 : 0);
-  return html`${V.map((v, i) => html`<span role="cell" class="t7c" style=${`height:${H}px`}>${v == null ? html`<span class="t7cp" style="top:30px"><b class="ti">–</b></span>` : html`<span class="t7cp" style=${`top:${Y(v).toFixed(1)}px`}>${dit(i) ? html`<b>${T[i]}</b><i/>` : html`<span class="vh">${T[i]}</span>`}${I && inv[i] && html`<small class=${inv[i - 1] ? 'vh' : ''}>inversion</small>`}</span>`}</span>`)}
+  const I = inv && inv.some(Boolean), H = 52 + (I ? 11 : 0);
+  return html`${V.map((v, i) => html`<span role="cell" class="t7c" style=${`height:${H}px`}>${v == null ? html`<span class="t7cp" style="top:34px"><b class="ti">–</b></span>` : html`<span class="t7cp" style=${`top:${Y(v).toFixed(1)}px`}>${dit(i) ? html`<b>${T[i]}</b><i/>` : html`<span class="vh">${T[i]}</span>`}${I && inv[i] && html`<small class=${inv[i - 1] ? 'vh' : ''}>inversion</small>`}</span>`}</span>`)}
     <svg class=${'t7cs ' + k} viewBox=${`0 0 ${n * 100} ${H}`} preserveAspectRatio="none" style=${`height:${H}px`} aria-hidden="true">${S.map(p => html`<path d=${curve(p)} vector-effect="non-scaling-stroke"/>`)}</svg>`; };
 const Plus7 = ({ L, z, iso, pr, id }) => { const n = L.length, R = (h, x, c = '') => html`<div role="row" class=${'t7fl t7xl ' + c}><span role="rowheader" class="t7xh">${h}</span>${x}</div>`, C = x => html`<span role="cell" class="t7c">${x}</span>`;
   const I = iso ? L.map(o => iso7(o, z)) : [], iv = I.map(r => r.v == null ? null : Math.max(0, Math.round(r.v / 50) * 50)), hu = L.some(o => o.hu != null), et = L.some(o => o.et && o.et.some(v => v != null)), pm = L.map(o => o.pm == null ? null : Math.round(o.pm));
