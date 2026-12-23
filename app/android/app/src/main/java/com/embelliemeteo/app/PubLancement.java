@@ -267,6 +267,7 @@ final class PubLancement {
         if (!repris || ecran == null) return; // pas encore à l'écran : MainActivity.onResume rappelle montre()
         try {
             montree = true;
+            note("montrée");
             ad.setFullScreenContentCallback(
                 new FullScreenContentCallback() {
                     @Override
@@ -337,6 +338,7 @@ final class PubLancement {
             f.addView(logo, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             a.addContentView(f, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             ecran = f;
+            note("logo posé");
         } catch (Throwable e) {
             if (enCours()) fin("refusee");
         }
@@ -346,6 +348,7 @@ final class PubLancement {
         final View v = ecran;
         ecran = null;
         if (v == null) return;
+        note("logo retiré");
         main.post(() -> {
             try {
                 v

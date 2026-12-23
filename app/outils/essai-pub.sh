@@ -4,10 +4,11 @@
 # on vérifie seulement la partie de l'appli. Le « réglage » que le site donne normalement est écrit à la main.
 #  A. sans réglage : pas de pub, pas de logo en plus ;
 #  B. réglage donné, premier contact avec Google pour l'accord publicitaire ;
-#  C. lancement : la pub de test doit arriver par-dessus le logo, puis se fermer sur la page ;
-#  D. relancement aussitôt : pas de pub (une pub vient d'être vue, et déjà une aujourd'hui) ;
+#  C, D. lancements avec 3,5 s d'attente : la pub arrive à temps (montrée par-dessus le logo) ou non (le logo s'efface, pub abandonnée) ;
 #  E. ouverture par le widget : pas de pub ;
-#  F. temps d'attente très court (1,5 s) : si la pub n'est pas là à temps, le logo s'efface et la pub est abandonnée.
+#  F. temps d'attente très court (1,5 s) : le logo s'efface à 1,5 s ;
+#  G. temps d'attente long (6 s) : la pub de test doit s'afficher, puis se fermer sur la page ;
+#  H. relancement aussitôt : pas de pub (une pub vient d'être vue, et déjà une aujourd'hui).
 set -u
 P=com.embelliemeteo.app
 APK=android/app/build/outputs/apk/debug/app-debug.apk
@@ -32,24 +33,31 @@ lance; sleep 6; photo a-sans-reglage-6s; arrete
 note "B. réglage donné, premier contact pour l'accord publicitaire"
 regle 3500; lance; sleep 25; photo b-premier-contact-25s; arrete
 
-note "C. lancement avec pub"
+note "C. lancement, 3,5 s d'attente (sur cet émulateur lent, la pub arrive souvent après : le logo doit s'effacer à 3,5 s)"
 regle 3500; lance
-sleep 0.4; photo c1; sleep 0.4; photo c2; sleep 0.4; photo c3; sleep 0.4; photo c4; sleep 0.5; photo c5; sleep 1; photo c6; sleep 2; photo c7; sleep 4; photo c8
-timeout 10 adb shell input keyevent BACK; sleep 3; photo c9-apres-fermeture
-timeout 20 adb shell run-as $P cat shared_prefs/embellie_pub.xml > $S/c-reglage-apres.xml 2>&1
+sleep 1; photo c1-1s; sleep 1; photo c2-2s; sleep 1; photo c3-3s; sleep 1.5; photo c4-5s; sleep 4; photo c5-9s
 arrete
 
-note "D. relancement aussitôt"
-lance; sleep 1.5; photo d1-1s; sleep 3; photo d2-5s; arrete
+note "D. relancement, même réglage"
+regle 3500; lance; sleep 2; photo d1-2s; sleep 5; photo d2-8s; sleep 4; photo d3-12s; arrete
 
 note "E. ouverture par le widget"
 regle 3500
 timeout 30 adb shell am start -n $P/.MainActivity -a com.embelliemeteo.app.WIDGET_j --es embellie_widget_cible j --es embellie_widget_id c38442 --es embellie_widget_lieu saint-pierre-de-chartreuse-38380 >/dev/null
 sleep 5; photo e-widget-5s; arrete
 
-note "F. attente très courte"
-regle 1500; lance; sleep 1; photo f1-1s; sleep 1.2; photo f2-2s; sleep 4; photo f3-7s
-timeout 10 adb shell input keyevent BACK; sleep 2; arrete
+note "F. attente très courte (1,5 s)"
+regle 1500; lance; sleep 1; photo f1-1s; sleep 1.5; photo f2-3s; sleep 4; photo f3-7s; arrete
+
+note "G. attente longue (6 s, le maximum) : la pub de test doit s'afficher par-dessus le logo"
+regle 6000; lance
+sleep 1; photo g1-1s; sleep 1; photo g2-2s; sleep 1; photo g3-3s; sleep 1; photo g4-4s; sleep 1; photo g5-5s; sleep 1.5; photo g6-7s; sleep 3; photo g7-10s
+timeout 10 adb shell input keyevent BACK; sleep 3; photo g8-apres-fermeture
+timeout 20 adb shell run-as $P cat shared_prefs/embellie_pub.xml > $S/g-reglage-apres.xml 2>&1
+arrete
+
+note "H. relancement aussitôt après une pub vue : pas de pub"
+lance; sleep 2; photo h1-2s; sleep 3; photo h2-5s; arrete
 
 timeout 60 adb logcat -d -v time > $S/journal-complet.txt || true
 grep -E "EmbelliePub" $S/journal-complet.txt > $S/journal-pub.txt || true
