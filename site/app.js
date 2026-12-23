@@ -159,6 +159,12 @@ const NATIF = (() => {
     + '.emb-n.plein .emb-n-b{box-shadow:none}.emb-n-b svg{width:64px;height:64px}.emb-n-b h2{font-size:20px;line-height:1.25;margin:10px 0 8px;color:#0C1522}'
     + '.emb-n-b p{margin:0 0 18px;color:#5B6675;font-size:15px;line-height:1.45}.emb-n-b button,.emb-n-b a.bt{display:block;width:100%;box-sizing:border-box;border:0;border-radius:999px;padding:14px;font:600 16px/1.2 inherit;margin-top:10px;cursor:pointer;text-decoration:none}'
     + '.emb-n-b .p{background:#0B5CF0;color:#fff}.emb-n-b .s{background:#EEF2F7;color:#0C1522}.emb-n-b .t{background:none;color:#5B6675;font-weight:500;padding:8px}'
+    /* fenêtre du widget : feuille en bas d'écran */
+    + '.emb-w{align-items:flex-end;padding:0}.emb-w .emb-n-b{position:relative;max-width:460px;max-height:94vh;overflow:auto;border-radius:26px 26px 0 0;padding:20px 20px calc(16px + env(safe-area-inset-bottom));animation:emb-w .3s cubic-bezier(.2,.8,.2,1) both}@keyframes emb-w{from{transform:translateY(40px);opacity:0}}@media(prefers-reduced-motion:reduce){.emb-w .emb-n-b{animation:none}}'
+    + '.emb-w .emb-n-b>svg{display:none}.emb-w h2{font-size:23px;letter-spacing:-.02em;margin:16px 0 8px}.emb-w p{margin:0 0 18px;text-wrap:balance}.emb-w .emb-n-b:focus{outline:none}.emb-w button{font-size:17px;font-weight:600}.emb-w .t{font-size:16px;font-weight:500}.emb-w .w{display:block;width:100%;height:auto}.emb-n-b .wx{position:absolute;right:12px;top:12px;width:40px;height:40px;margin:0;padding:0;border-radius:50%;background:#EEF2F7;color:#42505F;font-size:16px;z-index:1}'
+    + '.wh{border-radius:22px;padding:12px 14px 16px;margin-top:42px;background:linear-gradient(160deg,#7B6FB5,#D78FA0 60%,#F0B98D)}.wt{color:#fff;font-size:13px;font-weight:600;margin-bottom:10px}.wi{display:grid;grid-template-columns:repeat(4,1fr);justify-items:center;margin-top:14px}.wi i{width:42px;height:42px;border-radius:13px;background:rgba(255,255,255,.35)}'
+    + '.emb-w h2:nth-child(3){margin:12px 44px 16px}.emb-w ol{list-style:none;counter-reset:w;margin:18px 0 20px;padding:0;text-align:left;color:#0C1522;font-size:16px;line-height:1.35}.emb-w li{counter-increment:w;display:flex;gap:12px;align-items:center;margin-bottom:12px}.emb-w li::before{content:counter(w);flex:none;width:30px;height:30px;border-radius:50%;background:#E7EFFE;color:#0B5CF0;font-weight:700;display:flex;align-items:center;justify-content:center}'
+    + '@media(max-height:640px){.wi{display:none}.emb-w h2{font-size:20px}}'
     + '.emb-maj-b{position:fixed;left:10px;right:10px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:2147482000;display:flex;gap:10px;align-items:center;background:#0C1522;color:#fff;border-radius:16px;padding:10px 10px 10px 16px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.2)}'
     + '.emb-maj-b span{flex:1}.emb-maj-b button{border:0;border-radius:999px;font:600 14px inherit;padding:9px 14px;background:#F2A81D;color:#0C1522}.emb-maj-b .x{background:none;color:#fff;padding:6px 8px;font-size:18px}';
   document.head.appendChild(st);
@@ -205,6 +211,7 @@ const NATIF = (() => {
     if ((n.ouv || 0) < 5 || (n.jours || []).length < 3 || t - debut < 120e3 || t - touche < 120e3 || t - pubVue < 120e3) return false;
     if (n.rep && t - n.rep < 365 * 864e5) return false;
     if (n.tard && t - n.tard < 30 * 864e5) return false;
+    if (wVue || new Date(lit('widget-pop', {}).t || 0).toDateString() === new Date(t).toDateString()) return false;   // pas le même jour que la fenêtre du widget
     if (/alertes/.test(location.hash) || document.querySelector('[aria-modal="true"],dialog[open],.avis,#emb-maj') || document.visibilityState !== 'visible') return false;
     const d = fenetre('emb-note', '<h2>Tu aimes Embellie ?</h2><p>Ton avis nous aide beaucoup.</p><button type="button" class="p" data-r="oui">Oui, beaucoup !</button><button type="button" class="s" data-r="non">Pas vraiment</button><button type="button" class="t" data-r="tard">Plus tard</button>');
     const fin = (k) => { const m = lit('appli-note', {}); if (k === 'tard') m.tard = Date.now(); else { m.rep = Date.now(); m.r = k; } garde('appli-note', m); };
@@ -353,18 +360,52 @@ const NATIF = (() => {
   /* ----- widget de l'écran d'accueil (Android, versions de l'appli du 23/12 et après : WidgetMeteo.java) -----
      Le widget montre la ville de l'appli : son adresse (lyon-69001) est donnée à l'appli à chaque changement. Un bouton du widget ouvre l'appli
      au bon endroit (cible v : la ville, h : heure par heure, j : 10 jours, c : carte). Compté : widget posé ou retiré, ouvertures par bouton,
-     demandes « Ajouter le widget » du menu (événement widget : etape installe / retire / ouverture / demande, cible). */
+     demandes « Ajouter le widget » du menu (événement widget : etape installe / retire / ouverture / demande, cible) ; pour installe, cible dit d'où
+     vient l'ajout (fenetre ou menu, dans les 2 min qui suivent l'appui ; vide : posé à la main).
+     Fenêtre « La météo sur ton écran d'accueil » (23/12, accord de Raph) : montre à quoi ressemble le widget et propose de l'ajouter. À partir de la
+     2e ouverture de l'appli, ville choisie, après 20 s ; jamais si un widget est posé, dans la demi-minute après une pub, par-dessus une autre fenêtre, ni le même
+     jour que « Tu aimes Embellie ? » ; « Plus tard » ou croix : une seule autre fois, 14 jours après ; appui sur « Ajouter » : plus jamais (le menu reste).
+     Compté : fen_vue, fen_clic, fen_tard, fen_croix. WPOP.actif = false : plus de fenêtre. */
+  const WPOP = { actif: true, ouv: 2, attente: 20e3, retour: 14 * 864e5, max: 2 };
   let widgetOk = false;
   const wEv = (etape, cible) => { try { MESURE.ev('widget', { etape, cible: cible || '', os: OS }); } catch (e) {} };
-  const wCompte = r => { const n = r && r.nombre; if (typeof n !== 'number') return; const a = lit('widget-nb', 0); if (n === a) return; garde('widget-nb', n); wEv(n > a ? 'installe' : 'retire'); };
+  let wDe = null, wNb = null, wVue = 0;   // d'où vient la demande d'ajout en cours ; widgets posés (null : pas encore su) ; fenêtre montrée à ce lancement
+  const wCompte = r => { const n = r && r.nombre; if (typeof n !== 'number') return; wNb = n; const a = lit('widget-nb', 0); if (n === a) return; garde('widget-nb', n);
+    if (n > a) { wEv('installe', wDe && Date.now() - wDe.t < 120e3 ? wDe.de : ''); wDe = null; } else wEv('retire'); };
+  const W_IMG = 'img/widget/exemple.webp', wImg = '<img class="w" src="' + W_IMG + '" alt="Le widget Embellie : la météo de ta ville, la pluie à venir, demain, et des boutons Heure par heure, 10 jours et Carte" width="894" height="500">';
+  const wFen = (html, fin) => { const d = fenetre('emb-widget', '<button type="button" class="wx" aria-label="Fermer" data-r="croix">✕</button>' + html); d.classList.add('emb-w');
+    const ferme = k => { d.remove(); removeEventListener('keydown', esc, true); if (fin) fin(k); }, esc = e => { if (e.key === 'Escape') { e.stopPropagation(); ferme('croix'); } };
+    addEventListener('keydown', esc, true);
+    d.onclick = e => { const b = e.target.closest('[data-r]'); if (b) ferme(b.dataset.r); else if (e.target === d) ferme('croix'); };
+    const h2 = d.querySelector('h2'); if (h2) { h2.id = 'emb-widget-t'; d.setAttribute('aria-labelledby', h2.id); } const c = d.querySelector('.emb-n-b'); c.tabIndex = -1; c.focus({ preventScroll: true }); return d; };
+  /* le téléphone ne sait pas poser le widget lui-même : les trois gestes */
   const wAide = () => { if (document.getElementById('emb-widget')) return;
-    const d = fenetre('emb-widget', '<h2>Ajouter le widget Embellie</h2><p>Appuie longuement sur un endroit vide de ton écran d’accueil, choisis « Widgets », puis « Embellie ». Fais-le ensuite glisser où tu veux.</p><button type="button" class="p">J’ai compris</button>');
-    d.querySelector('button').onclick = () => d.remove(); };
+    wFen('<h2>Ajoute-le en 3 gestes</h2>' + wImg + '<ol><li>Reste appuyé sur un endroit vide de ton écran d’accueil</li><li>Touche « Widgets », puis « Embellie »</li><li>Fais glisser le widget où tu veux</li></ol><button type="button" class="p" data-r="ok">J’ai compris</button>'); };
+  /* demande au téléphone de poser le widget (il fait confirmer), puis regarde pendant 2 min s'il est posé */
+  const wAjoute = de => { wDe = { de, t: Date.now() };
+    return appel('Embellie', 'widgetAjoute').then(r => { if (!(r && r.ok)) return wAide(); let n = 0;
+      const it = setInterval(() => { if (++n > 40 || !wDe) return clearInterval(it); appel('Embellie', 'widgetEtat').then(wCompte, () => {}); }, 3000); }, wAide); };
+  const wJour = t => new Date(t).toDateString();
+  const wTente = () => { if (!WPOP.actif || !widgetOk || wVue || wNb !== 0) return false;
+    const t = Date.now(), v = lit('widget-pop', {}), n = lit('appli-note', {});
+    if (v.fin || (v.n || 0) >= WPOP.max || (v.n && t - v.t < WPOP.retour) || (n.ouv || 0) < WPOP.ouv || t - debut < WPOP.attente || t - touche < 120e3) return false;
+    if ([n.rep, n.tard].some(x => x && wJour(x) === wJour(t))) return false;
+    if ((pubVue && (t - pubVue < 45e3 || t - derniere < 30e3)) || t - lit('pub-derniere', 0) < 30e3 || t - (lit('soutien-pop', {}).t || 0) < 10 * 6e4) return false;
+    let ville = null; try { ville = mem('ville', null); } catch (e) {} if (!ville) return false;
+    const act = document.activeElement;
+    if (document.getElementById('ch') || document.visibilityState !== 'visible' || pubHors() || document.fullscreenElement || (act && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName)) || AVIS_BLOQUE() || document.querySelector('[aria-modal="true"],dialog[open],.avis,#emb-maj')) return false;
+    wVue = t; garde('widget-pop', { n: (v.n || 0) + 1, t }); wEv('fen_vue');
+    wFen('<div class="wh"><div class="wt"><span>Ton écran d’accueil</span></div>' + wImg + '<div class="wi"><i></i><i></i><i></i><i></i></div></div><h2>La météo sur ton écran d’accueil</h2><p>La météo de ta ville d’un coup d’œil, et un appui pour voir l’heure par heure, les 10 jours ou la carte.</p><button type="button" class="p" data-r="oui">Ajouter le widget</button><button type="button" class="t" data-r="tard">Plus tard</button>',
+      k => { if (k !== 'oui') return wEv(k === 'tard' ? 'fen_tard' : 'fen_croix'); garde('widget-pop', { ...lit('widget-pop', {}), fin: 1 }); wEv('fen_clic'); wAjoute('fenetre'); });
+    return true; };
+  /* l'image d'abord : la fenêtre ne s'ouvre jamais avec un trou */
+  const wPret = () => { const im = new Image(); im.onload = () => { const it = setInterval(() => { let v = false; try { v = wTente(); } catch (e) { clearInterval(it); } if (v || wVue || wNb > 0) clearInterval(it); }, 2000); }; im.src = W_IMG; };
   if (OS === 'android') firebase().then(i => { if (!i || !i.widget) return; widgetOk = true; let wl = null;
     const envoie = () => { let id = null, a = null; try { id = mem('ville', null); a = id && slugLieu(id); } catch (e) {} if (!a || a === wl) return; wl = a;
       appel('Embellie', 'widgetLieu', { lieu: a, id: String(id) }).then(wCompte, () => { wl = null; }); };
     setTimeout(envoie, 2500); setInterval(envoie, 5000); addEventListener('emb-adresses', envoie);
     appel('Embellie', 'widgetEtat').then(wCompte, () => {});
+    { const v = lit('widget-pop', {}); if (WPOP.actif && !v.fin && (v.n || 0) < WPOP.max) setTimeout(wPret, 12e3); }
     ecoute('Embellie', 'widget', x => { touche = Date.now(); const c = x && x.cible || 'v'; let id = x && x.id; try { id = id || mem('ville', null); } catch (e) {} wEv('ouverture', c);
       const va = a => { try { if (ANCR() !== a) location.hash = a; } catch (e) {} };
       if (c === 'c') return va('carte');
@@ -410,10 +451,10 @@ const NATIF = (() => {
     choixPub: () => appel('AdMob', 'showPrivacyOptionsForm').catch(() => {}).then(() => { garde('pub-accord', false); ouvPrete = 0; }),   // choix changé : pub déjà chargée jetée, accord revérifié à la prochaine ouverture
     choixPubDispo: () => pubOptions,
     /* fenêtre « Quoi de neuf » : pas juste après le lancement, une notification touchée ou une pub (à l'ouverture ou entre deux pages) */
-    calme: () => { const t = Date.now(); return t - debut > 6000 && t - touche > 120e3 && t - pubVue > 90e3 && t - lit('pub-derniere', 0) > 90e3; },
+    calme: () => { const t = Date.now(); return !wVue && t - debut > 6000 && t - touche > 120e3 && t - pubVue > 90e3 && t - lit('pub-derniere', 0) > 90e3; },
     /* menu : « Widget météo » (versions de l'appli Android qui ont le widget). Le téléphone propose de le poser ; s'il ne sait pas le faire, on explique comment */
     widgetDispo: () => widgetOk,
-    widgetAjoute: () => { wEv('demande'); return appel('Embellie', 'widgetAjoute').then(r => { if (!(r && r.ok)) wAide(); }, wAide); },
+    widgetAjoute: () => { wEv('demande'); return wAjoute('menu'); },
   };
 })();
 /* ---------- adresses (référencement) : /grenoble-38000, /grenoble-38000/jour-1, /sommet/mont-aiguille-38, /carte, /montagne/chamonix… sur embelliemeteo.com ;
