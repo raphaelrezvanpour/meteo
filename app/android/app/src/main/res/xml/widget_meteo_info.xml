@@ -5,7 +5,7 @@
     android:minHeight="130dp"
     android:targetCellWidth="4"
     android:targetCellHeight="2"
-    android:minResizeWidth="180dp"
+    android:minResizeWidth="220dp"
     android:minResizeHeight="130dp"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_meteo"

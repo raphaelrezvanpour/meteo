@@ -213,8 +213,9 @@ public class WidgetMeteo extends AppWidgetProvider {
         }
         if (largeur <= 0) largeur = 320;
         if (hauteur <= 0) hauteur = 190;
-        // place réelle pour le texte : la hauteur sans les marges, ramenée à la taille de police du téléphone
-        float h = (hauteur - 24) / police, l = (largeur - 32) / police;
+        // place pour le texte, ramenée à la taille de police du téléphone : la taille annoncée sans les marges du widget (22 et 32 dp),
+        // moins 16 dp de sécurité (certains écrans d'accueil annoncent la case entière et gardent une marge autour du widget)
+        float h = (hauteur - 22 - 16) / police, l = (largeur - 32 - 16) / police;
 
         v.setOnClickPendingIntent(R.id.w_racine, ouvre(c, "v", id, lieu, 1));
         boolean vieux = d != null && Math.abs(maintenant - quand) > VIEUX;
@@ -239,7 +240,7 @@ public class WidgetMeteo extends AppWidgetProvider {
         v.setViewVisibility(R.id.w_message, View.GONE);
         v.setInt(R.id.w_racine, "setBackgroundResource", !jour ? R.drawable.widget_fond_nuit : mouille ? R.drawable.widget_fond_gris : R.drawable.widget_fond_jour);
         v.setTextViewText(R.id.w_ville, nom);
-        v.setTextViewText(R.id.w_maj, quand(quand, maintenant, nom.length() > 14 || l < 282));
+        v.setTextViewText(R.id.w_maj, quand(quand, maintenant, nom.length() > 14 || l < 272));
         v.setTextViewText(R.id.w_temp, degres(d.optDouble("t", 0)));
         int icone = c.getResources().getIdentifier("w_" + d.optString("im", ""), "drawable", c.getPackageName());
         v.setImageViewResource(R.id.w_icone, icone != 0 ? icone : R.drawable.w_nuages);
@@ -251,8 +252,8 @@ public class WidgetMeteo extends AppWidgetProvider {
         }
 
         // de la plus grande place à la plus petite : tout, puis sans « Demain », puis sans la ligne de pluie
-        // hauteurs (dp, police normale) : ville 18, température 56, pluie 21, demain 20, trait 10, boutons 30
-        boolean avecPluie = !pluie.isEmpty() && h >= 137, avecDemain = !demain.isEmpty() && h >= (avecPluie ? 157 : 137);
+        // hauteurs (dp, police normale) : ville 18, température 54, pluie 19, demain 19, trait 9, boutons 29
+        boolean avecPluie = !pluie.isEmpty() && h >= 130, avecDemain = !demain.isEmpty() && h >= (avecPluie ? 149 : 130);
         v.setViewVisibility(R.id.w_pluie, avecPluie ? View.VISIBLE : View.GONE);
         if (avecPluie) {
             v.setTextViewText(R.id.w_pluie, pluie);
@@ -265,11 +266,11 @@ public class WidgetMeteo extends AppWidgetProvider {
             s.setSpan(new ForegroundColorSpan(0xFFFFFFFF), 0, 6, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             v.setTextViewText(R.id.w_demain, s);
         }
-        v.setViewVisibility(R.id.w_trait, h >= 116 ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.w_trait, h >= 111 ? View.VISIBLE : View.GONE);
 
         // boutons : « Carte » disparaît quand le widget est étroit, « Heure par heure » devient « Heures »
-        v.setTextViewText(R.id.w_b_heures, c.getString(l >= 203 ? R.string.widget_heures : R.string.widget_heures_court));
-        v.setViewVisibility(R.id.w_b_carte, l >= 282 ? View.VISIBLE : View.GONE);
+        v.setTextViewText(R.id.w_b_heures, c.getString(l >= 196 ? R.string.widget_heures : R.string.widget_heures_court));
+        v.setViewVisibility(R.id.w_b_carte, l >= 272 ? View.VISIBLE : View.GONE);
         v.setOnClickPendingIntent(R.id.w_b_heures, ouvre(c, "h", id, lieu, 2));
         v.setOnClickPendingIntent(R.id.w_b_jours, ouvre(c, "j", id, lieu, 3));
         v.setOnClickPendingIntent(R.id.w_b_carte, ouvre(c, "c", id, lieu, 4));

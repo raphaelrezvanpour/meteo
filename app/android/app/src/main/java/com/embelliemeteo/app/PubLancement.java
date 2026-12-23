@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -107,7 +108,15 @@ final class PubLancement {
         return courant != null && courant.parWidget;
     }
 
+    /** journal (adb logcat -s EmbelliePub) : chaque étape avec le temps écoulé depuis le lancement */
+    private void note(String quoi) {
+        try {
+            Log.d("EmbelliePub", quoi + " (" + (SystemClock.elapsedRealtime() - debut) + " ms)");
+        } catch (Throwable e) {}
+    }
+
     private void dit(String quoi) {
+        note(quoi);
         try {
             if (this == courant && ecoute != null) ecoute.pub(quoi);
         } catch (Throwable e) {}
@@ -155,23 +164,43 @@ final class PubLancement {
             Intent i = a.getIntent();
             Bundle x = i == null ? null : i.getExtras();
             parWidget = x != null && x.containsKey(WidgetMeteo.EXTRA_CIBLE);
-            if (garde != null || i == null) return;
+            if (garde != null || i == null) {
+                note("pas de pub : écran recréé");
+                return;
+            }
             // ouverture par l'icône seulement : pas par une notification (extras de Firebase), ni par le widget
-            if (!Intent.ACTION_MAIN.equals(i.getAction()) || !i.hasCategory(Intent.CATEGORY_LAUNCHER)) return;
-            if (x != null && (x.containsKey("google.message_id") || x.containsKey("gcm.n.e") || x.containsKey("from") || x.containsKey("ville") || parWidget)) return;
+            if (
+                !Intent.ACTION_MAIN.equals(i.getAction()) ||
+                !i.hasCategory(Intent.CATEGORY_LAUNCHER) ||
+                (x != null && (x.containsKey("google.message_id") || x.containsKey("gcm.n.e") || x.containsKey("from") || x.containsKey("ville") || parWidget))
+            ) {
+                note("pas de pub : ouverture par le widget ou une notification");
+                return;
+            }
             SharedPreferences p = prefs(a);
             long t = System.currentTimeMillis();
             String id = p.getString("id", null);
-            if (!p.getBoolean("ok", false) || id == null || !id.startsWith("ca-app-pub-")) return;
-            if (Math.abs(t - p.getLong("quand", 0)) > VALIDE) return;
-            if (t - p.getLong("derniere", 0) < p.getLong("ecart", 180_000L)) return;
-            if ((jour(t).equals(p.getString("ouvJour", "")) ? p.getInt("ouvN", 0) : 0) >= p.getInt("parJour", 1)) return;
+            String non = !p.getBoolean("ok", false) || id == null || !id.startsWith("ca-app-pub-")
+                ? "le site ne l'a pas permise"
+                : Math.abs(t - p.getLong("quand", 0)) > VALIDE
+                    ? "réglage trop vieux"
+                    : t - p.getLong("derniere", 0) < p.getLong("ecart", 180_000L)
+                        ? "une pub vient d'être vue"
+                        : (jour(t).equals(p.getString("ouvJour", "")) ? p.getInt("ouvN", 0) : 0) >= p.getInt("parJour", 1) ? "déjà vue aujourd'hui" : null;
+            if (non != null) {
+                note("pas de pub : " + non);
+                return;
+            }
             final int attente = Math.max(1500, Math.min(6000, p.getInt("attente", 3500)));
             // accord publicitaire : celui de la dernière ouverture, relu par Google (le site le revérifie ensuite comme avant)
             ConsentInformation accord = UserMessagingPlatform.getConsentInformation(a.getApplicationContext());
             accord.requestConsentInfoUpdate(a, new ConsentRequestParameters.Builder().build(), () -> {}, e -> {});
-            if (!accord.canRequestAds()) return;
+            if (!accord.canRequestAds()) {
+                note("pas de pub : pas d'accord publicitaire connu");
+                return;
+            }
             etape = "encours";
+            note("demandée, logo gardé " + attente + " ms au plus");
             final Context app = a.getApplicationContext();
             new Thread(() -> {
                 try {
@@ -203,6 +232,7 @@ final class PubLancement {
                     @Override
                     public void onAdLoaded(AppOpenAd ad) {
                         msPret = SystemClock.elapsedRealtime() - debut;
+                        note("reçue");
                         if (!enCours()) return; // arrivée trop tard : abandonnée
                         pub = ad;
                         montre();
@@ -210,6 +240,7 @@ final class PubLancement {
 
                     @Override
                     public void onAdFailedToLoad(LoadAdError e) {
+                        note("refus de Google : " + (e == null ? "" : e.getCode() + " " + e.getMessage()));
                         if (enCours()) fin("refusee");
                     }
                 }
