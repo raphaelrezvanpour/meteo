@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <long name="ecart" value="180000" />
+    <int name="parJour" value="1" />
+    <int name="ouvN" value="1" />
+    <string name="id">ca-app-pub-3940256099942544/9257395921</string>
+    <int name="attente" value="8000" />
+    <boolean name="ok" value="true" />
+    <long name="quand" value="1798034692000" />
+    <long name="derniere" value="1798034696872" />
+    <string name="ouvJour">2026-12-23</string>
+</map>
