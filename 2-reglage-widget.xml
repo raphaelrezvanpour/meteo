@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="jsonLieu">saint-pierre-de-chartreuse-38380</string>
+    <long name="essai" value="1798034685695" />
+    <string name="json">{&quot;ok&quot;:true,&quot;lieu&quot;:&quot;saint-pierre-de-chartreuse-38380&quot;,&quot;nom&quot;:&quot;Saint-Pierre-de-Chartreuse&quot;,&quot;t&quot;:2,&quot;ressenti&quot;:0,&quot;ciel&quot;:&quot;Couvert&quot;,&quot;im&quot;:&quot;nuages&quot;,&quot;jour&quot;:true,&quot;sec&quot;:true,&quot;pluie&quot;:&quot;Pas de pluie dans l’heure&quot;,&quot;demain&quot;:&quot;Peu nuageux&quot;,&quot;dj&quot;:{&quot;im&quot;:&quot;passages&quot;,&quot;lo&quot;:2,&quot;hi&quot;:7},&quot;maj&quot;:1798034686562}</string>
+    <string name="id">c38442</string>
+    <long name="quand" value="1798034688993" />
+    <string name="lieu">saint-pierre-de-chartreuse-38380</string>
+</map>

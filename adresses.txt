@@ -1,0 +1,8 @@
+2. premier lancement : 
+lieu du widget : saint-pierre-de-chartreuse-38380 (c38442)
+3. deuxième lancement : appli arrêtée
+4. troisième lancement : about:blank « about:blank » | https://googleads.g.doubleclick.net/mads/static/mad/sdk/native/sdk-core-v40-loader-canary-canary.html « https://googleads.g.doubleclick.net/mads/static/mad/sdk/native/sdk-core-v40-loader-canary-canary.html » | about:blank « about:blank » | https://googleads.g.doubleclick.net/mads/static/sdk/native/sdk-core-v40.html « https://googleads.g.doubleclick.net/mads/static/sdk/native/sdk-core-v40.html » | https://embelliemeteo.com/ « Météo heure par heure, radar et 10 jours | Embellie »
+5a. widget, 10 jours (appli fermée) : appli arrêtée
+5b. widget, heure par heure : appli arrêtée
+5c. widget, carte : appli arrêtée
+5d. widget, ville : appli arrêtée
