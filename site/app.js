@@ -6645,7 +6645,7 @@ function EncartSoutien() { useSout(); const vu = useRef(null), mt = useRef(false
   useEffect(() => { const el = vu.current; if (!ok || !el || mt.current || !('IntersectionObserver' in window)) return; const o = new IntersectionObserver(l => { if (l.some(x => x.isIntersecting) && !mt.current) { mt.current = true; sxEv('encart_vue'); o.disconnect(); } }, { threshold: .4 }); o.observe(el); return () => o.disconnect(); });
   if (!SOUT.on || (NATIF && !window.EMB_IAP) || sxPage(ANCR())) return null;
   if (SOUT.actif()) return html`<p class="sx-enc-m">${SX_COEUR} Merci : ton soutien fait grandir Embellie. <a href="#mon-soutien">Mon soutien</a></p>`;
-  return html`<aside class="sx-enc" ref=${vu} aria-label="Soutenir Embellie">${SX_SCENE}<p class="sx-k"><i aria-hidden="true">${SX_COEUR}</i>Soutenir Embellie</p><h2>Embellie <em>sans pub</em>, grâce à toi</h2>
+  return html`<aside class="sx-enc" ref=${vu} aria-label="Soutenir Embellie">${SX_SCENE}<p class="sx-k"><i aria-hidden="true">${SX_COEUR}</i>Soutenir Embellie</p><h2>Profite d’Embellie <em>sans pub</em></h2>
     <p><b>Plus aucune pub</b>, sur le site comme dans l’appli, dès 1${NB}€. Et ton soutien aide Embellie, projet indépendant, à grandir : bientôt, un accueil à ta façon.</p>
     <a class="sx-b sx-or" href="#soutenir" onClick=${() => sxEv('encart_clic')}>${SX_COEUR}Je soutiens Embellie · dès 1${NB}€</a><p class="sx-r">Chaque mois ou une seule fois. Sans engagement, tu arrêtes quand tu veux.</p></aside>`; }
 /* suivi du soutien (page privée Visiteurs, section Soutien) : événement « soutien », étape + canal (site, android, ios) + détails ; aussi pour pages/soutien.js (window.EMB_SX) */
