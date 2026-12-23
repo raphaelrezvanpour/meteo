@@ -251,9 +251,14 @@ public class WidgetMeteo extends AppWidgetProvider {
             v.setTextViewText(R.id.w_ressenti, "Ressenti " + degres(d.optDouble("ressenti", 0)));
         }
 
-        // de la plus grande place à la plus petite : tout, puis sans « Demain », puis sans la ligne de pluie
-        // hauteurs (dp, police normale) : ville 18, température 54, pluie 19, demain 19, trait 9, boutons 29
-        boolean avecPluie = !pluie.isEmpty() && h >= 130, avecDemain = !demain.isEmpty() && h >= (avecPluie ? 149 : 130);
+        // Selon la place : la ville, la température et les boutons toujours (101 dp à police normale) ; puis, dans cet ordre,
+        // la ligne de pluie (19 dp), « Demain » (19 dp, seulement s'il reste aussi la place du trait), le trait (9 dp).
+        float reste = h - 101;
+        boolean avecPluie = !pluie.isEmpty() && reste >= 19;
+        if (avecPluie) reste -= 19;
+        boolean avecDemain = !demain.isEmpty() && reste >= 28;
+        if (avecDemain) reste -= 19;
+        boolean avecTrait = reste >= 9;
         v.setViewVisibility(R.id.w_pluie, avecPluie ? View.VISIBLE : View.GONE);
         if (avecPluie) {
             v.setTextViewText(R.id.w_pluie, pluie);
@@ -266,7 +271,7 @@ public class WidgetMeteo extends AppWidgetProvider {
             s.setSpan(new ForegroundColorSpan(0xFFFFFFFF), 0, 6, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             v.setTextViewText(R.id.w_demain, s);
         }
-        v.setViewVisibility(R.id.w_trait, h >= 111 ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.w_trait, avecTrait ? View.VISIBLE : View.GONE);
 
         // boutons : « Carte » disparaît quand le widget est étroit, « Heure par heure » devient « Heures »
         v.setTextViewText(R.id.w_b_heures, c.getString(l >= 196 ? R.string.widget_heures : R.string.widget_heures_court));
