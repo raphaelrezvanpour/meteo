@@ -2426,7 +2426,7 @@ const SOUT = (() => {
   const ses = () => mem('compte', null), etat = () => mem('soutien', null);
   const actif = () => { const x = etat(); return !!(x && x.jusqu_au && Date.parse(x.jusqu_au) > Date.now()); };
   const garde = (j, email) => { if (j && j.jeton) keep('compte', { jeton: j.jeton, rafraichir: j.rafraichir, exp: Date.now() + (+j.expire_dans || 3600) * 1000, email: j.email || email || (ses() || {}).email || '', id: j.id || (ses() || {}).id || '' }); if (j && j.soutien) keep('soutien', j.soutien); dit(); };
-  const sort = () => { try { localStorage.removeItem('embellie-compte'); localStorage.removeItem('embellie-soutien'); } catch (e) {} dit(); };
+  const sort = () => { try { localStorage.removeItem('embellie-compte'); localStorage.removeItem('embellie-soutien'); localStorage.removeItem('embellie-sx-mdpc'); } catch (e) {} dit(); };
   let enCours = null;
   const frais = () => { const x = ses(); if (!x) return Promise.resolve(null); if (x.exp - Date.now() > 120e3) return Promise.resolve(x.jeton);
     return enCours || (enCours = fetch(SRV + '/api/compte', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'rafraichir', rafraichir: x.rafraichir }) })
@@ -2436,7 +2436,7 @@ const SOUT = (() => {
     .then(r => r.json().catch(() => ({})).then(j => { if (r.status === 401 && jeton) sort(); return { statut: r.status, j }; })))
     .catch(() => ({ statut: 0, j: { erreur: 'reseau' } }));
   // état à jour (au démarrage s'il y a une session, et au retour sur la page) : garde l'état pour la pub et les écrans
-  const maj = () => !ses() ? Promise.resolve(null) : api('/api/compte').then(r => { if (r.j && r.j.connecte) { keep('soutien', r.j.soutien); dit(); } else if (r.statut === 200) sort(); return r.j; });
+  const maj = () => !ses() ? Promise.resolve(null) : api('/api/compte').then(r => { if (r.j && r.j.connecte) { keep('soutien', r.j.soutien); if (r.j.mdp_a_choisir !== undefined) keep('sx-mdpc', r.j.mdp_a_choisir ? 1 : null); dit(); } else if (r.statut === 200) sort(); return r.j; });
   if (ses()) setTimeout(maj, 1500);
   return { on, ses, etat, actif, garde, sort, api, maj, abonne: f => { FN.add(f); return () => FN.delete(f); } };
 })();

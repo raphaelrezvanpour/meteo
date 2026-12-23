@@ -2920,3 +2920,6 @@ body.cielm .sx-ico,body.cield .sx-ico{color:#fff;filter:drop-shadow(0 1px 2px rg
 /* 23/12 (Raph) : frises qui défilent de côté (heure par heure, cartes « Près de », cartes météo) : jamais de défilement vertical à l'intérieur ;
    un geste vertical du pouce passé dessus fait défiler la page (sur iPhone, un pixel de trop suffisait à garder le geste dans la frise) */
 .vm-scr,.bx-cg,.ba-m .ba-g{overflow-y:hidden;touch-action:pan-x pan-y}
+
+/* 23/12 paiement d'abord : e-mail seul sur la page Soutenir, mot de passe après le paiement */
+.sx-f.sx-mel{margin:22px 0 12px}.sx-mdp1 .sx-f{margin-top:6px}

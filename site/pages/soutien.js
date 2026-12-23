@@ -205,7 +205,18 @@ const lib = E => LIB || (LIB = (() => {
   const Avant = () => html`<ul class="sx-avb">${SX_AVANT.map(([t, d, b], i) => html`<li>${IC[i] && html`<i aria-hidden="true">${IC[i]}</i>`}<div><b>${t}${b && html`<em>${b}</em>`}</b><span>${d}</span></div></li>`)}</ul>`;
   const OK = html`<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
   const CADENAS = html`<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
-  return { html, useState, useEffect, NB, SOUT, NATIF, go, mem, keep, SX_COEUR, MOIS, FOIS, SUGG, DUREE, rythmeDe, eur, dateL, err, payer, paieMollie, mollieJs, iapPret, PERSO, Avant, OK, CADENAS, SX_NOMS, rcPret, prixMagasin, prixDe, Tete, IC0, aPU, RC, rcP, rcFini: () => rcFini, EV };
+  // 23/12 (Raph) : paiement d'abord sur le site. Compte « express » créé avec l'e-mail seul juste avant de payer ; le mot de passe se choisit
+  // juste après le paiement, ici, sans e-mail à ouvrir (le serveur ne l'accepte que pour ce compte tout neuf, avec la session de ce navigateur)
+  const MdpPremier = ({ fin }) => { const [mdp, setMdp] = useState(''), [voir, setVoir] = useState(false), [occ, setOcc] = useState(false), [e, setE] = useState(null);
+    const envoie = async ev => { ev.preventDefault(); setE(null); setOcc(true); const r = await SOUT.api('/api/compte', { action: 'premier-mdp', mdp }); setOcc(false);
+      if (r.j && r.j.erreur === 'deja-mdp') { keep('sx-mdpc', null); fin && fin(); return; }
+      if (!r.j || !r.j.ok) return setE(err(r.j)); SOUT.garde(r.j); keep('sx-mdpc', null); EV('mdp_choisi', {}); fin && fin(); };
+    return html`<div class="sx-bloc sx-mdp1"><p>Dernière étape : choisis ton mot de passe</p>
+      <form class="sx-f" onSubmit=${envoie}><span class="sx-rs" style="text-align:left;margin:0">Pour retrouver ton soutien sur tes autres appareils (${(SOUT.ses() || {}).email || 'ton e-mail'}). 8 caractères au moins.</span>
+        <label>Mot de passe<span class="sx-mdp"><input type=${voir ? 'text' : 'password'} autocomplete="new-password" required minlength="8" value=${mdp} onInput=${x => setMdp(x.target.value)}/><button type="button" onClick=${() => setVoir(!voir)}>${voir ? 'Masquer' : 'Afficher'}</button></span></label>
+        <button class="sx-cta" type="submit" disabled=${occ}>${occ ? 'Un instant…' : 'Enregistrer mon mot de passe'}</button></form>
+      ${e && html`<p class="sx-err" role="alert">${e}</p>`}</div>`; };
+  return { MdpPremier, html, useState, useEffect, NB, SOUT, NATIF, go, mem, keep, SX_COEUR, MOIS, FOIS, SUGG, DUREE, rythmeDe, eur, dateL, err, payer, paieMollie, mollieJs, iapPret, PERSO, Avant, OK, CADENAS, SX_NOMS, rcPret, prixMagasin, prixDe, Tete, IC0, aPU, RC, rcP, rcFini: () => rcFini, EV };
 })());
 
 // ---------- #soutenir ----------
@@ -219,7 +230,15 @@ P.soutenir = E => { const L = lib(E); const { html, useState, useEffect, SOUT, N
     useEffect(() => { if (!liste.includes(m)) setM(liste.includes(sugg) ? sugg : liste[0]); }, [mode, duree]);
     useEffect(() => { document.title = 'Soutenir Embellie'; L.EV('page_vue'); }, []);
     const ch = { formule: mode === 'mois' ? 'mensuel' : 'ponctuel', montant: m, mois: mode === 'mois' ? 1 : duree };
-    const go2 = async () => { setE(null); keep('sx-choix', ch); L.EV('montant_choisi', { formule: ch.formule, montant: String(ch.montant), mois: String(ch.mois || 1), compte: SOUT.ses() ? 'oui' : 'non' }); if (!SOUT.ses()) { go('compte'); return; } setOcc(true); const r = await payer(ch); setOcc(false);
+    const [mel, setMel] = useState(''), express = !NATIF && !SOUT.ses();
+    const go2 = async ev => { if (ev && ev.preventDefault) ev.preventDefault(); setE(null); keep('sx-choix', ch); L.EV('montant_choisi', { formule: ch.formule, montant: String(ch.montant), mois: String(ch.mois || 1), compte: SOUT.ses() ? 'oui' : 'non' });
+      if (!SOUT.ses() && NATIF) { go('compte'); return; }
+      if (!SOUT.ses()) { const email = mel.trim(); if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) { setE('Indique ton adresse e-mail.'); return; }
+        setOcc(true); const r0 = await SOUT.api('/api/compte', { action: 'express', email });
+        if (r0.j && r0.j.erreur === 'existe') { setOcc(false); keep('sx-ong', { onglet: 'connexion', email }); setE('existe'); return; }
+        if (!r0.j || !r0.j.ok) { setOcc(false); setE(err(r0.j)); return; }
+        SOUT.garde(r0.j, email); keep('sx-mdpc', 1); L.EV('compte_express', {}); }
+      setOcc(true); const r = await payer(ch); setOcc(false);
       if (r) setE(r.erreur === 'appli' ? 'Cette version de l’appli ne permet pas encore de soutenir : mets-la à jour.' : r.erreur === 'appli-achat' ? 'L’achat n’a pas abouti. Réessaie dans un instant.' : err(r)); };
     if (SOUT.actif() && (SOUT.etat() || {}).statut !== 'echec' && !mem('sx-choix', null) && !E.QS.get('changer')) return html`<main class="sx-pg"><${L.Tete} ic=${SX_COEUR}>Merci, tu soutiens déjà Embellie</${L.Tete}><p class="sx-in">Tu peux changer de montant depuis ton espace.</p><p style="margin-top:20px"><a class="sx-cta" href="#mon-soutien">Mon soutien</a></p></main>`;
     if (NATIF && L.aPU() && !L.RC[NATIF.os]) return html`<main class="sx-pg"><${L.Tete} ic=${SX_COEUR}>Aide Embellie à grandir</${L.Tete}><p class="sx-in">${L.rcFini() ? 'Pas de connexion : réessaie dans un instant.' : 'Un instant…'}</p></main>`;
@@ -233,12 +252,14 @@ P.soutenir = E => { const L = lib(E); const { html, useState, useEffect, SOUT, N
       <div class="sx-pal" role="group" aria-label="Montant">${liste.map((c, i) => { const nm = L.SX_NOMS[i + 4 - liste.length] || []; return html`<button type="button" aria-pressed=${m === c} onClick=${() => setM(c)}>${nm[0] && html`<i class="sx-nm">${nm[0]}</i>`}<b>${prixDe({ ...ch, montant: c })}</b><span>${rythmeDe({ ...ch, montant: c })}</span>${nm[1] && html`<small>${nm[1]}</small>`}${c === sugg && html`<em>Suggéré</em>`}</button>`; })}</div>
       <p class="sx-vert">${OK}<span>${mode === 'fois' ? 'Un seul paiement, rien n’est prélevé ensuite. Tu pourras soutenir à nouveau quand tu veux.' : (NATIF ? `Sans engagement : tu l’arrêtes quand tu veux depuis ${NATIF.os === 'ios' ? 'les réglages de ton compte Apple' : 'Google Play'}.` : 'Sans engagement : tu arrêtes quand tu veux, en un clic, depuis « Mon soutien ».')}</span></p>
       <${Avant}/>
+      ${express && html`<form class="sx-f sx-mel" onSubmit=${go2}><label>Ton adresse e-mail<input type="email" autocomplete="email" inputmode="email" required value=${mel} onInput=${x => setMel(x.target.value)} placeholder="toi@exemple.fr"/></label></form>`}
       <button type="button" class="sx-cta" disabled=${occ} onClick=${go2}>${occ ? 'Un instant…' : `Soutenir · ${prixDe(ch)} ${rythmeDe(ch)}`}</button>
-      ${e && html`<p class="sx-err" role="alert">${e}</p>`}
+      ${e && html`<p class="sx-err" role="alert">${e === 'existe' ? html`Tu as déjà un compte avec cet e-mail. <a href="#compte" style="color:inherit;font-weight:700">Connecte-toi</a> pour continuer (ton choix est gardé).` : e}</p>`}
       <p class="sx-rs">${NATIF ? `Paiement par ${NATIF.os === 'ios' ? 'l’App Store' : 'Google Play'}.` : 'Paiement sécurisé sur Embellie, par carte, PayPal ou Apple Pay.'}</p>
       ${NATIF && html`<p class="sx-rs sx-mag">${mode === 'mois' ? `Abonnement mensuel de ${prixDe(ch)}, renouvelé automatiquement chaque mois tant que tu ne l’arrêtes pas, au moins 24${E.NB}h avant la date de renouvellement, depuis ${NATIF.os === 'ios' ? 'les réglages de ton compte Apple (Abonnements)' : 'Google Play (Abonnements)'}. Le paiement est débité sur ton compte ${NATIF.os === 'ios' ? 'Apple' : 'Google'} à la confirmation.` : `Achat unique de ${prixDe(ch)} pour ${ch.mois === 12 ? '1 an' : ch.mois === 3 ? '3 mois' : '1 mois'}, sans renouvellement.`} <a href="#conditions-soutien">Conditions du soutien</a> · <a href="#confidentialite">Confidentialité</a>${NATIF.os === 'ios' ? html` · <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener">Conditions d’utilisation (EULA)</a>` : ''}</p>
       <p class="sx-rs"><button type="button" class="sx-lien" disabled=${occ} onClick=${async () => { setE(null); setOcc(true); try { const x = SOUT.ses(); const Pu = await rcPret(x && x.id); await Pu.restorePurchases(); if (x) { const r = await SOUT.api('/api/soutien', { action: 'synchro-appli' }); if (r.j && r.j.soutien) SOUT.garde({ soutien: r.j.soutien }); } setE(SOUT.actif() ? 'Ton soutien est bien retrouvé : merci !' : x ? 'Aucun achat à restaurer sur ce compte.' : 'Connecte-toi d’abord à ton compte pour retrouver ton soutien.'); } catch (er) { setE('La vérification n’a pas abouti. Réessaie dans un instant.'); } setOcc(false); }}>Restaurer mes achats</button></p>`}
-      ${!SOUT.ses() && html`<p class="sx-rs">Tu créeras ton compte juste après : ton e-mail et un mot de passe, pour retrouver ton soutien sur tous tes appareils.</p>`}</main>`; };
+      ${!SOUT.ses() && (NATIF ? html`<p class="sx-rs">Tu créeras ton compte juste après : ton e-mail et un mot de passe, pour retrouver ton soutien sur tous tes appareils.</p>`
+        : html`<p class="sx-rs">Ton e-mail sert à ton reçu et à retrouver ton soutien. Tu choisiras ton mot de passe juste après le paiement. Déjà un compte ? <a href="#compte" onClick=${() => keep('sx-ong', { onglet: 'connexion', email: mel.trim() })}>Connecte-toi</a></p>`)}</main>`; };
 };
 
 // ---------- #soutien-paiement (site seulement : carte dans notre page, PayPal, Apple Pay) ----------
@@ -303,8 +324,9 @@ P['conditions-soutien'] = E => { const L = lib(E); const { html, useEffect } = L
 // ---------- #compte (connexion, création, mot de passe oublié, nouveau mot de passe) ----------
 P.compte = E => { const L = lib(E); const { html, useState, useEffect, SOUT, go, mem, keep, err, payer, PERSO } = L;
   return function Compte({ jeton }) { E.useSout();
-    const [onglet, setOng] = useState(jeton ? 'nouveau' : mem('sx-choix', null) ? 'inscription' : 'connexion');
-    const [email, setEmail] = useState(''), [mdp, setMdp] = useState(''), [voir, setVoir] = useState(false), [occ, setOcc] = useState(false), [e, setE] = useState(null), [ok, setOk] = useState(null);
+    const [o0] = useState(() => { const o = mem('sx-ong', null); keep('sx-ong', null); return o || {}; });
+    const [onglet, setOng] = useState(jeton ? 'nouveau' : o0.onglet || (mem('sx-choix', null) ? 'inscription' : 'connexion'));
+    const [email, setEmail] = useState(o0.email || ''), [mdp, setMdp] = useState(''), [voir, setVoir] = useState(false), [occ, setOcc] = useState(false), [e, setE] = useState(null), [ok, setOk] = useState(null);
     useEffect(() => { document.title = 'Mon compte Embellie'; if (SOUT.ses() && !jeton) go('mon-soutien', true); }, []);
     // 22/12 : à la connexion sur un 2e appareil, l'achat choisi était relancé alors que la personne soutenait déjà (35 € redemandés) : on relit d'abord
     // l'état du soutien ; s'il est actif, le choix est oublié et rien n'est acheté (un compte tout juste créé n'a pas encore de soutien)
@@ -349,6 +371,7 @@ P['mon-soutien'] = E => { const L = lib(E); const { html, useState, useEffect, S
       : html`<p class="sx-in">${s.statut && s.statut !== 'aucun' ? 'Ton soutien est terminé, merci encore ! Si tu veux redonner un coup de main, voilà ce que ça change :' : 'Bienvenue ! Embellie reste gratuit, avec ou sans soutien. Si tu veux donner un coup de main, voilà ce que ça change :'}</p><${L.Avant}/>
         <a class="sx-cta" href="#soutenir">Soutenir Embellie, dès ${eur(L.MOIS[0])}</a><p class="sx-rs">Chaque mois ou une seule fois. Sans engagement.</p><p style="text-align:center;margin-top:6px"><a class="sx-lien" href="#">Retour à ma météo</a></p>`;
     return html`<main class="sx-pg"><${L.Tete} ic=${SX_COEUR}>${s.actif || (s.statut && s.statut !== 'aucun') ? 'Mon soutien' : 'Ton compte est prêt'}</${L.Tete}>${carte}
+      ${L.mem('sx-mdpc', null) && html`<${L.MdpPremier} fin=${() => setOk('Mot de passe enregistré.')}/>`}
       ${s.actif && !appli && s.renouvele && html`<div class="sx-bloc"><p>Mon soutien</p><div class="sx-lst">
         <a href="#soutenir" onClick=${() => keep('sx-choix', { formule: s.formule, montant: s.montant, mois: s.periode_mois })}>Changer de montant<span>Le nouveau montant s’applique au prochain paiement</span></a></div></div>`}
       ${s.actif && !appli && !s.renouvele && html`<div class="sx-bloc"><div class="sx-lst"><a href="#soutenir" onClick=${() => keep('sx-choix', { formule: 'mensuel', montant: s.montant && s.periode_mois === 1 ? s.montant : 350, mois: 1 })}>Soutenir à nouveau<span>Chaque mois ou une seule fois</span></a></div></div>`}
@@ -377,8 +400,9 @@ P['soutien-merci'] = E => { const L = lib(E); const { html, useState, useEffect,
     if (!fini) return html`<main class="sx-pg"><${L.Tete} ic=${SX_COEUR}>On vérifie ton paiement</${L.Tete}><p class="sx-att"><i aria-hidden="true"/>Quelques secondes…</p></main>`;
     if (!s.actif) return html`<main class="sx-pg"><${L.Tete} ic=${SX_COEUR}>Le paiement n’a pas abouti</${L.Tete}><p class="sx-in">Rien n’a été prélevé${s.statut === 'en_attente' ? ' pour l’instant : si tu as bien payé, ton soutien apparaîtra dans quelques minutes dans « Mon soutien »' : ''}.</p><p style="margin-top:20px"><a class="sx-cta" href="#soutenir">Réessayer</a></p><p style="margin-top:10px"><a class="sx-cta sec" href="#mon-soutien">Mon soutien</a></p></main>`;
     try { window.adsbygoogle = window.adsbygoogle || []; window.adsbygoogle.pauseAdRequests = 1; document.querySelectorAll('ins.adsbygoogle, .google-auto-placed').forEach(el => el.remove()); } catch (e) {}
+    const mdpc = !!L.mem('sx-mdpc', null);
     return html`<main class="sx-pg"><${L.Tete} ic=${SX_COEUR}>Merci, tu fais grandir Embellie${E.NB}!</${L.Tete}>
-      <p class="sx-in">Ton soutien${s.montant ? ' de ' + eur(s.montant) + (s.formule === 'mensuel' ? ' par mois' : s.formule === 'annuel' ? ' par an' : '') : ''} est actif${s.renouvele ? '' : ' jusqu’au ' + dateL(s.jusqu_au)}. La pub a disparu, et l’accueil personnalisable arrive bientôt : on te prévient dès qu’il est prêt. Sur tes autres appareils, connecte-toi avec ton e-mail et ton mot de passe.</p>
-      <${Avant}/><p><a class="sx-cta" href="#" onClick=${e => { e.preventDefault(); if (!(E.fermeSoutien && E.fermeSoutien())) E.go(''); }}>Retour à la météo</a></p><p style="margin-top:10px;text-align:center"><a class="sx-lk" href="#mon-soutien">Gérer mon soutien</a></p></main>`; };
+      <p class="sx-in">Ton soutien${s.montant ? ' de ' + eur(s.montant) + (s.formule === 'mensuel' ? ' par mois' : s.formule === 'annuel' ? ' par an' : '') : ''} est actif${s.renouvele ? '' : ' jusqu’au ' + dateL(s.jusqu_au)}. La pub a disparu, et l’accueil personnalisable arrive bientôt : on te prévient dès qu’il est prêt.${mdpc ? '' : ' Sur tes autres appareils, connecte-toi avec ton e-mail et ton mot de passe.'}</p>
+      ${mdpc ? html`<${L.MdpPremier} fin=${() => setN(x => x + 1)}/>` : html`<${Avant}/>`}<p style=${mdpc ? 'margin-top:18px' : ''}><a class=${'sx-cta' + (mdpc ? ' sec' : '')} href="#" onClick=${e => { e.preventDefault(); if (!(E.fermeSoutien && E.fermeSoutien())) E.go(''); }}>Retour à la météo</a></p><p style="margin-top:10px;text-align:center"><a class="sx-lk" href="#mon-soutien">Gérer mon soutien</a></p></main>`; };
 };
 })();
