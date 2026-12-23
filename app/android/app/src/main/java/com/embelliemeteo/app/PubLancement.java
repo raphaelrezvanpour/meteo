@@ -196,7 +196,7 @@ final class PubLancement {
                 note("pas de pub : " + non);
                 return;
             }
-            final int attente = Math.max(1500, Math.min(6000, p.getInt("attente", 3500)));
+            final int attente = Math.max(1500, Math.min(8000, p.getInt("attente", 3500)));
             // accord publicitaire : celui de la dernière ouverture, relu par Google (le site le revérifie ensuite comme avant)
             ConsentInformation accord = UserMessagingPlatform.getConsentInformation(a.getApplicationContext());
             accord.requestConsentInfoUpdate(a, new ConsentRequestParameters.Builder().build(), () -> {}, e -> {});

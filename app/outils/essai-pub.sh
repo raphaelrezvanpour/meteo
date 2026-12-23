@@ -7,7 +7,7 @@
 #  C, D. lancements avec 3,5 s d'attente : la pub arrive à temps (montrée par-dessus le logo) ou non (le logo s'efface, pub abandonnée) ;
 #  E. ouverture par le widget : pas de pub ;
 #  F. temps d'attente très court (1,5 s) : le logo s'efface à 1,5 s ;
-#  G. temps d'attente long (6 s) : la pub de test doit s'afficher, puis se fermer sur la page ;
+#  G. temps d'attente long (8 s) : la pub de test doit s'afficher, puis se fermer sur la page ;
 #  H. relancement aussitôt : pas de pub (une pub vient d'être vue, et déjà une aujourd'hui).
 set -u
 P=com.embelliemeteo.app
@@ -49,9 +49,9 @@ sleep 5; photo e-widget-5s; arrete
 note "F. attente très courte (1,5 s)"
 regle 1500; lance; sleep 1; photo f1-1s; sleep 1.5; photo f2-3s; sleep 4; photo f3-7s; arrete
 
-note "G. attente longue (6 s, le maximum) : la pub de test doit s'afficher par-dessus le logo"
-regle 6000; lance
-sleep 1; photo g1-1s; sleep 1; photo g2-2s; sleep 1; photo g3-3s; sleep 1; photo g4-4s; sleep 1; photo g5-5s; sleep 1.5; photo g6-7s; sleep 3; photo g7-10s
+note "G. attente longue (8 s, le maximum) : la pub de test doit s'afficher par-dessus le logo"
+regle 8000; lance
+sleep 2; photo g1-2s; sleep 2; photo g2-4s; sleep 1.5; photo g3-6s; sleep 1.5; photo g4-8s; sleep 2; photo g5-10s; sleep 3; photo g6-13s
 timeout 10 adb shell input keyevent BACK; sleep 3; photo g8-apres-fermeture
 timeout 20 adb shell run-as $P cat shared_prefs/embellie_pub.xml > $S/g-reglage-apres.xml 2>&1
 arrete
