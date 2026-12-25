@@ -1,0 +1,232 @@
+/home/runner/work/meteo/meteo/outils/neige.py:335: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  aujourdhui = dt.date.fromisoformat(os.environ['NEIGE_DATE']) if os.environ.get('NEIGE_DATE') else dt.datetime.utcnow().date()
+[   0.5 s] dernier jour IMS : 2026-12-25 classes {0: 258403, 1: 498988, 2: 186954, 3: 19482, 4: 84749}
+[   0.5 s] grille IMS (cache) : {'lon0': 100, 'fl': 0, 'mi': 1, 'cell': 23.684997, 'n': 1024}
+[   0.6 s] série : 420 jours gardés, 0 à calculer
+[   0.7 s] années passées (cache) : 28
+[   0.8 s] Rutgers (wkcov.nhland.txt) : 3102 semaines, (1966, 40) → (2026, 48) ; exemple de ligne : '1966  40  15187919'
+[   0.8 s] coefficients IMS → Rutgers : {'nh': 1.22, 'nh_gl': 1.046} {'nh': 56, 'nh_gl': 56}
+/home/runner/work/meteo/meteo/outils/neige.py:451: RuntimeWarning: Mean of empty slice
+  clim = np.nanmean(M, axis=0) if len(M) else None
+[   0.8 s] surface du 2026-12-25 : 46.16 M km² (brut 44.11, coef 1.046, base nh_gl) ; écart 0.2872962975204558 ; hier -527348.1993631138 ; semaine -791110.2019223225 ; rang 21/61 (grande)
+[   0.9 s] nouveauté : {'sens': 'recule', 'aire': 112443.7475452062, 'la': 52.966407516230916, 'lo': 33.768962397814164, 'lieu': 'l’Ukraine'}
+/home/runner/work/meteo/meteo/outils/neige.py:559: RuntimeWarning: All-NaN slice encountered
+  rec = np.nanmin(Mh, axis=0); recmax = np.nanmax(Mh, axis=0)
+[   7.5 s] valeurs pour le zoom : 259 Ko
+[   7.5 s] cartes : 52 Ko et 100 Ko
+[  12.5 s] animation : 30 images, 1064 Ko
+[  14.6 s] GMASI : 2026-12-24 GMASI-Snowice-2km_v1r1_blend_s202612240000000_e202612242359599_c202612250217519.nc
+[  16.7 s]   GMASI DaysSinceLastUpdate (9000, 18000) int16 {'_Netcdf4Coordinates': [0, 1], 'long_name': 'Days Since Last Update', 'coordinates': 'Latitude Longitude', 'Description': 'Number of days since the state of the grid cell was last updated'}
+[  16.7 s]   GMASI IceAreaExtentNorthernHemisphere () float32 {'long_name': 'Ice Area Extent Northern Hemisphere', 'Units': 'km2'}
+[  16.7 s]   GMASI IceAreaExtentSouthernHemisphere () float32 {'long_name': 'Ice Area Extent Southern Hemisphere', 'Units': 'km2'}
+[  16.7 s]   GMASI Latitude (9000,) float32 {'_Netcdf4Coordinates': [0], 'CLASS': 'DIMENSION_SCALE', 'NAME': 'Latitude', '_Netcdf4Dimid': 0, 'standard_name': 'latitude', 'units': 'degrees_north'}
+[  16.7 s]   GMASI Longitude (18000,) float32 {'_Netcdf4Coordinates': [1], 'CLASS': 'DIMENSION_SCALE', 'NAME': 'Longitude', '_Netcdf4Dimid': 1, 'standard_name': 'longitude', 'units': 'degrees_east'}
+[  16.7 s]   GMASI QualityFlag (9000, 18000) int8 {'_Netcdf4Coordinates': [0, 1], 'long_name': 'Quality Flag', 'coordinates': 'Latitude Longitude', 'flag_values': [0, 1, 2, 3, 4, 9], 'flag_meanings': 'Highest_confidence High_confidence Moderate_confidence Low_confidence Very_low_confidence Undetermined'}
+[  16.7 s]   GMASI SnowAreaExtentAustraliaNZ () float32 {'long_name': 'Snow Area Extent AustraliaNZ', 'Units': 'km2'}
+[  16.7 s]   GMASI SnowAreaExtentEurasia () float32 {'long_name': 'Snow Area Extent Eurasia', 'Units': 'km2'}
+[  16.7 s]   GMASI SnowAreaExtentNorthAmerica () float32 {'long_name': 'Snow Area Extent North America', 'Units': 'km2'}
+[  16.7 s]   GMASI SnowAreaExtentNorthernHemisphere () float32 {'long_name': 'Snow Area Extent Northern Hemisphere', 'Units': 'km2'}
+[  16.7 s]   GMASI SnowAreaExtentSouthAmerica () float32 {'long_name': 'Snow Area Extent South America', 'Units': 'km2'}
+[  16.7 s]   GMASI SnowAreaExtentSouthernAfrica () float32 {'long_name': 'Snow Area Extent Southern Africa', 'Units': 'km2'}
+[  16.7 s]   GMASI SnowAreaExtentSouthernHemisphere () float32 {'long_name': 'Snow Area Extent Southern Hemisphere', 'Units': 'km2'}
+[  16.7 s]   GMASI SnowIceMap (9000, 18000) int8 {'_Netcdf4Coordinates': [0, 1], 'long_name': 'Snow Ice Map', 'coordinates': 'Latitude Longitude', 'Description': 'Binary snow and ice cover map', 'flag_values': [0, 1, 2, 3, 100, 110], 'flag_meanings': 'Open_water Land-no_snow Snow_cover_on_land Ice_on_water Undetermined_over_land Undetermined_over_water'}
+[  16.7 s]   GMASI quality_information () |S1 {'long_name': 'total_number_retrievals, percentage_optimal_retrievals, percentage_sub_optimal_retrievals, percentage_bad_retrievals, percentage_unprocessed_retrievals', 'total_number_retrievals': [162000000], 'percentage_optimal_retrievals': [99.75160217285156], 'percentage_sub_optimal_retrievals': [0.24839814007282257], 'percentage_unprocessed_retrievals': [0.0], 'percentage_bad_retrievals': [0.0
+[  17.0 s] GMASI grille : SnowIceMap (9000, 18000) valeurs {0: 1835785, 1: 428863, 2: 699056, 3: 343888} attributs {'_Netcdf4Coordinates': [0, 1], 'long_name': 'Snow Ice Map', 'coordinates': 'Latitude Longitude', 'Description': 'Binary snow and ice cover map', 'flag_values': [0, 1, 2, 3, 100, 110], 'flag_meanings': 'Open_water Land-no_snow Snow_cover_on_land Ice_on_water Undetermined_over_land Undetermined_over_water'}
+[  17.0 s] GMASI légende : {0: 'open_water', 1: 'land-no_snow', 2: 'snow_cover_on_land', 3: 'ice_on_water', 100: 'undetermined_over_land', 110: 'undetermined_over_water'} → neige [2] glace [3] eau [0, 110]
+[  17.0 s] GMASI : nord en haut [89.99 89.97]
+[  17.2 s] GMASI surfaces publiées : {'sh': 69674, 'am_sud': 65057, 'afrique': 4, 'australie_nz': 1615, 'nh': 42870080} ; calcul Embellie hors Antarctique 70042 régions [{'id': 'andes', 'nom': 'Andes et Patagonie', 'v': 66765}, {'id': 'afrique', 'nom': 'Afrique australe', 'v': 4}, {'id': 'australie', 'nom': 'Australie', 'v': 0}, {'id': 'nz', 'nom': 'Nouvelle-Zélande', 'v': 1610}]
+[  17.5 s] hémisphère Sud : {'nom': 'Hémisphère Sud', 'date': '2026-12-24', 'v': 69674, 'unite': 'km²', 'base': 'terres hors Antarctique', 'calcul': 'noaa', 'd': 4259, 's': -8073, 'regions': [{'id': 'am_sud', 'nom': 'Amérique du Sud', 'v': 65057}, {'id': 'afrique', 'nom': 'Afrique australe', 'v': 4}, {'id': 'australie_nz', 'nom': 'Australie et Nouvelle-Zélande', 'v': 1615}], 'calc_embellie': {'v': 70042, 'regions': [{'id': 'andes', 'nom': 'Andes et Patagonie', 'v': 66765}, {'id': 'afrique', 'nom': 'Afrique australe', 'v': 4}, {'id': 'australie', 'nom': 'Australie', 'v': 0}, {'id': 'nz', 'nom': 'Nouvelle-Zélande', 'v': 1610}]}, 'src': 'NOAA GMASI 2 km', 'fichier': 'GMASI-Snowice-2km_v1r1_blend_s202612240000000_e202612242359599_c202612250217519.nc', 'carte': 'S.webp', 'carte_hd': 'S_hd.webp'}
+[  17.6 s] Météo-France (bra.json) : 2026-12-25T22:03Z 35 massifs, 131 stations
+[  18.9 s] SLF IMIS : 207 stations, 1072 mesures journalières ; exemple [{'station_code': 'ADE2', 'measure_date': '2026-12-25T00:00:00', 'HS': 76.0, 'HN_1D': 4.3}] [{'code': 'DAV2', 'label': 'Bärentälli', 'lon': 9.8194108372, 'lat': 46.6988884749, 'elevation': 2558.0, 'country_code': 'CH', 'canton_code': 'GR', 'type': 'SNOW_FLAT'}]
+[  47.3 s]    https://measurement-api.slf.ch/public/api/study-plot/station/7LD0/measurements : HTTP 404
+[  61.9 s]    https://measurement-api.slf.ch/public/api/study-plot/station/5KU0/measurements : HTTP 404
+[  82.3 s]    https://measurement-api.slf.ch/public/api/study-plot/station/6BE0/measurements : HTTP 404
+[  86.4 s] SLF : 230 stations gardées (dont 97 parcelles d’observation)
+[  86.8 s] ECCC stations : exemple de propriétés ['CLIMATE_IDENTIFIER', 'COUNTRY', 'DISPLAY_CODE', 'DLY_FIRST_DATE', 'DLY_LAST_DATE', 'ELEVATION', 'ENG_PROV_NAME', 'ENG_STN_OPERATOR_ACRONYM', 'ENG_STN_OPERATOR_NAME', 'FIRST_DATE', 'FRE_PROV_NAME', 'FRE_STN_OPERATOR_ACRONYM', 'FRE_STN_OPERATOR_NAME', 'HAS_HOURLY_DATA', 'HAS_MONTHLY_SUMMARY', 'HAS_NORMALS_DATA', 'HLY_FIRST_DATE', 'HLY_LAST_DATE', 'LAST_DATE', 'LATITUDE', 'LONGITUDE', 'MLY_FIRST_DATE', 'MLY_LAST_DATE', 'NORMAL_CODE', 'PROV_STATE_TERR_CODE', 'PUBLICATION_CODE', 'STATION_NAME', 'STATION_TYPE', 'STN_ID', 'TC_IDENTIFIER', 'TIMEZONE', 'WMO_IDENTIFIER']
+[  86.8 s] ECCC : altitude connue pour 2196 stations sur 2253
+[  87.9 s] ECCC QC : 8240 relevés ; exemple [{'id': '7053250.2026.12.18', 'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [-61.77805556, 47.425]}, 'properties': {'STATION_NAME': 'ILES DE LA MADELEINE', 'CLIMATE_IDENTIFIER': '7053250', 'LOCAL_DATE': '2026-12-18 00:00:00', 'SNOW_ON_GROUND': None}}]
+[  88.4 s] ECCC NB : 1816 relevés ; exemple [{'id': '8101002.2026.12.18', 'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [-65.50473277777778, 46.993075]}, 'properties': {'STATION_NAME': 'MIRAMICHI SNOW', 'CLIMATE_IDENTIFIER': '8101002', 'LOCAL_DATE': '2026-12-18 00:00:00', 'SNOW_ON_GROUND': None}}]
+[  88.4 s] ECCC : 79 stations avec la neige au sol
+[  88.4 s] grille IMS : [('europe', 110, 117), ('quebec', 101, 90), ('maghreb', 119, 79)] ; masques 7 jours
+[  88.4 s] montagnes.json écrit (127 Ko)
+[  89.5 s] IFS : run 2026-12-25 12:00:00
+[ 103.1 s] épaisseur : IFS 2026-12-25T12Z 11 jours ; vérif {'tout': {'n': 438, 'ecart_moyen': 33.0, 'biais': 12.0, 'obs_moy': 42.0, 'mod_moy': 55.0}, 'moins de 1 000 m': {'n': 139, 'ecart_moyen': 10.0, 'biais': 3.0, 'obs_moy': 5.0, 'mod_moy': 8.0}, '1 000 à 2 000 m': {'n': 151, 'ecart_moyen': 40.0, 'biais': 21.0, 'obs_moy': 41.0, 'mod_moy': 61.0}, '2 000 m et plus': {'n': 148, 'ecart_moyen': 47.0, 'biais': 12.0, 'obs_moy': 79.0, 'mod_moy': 92.0}}
+[ 110.3 s] épaisseur : ICON-D2 2026-12-25T21:00 1485 x 1262 px ; vérif {'tout': {'n': 344, 'ecart_moyen': 22.0, 'biais': 4.0, 'obs_moy': 51.0, 'mod_moy': 54.0}, 'moins de 1 000 m': {'n': 55, 'ecart_moyen': 0.0, 'biais': 0.0, 'obs_moy': 0.0, 'mod_moy': 0.0}, '1 000 à 2 000 m': {'n': 145, 'ecart_moyen': 26.0, 'biais': 0.0, 'obs_moy': 41.0, 'mod_moy': 41.0}, '2 000 m et plus': {'n': 144, 'ecart_moyen': 27.0, 'biais': 8.0, 'obs_moy': 80.0, 'mod_moy': 88.0}}
+[ 128.9 s] carte France : 0 cm non crédibles écartés : ['Gurtnellen', 'Engelberg', 'Lauterbrunnen', 'Wengen', 'Sörenberg']
+[ 128.9 s] carte France : bulletins 35 massifs ( 2026-12-25 ) ; mesures 265 ; part bulletin 0.049
+[ 135.0 s] carte France : 2800 x 2553 ; sources ['Bulletins d’avalanche Météo-France (enneigement par massif)', 'DWD ICON-D2 2,2 km', 'DWD ICON-EU 6,5 km'] ; pixels enneigés 586965
+[ 140.1 s] neige fraîche : runs [('icon-d2', '2026-12-25T21Z'), ('icon-eu', '2026-12-25T18Z'), ('ifs', '2026-12-25T12Z')]
+[ 143.6 s]    icon-d2 : grille ico
+[ 149.1 s] neige fraîche : icon-d2 17/17 échéances lues (14 s)
+[ 152.2 s]    icon-eu : grille ico
+[ 158.0 s] neige fraîche : icon-eu 17/17 échéances lues (23 s)
+[ 160.3 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-72h-oper-fc.index : HTTP 503
+[ 160.3 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-60h-oper-fc.index : HTTP 503
+[ 160.3 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-66h-oper-fc.index : HTTP 503
+[ 161.6 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-90h-oper-fc.index : HTTP 503
+[ 166.2 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-102h-oper-fc.index : HTTP 503
+[ 166.2 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-108h-oper-fc.index : HTTP 503
+[ 166.8 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-126h-oper-fc.index : HTTP 503
+[ 167.0 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-132h-oper-fc.index : HTTP 503
+[ 171.3 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-138h-oper-fc.index : HTTP 503
+[ 171.4 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-144h-oper-fc.index : HTTP 503
+[ 171.7 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-162h-oper-fc.index : HTTP 503
+[ 172.0 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-168h-oper-fc.index : HTTP 503
+[ 174.3 s]    ifs : 352 champs en 218 requêtes
+[ 176.6 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-54h-oper-fc.grib2 : HTTP 503
+[ 176.6 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-54h-oper-fc.grib2 : HTTP 503
+[ 176.6 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-54h-oper-fc.grib2 : HTTP 503
+[ 176.6 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-54h-oper-fc.grib2 : HTTP 503
+[ 176.6 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-54h-oper-fc.grib2 : HTTP 503
+[ 182.1 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-54h-oper-fc.grib2 : HTTP 503
+[ 182.1 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-54h-oper-fc.grib2 : HTTP 503
+[ 182.1 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-54h-oper-fc.grib2 : HTTP 503
+[ 182.4 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-54h-oper-fc.grib2 : HTTP 503
+[ 182.9 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-54h-oper-fc.grib2 : HTTP 503
+[ 187.5 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-54h-oper-fc.grib2 : HTTP 503
+[ 187.6 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-60h-oper-fc.grib2 : HTTP 503
+[ 187.6 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-60h-oper-fc.grib2 : HTTP 503
+[ 188.5 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-60h-oper-fc.grib2 : HTTP 503
+[ 189.1 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-60h-oper-fc.grib2 : HTTP 503
+[ 192.0 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-60h-oper-fc.grib2 : HTTP 503
+[ 193.1 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-60h-oper-fc.grib2 : HTTP 503
+[ 193.9 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-60h-oper-fc.grib2 : HTTP 503
+[ 195.1 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-66h-oper-fc.grib2 : HTTP 503
+[ 195.3 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-66h-oper-fc.grib2 : HTTP 503
+[ 197.9 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-66h-oper-fc.grib2 : HTTP 503
+[ 200.1 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-66h-oper-fc.grib2 : HTTP 503
+[ 200.6 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-66h-oper-fc.grib2 : HTTP 503
+[ 202.9 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-72h-oper-fc.grib2 : HTTP 503
+[ 203.5 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-72h-oper-fc.grib2 : HTTP 503
+[ 207.1 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-72h-oper-fc.grib2 : HTTP 503
+[ 207.9 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-72h-oper-fc.grib2 : HTTP 503
+[ 209.6 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-72h-oper-fc.grib2 : HTTP 503
+[ 211.8 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-72h-oper-fc.grib2 : HTTP 503
+[ 214.0 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-72h-oper-fc.grib2 : HTTP 503
+[ 214.9 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-78h-oper-fc.grib2 : HTTP 503
+[ 216.3 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-78h-oper-fc.grib2 : HTTP 503
+[ 218.1 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-78h-oper-fc.grib2 : HTTP 503
+[ 218.9 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-78h-oper-fc.grib2 : HTTP 503
+[ 220.4 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-78h-oper-fc.grib2 : HTTP 503
+[ 221.6 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-78h-oper-fc.grib2 : HTTP 503
+[ 222.4 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-84h-oper-fc.grib2 : HTTP 503
+[ 224.4 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-84h-oper-fc.grib2 : HTTP 503
+[ 226.9 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-84h-oper-fc.grib2 : HTTP 503
+[ 227.9 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-84h-oper-fc.grib2 : HTTP 503
+[ 230.4 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-84h-oper-fc.grib2 : HTTP 503
+[ 231.1 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-84h-oper-fc.grib2 : HTTP 503
+[ 231.4 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-90h-oper-fc.grib2 : HTTP 503
+[ 231.9 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-90h-oper-fc.grib2 : HTTP 503
+[ 234.1 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-90h-oper-fc.grib2 : HTTP 503
+[ 235.2 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-90h-oper-fc.grib2 : HTTP 503
+[ 236.4 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-90h-oper-fc.grib2 : HTTP 503
+[ 236.6 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-90h-oper-fc.grib2 : HTTP 503
+[ 237.6 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-90h-oper-fc.grib2 : HTTP 503
+[ 239.1 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-90h-oper-fc.grib2 : HTTP 503
+[ 240.4 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-96h-oper-fc.grib2 : HTTP 503
+[ 241.1 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-96h-oper-fc.grib2 : HTTP 503
+[ 242.2 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-96h-oper-fc.grib2 : HTTP 503
+[ 243.2 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-96h-oper-fc.grib2 : HTTP 503
+[ 245.9 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-96h-oper-fc.grib2 : HTTP 503
+[ 246.1 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-96h-oper-fc.grib2 : HTTP 503
+[ 246.7 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-96h-oper-fc.grib2 : HTTP 503
+[ 247.2 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-96h-oper-fc.grib2 : HTTP 503
+[ 248.2 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-96h-oper-fc.grib2 : HTTP 503
+[ 251.7 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-102h-oper-fc.grib2 : HTTP 503
+[ 251.9 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-102h-oper-fc.grib2 : HTTP 503
+[ 251.9 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-102h-oper-fc.grib2 : HTTP 503
+[ 252.6 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-102h-oper-fc.grib2 : HTTP 503
+[ 253.8 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-102h-oper-fc.grib2 : HTTP 503
+[ 257.9 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-102h-oper-fc.grib2 : HTTP 503
+[ 258.1 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-108h-oper-fc.grib2 : HTTP 503
+[ 259.4 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-108h-oper-fc.grib2 : HTTP 503
+[ 259.5 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-108h-oper-fc.grib2 : HTTP 503
+[ 261.0 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-108h-oper-fc.grib2 : HTTP 503
+[ 263.2 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-108h-oper-fc.grib2 : HTTP 503
+[ 264.5 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-114h-oper-fc.grib2 : HTTP 503
+[ 265.8 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-114h-oper-fc.grib2 : HTTP 503
+[ 267.5 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-114h-oper-fc.grib2 : HTTP 503
+[ 269.2 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-114h-oper-fc.grib2 : HTTP 503
+[ 269.9 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-114h-oper-fc.grib2 : HTTP 503
+[ 270.6 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-114h-oper-fc.grib2 : HTTP 503
+[ 273.2 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-114h-oper-fc.grib2 : HTTP 503
+[ 275.6 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-120h-oper-fc.grib2 : HTTP 503
+[ 277.4 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-120h-oper-fc.grib2 : HTTP 503
+[ 277.8 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-120h-oper-fc.grib2 : HTTP 503
+[ 279.6 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-126h-oper-fc.grib2 : HTTP 503
+[ 279.7 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-126h-oper-fc.grib2 : HTTP 503
+[ 282.8 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-126h-oper-fc.grib2 : HTTP 503
+[ 283.0 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-126h-oper-fc.grib2 : HTTP 503
+[ 285.0 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-126h-oper-fc.grib2 : HTTP 503
+[ 285.8 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-126h-oper-fc.grib2 : HTTP 503
+[ 286.2 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-126h-oper-fc.grib2 : HTTP 503
+[ 289.1 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-126h-oper-fc.grib2 : HTTP 503
+[ 289.9 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-132h-oper-fc.grib2 : HTTP 503
+[ 290.9 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-132h-oper-fc.grib2 : HTTP 503
+[ 294.7 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-132h-oper-fc.grib2 : HTTP 503
+[ 294.7 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-132h-oper-fc.grib2 : HTTP 503
+[ 294.7 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-132h-oper-fc.grib2 : HTTP 503
+[ 295.3 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-132h-oper-fc.grib2 : HTTP 503
+[ 295.6 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-132h-oper-fc.grib2 : HTTP 503
+[ 299.8 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-132h-oper-fc.grib2 : HTTP 503
+[ 299.9 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-138h-oper-fc.grib2 : HTTP 503
+[ 300.1 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-138h-oper-fc.grib2 : HTTP 503
+[ 300.4 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-138h-oper-fc.grib2 : HTTP 503
+[ 300.4 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-138h-oper-fc.grib2 : HTTP 503
+[ 304.6 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-138h-oper-fc.grib2 : HTTP 503
+[ 304.7 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-138h-oper-fc.grib2 : HTTP 503
+[ 305.4 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-144h-oper-fc.grib2 : HTTP 503
+[ 305.7 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-144h-oper-fc.grib2 : HTTP 503
+[ 306.2 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-144h-oper-fc.grib2 : HTTP 503
+[ 310.4 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-144h-oper-fc.grib2 : HTTP 503
+[ 310.6 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-144h-oper-fc.grib2 : HTTP 503
+[ 310.9 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-144h-oper-fc.grib2 : HTTP 503
+[ 310.9 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-144h-oper-fc.grib2 : HTTP 503
+[ 311.8 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-144h-oper-fc.grib2 : HTTP 503
+[ 314.9 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-150h-oper-fc.grib2 : HTTP 503
+[ 316.3 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-150h-oper-fc.grib2 : HTTP 503
+[ 316.3 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-150h-oper-fc.grib2 : HTTP 503
+[ 317.7 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-150h-oper-fc.grib2 : HTTP 503
+[ 318.1 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-150h-oper-fc.grib2 : HTTP 503
+[ 321.6 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-156h-oper-fc.grib2 : HTTP 503
+[ 322.2 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-156h-oper-fc.grib2 : HTTP 503
+[ 322.3 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-156h-oper-fc.grib2 : HTTP 503
+[ 323.3 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-156h-oper-fc.grib2 : HTTP 503
+[ 327.0 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-162h-oper-fc.grib2 : HTTP 503
+[ 328.9 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-162h-oper-fc.grib2 : HTTP 503
+[ 330.3 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-162h-oper-fc.grib2 : HTTP 503
+[ 332.1 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-162h-oper-fc.grib2 : HTTP 503
+[ 332.8 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-162h-oper-fc.grib2 : HTTP 503
+[ 336.0 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-168h-oper-fc.grib2 : HTTP 503
+[ 336.8 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-168h-oper-fc.grib2 : HTTP 503
+[ 339.2 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-174h-oper-fc.grib2 : HTTP 503
+[ 340.4 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-174h-oper-fc.grib2 : HTTP 503
+[ 341.4 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-174h-oper-fc.grib2 : HTTP 503
+[ 346.8 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-174h-oper-fc.grib2 : HTTP 503
+[ 347.7 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-174h-oper-fc.grib2 : HTTP 503
+[ 350.4 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-174h-oper-fc.grib2 : HTTP 503
+[ 353.2 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-174h-oper-fc.grib2 : HTTP 503
+[ 354.5 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-180h-oper-fc.grib2 : HTTP 503
+[ 354.6 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-180h-oper-fc.grib2 : HTTP 503
+[ 357.2 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-180h-oper-fc.grib2 : HTTP 503
+[ 357.2 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-180h-oper-fc.grib2 : HTTP 503
+[ 358.3 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-180h-oper-fc.grib2 : HTTP 503
+[ 360.1 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261225/12z/ifs/0p25/oper/20261225120000-180h-oper-fc.grib2 : HTTP 503
+[ 362.8 s] neige fraîche : ifs 22/22 échéances lues (228 s)
+[ 362.8 s]    icon-d2 : limite absente 36% (médiane 2237 m) ; 0 °C absent 34% (médiane 3660 m)
+[ 362.8 s]    icon-eu : limite absente 3% (médiane 2185 m) ; 0 °C absent 0% (médiane 3691 m)
+[ 362.9 s]    ifs : limite absente 0% (médiane 1372 m) ; 0 °C absent 0% (médiane 2049 m)
+[ 375.8 s] neige fraîche : cumul calculé (13 s pour 42 tranches de 3 ou 6 h)
+[ 442.1 s] neige fraîche : 7 jours, max [0, 23, 23, 23, 29, 65, 85] cm, 6905 Ko d'images, 307 s au total
+[ 448.0 s] soleil : runs [('icon-d2', '2026-12-25T21Z', 160203, 'échéances 0…48 (49)'), ('icon-eu', '2026-12-25T18Z', 28397, 'échéances 0…120 (121)'), ('ifs', '2026-12-25T12Z', 2747, 'échéances 0…240 (65)')]
+[ 448.0 s] soleil : plan {1: ['icon-d2', 'icon-eu'], 2: ['icon-eu'], 3: ['icon-eu'], 4: ['icon-eu'], 5: ['ifs'], 6: ['ifs'], 7: ['ifs']} ; jours couverts {'icon-d2': [1, 2], 'icon-eu': [1, 2, 3, 4, 5], 'ifs': [1, 2, 3, 4, 5, 6, 7]}
+[ 458.9 s] soleil : 67/67 échéances lues (17 s), icon-d2 11, icon-eu 44, ifs 12
+[ 470.5 s] soleil : 2026-12-26 (icon-d2+icon-eu) mer de nuages [('Jura', 600)] ; au-dessus de 1 000 m [('Alpes du Nord', 7.5), ('Alpes du Sud', 7.7), ('Pyrénées', 8.0), ('Massif central', 7.7), ('Jura', 7.3), ('Vosges', 7.0), ('Corse', 8.0)] ; 1308 Ko
+[ 481.6 s] soleil : 2026-12-27 (icon-eu) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 2.8), ('Alpes du Sud', 6.8), ('Pyrénées', 2.2), ('Massif central', 0.9), ('Jura', 0.9), ('Vosges', 0.5), ('Corse', 5.6)] ; 1230 Ko
+[ 489.7 s] soleil : 2026-12-28 (icon-eu) mer de nuages [('Alpes du Nord', 2000)] ; au-dessus de 1 000 m [('Alpes du Nord', 2.9), ('Alpes du Sud', 7.6), ('Pyrénées', 2.2), ('Massif central', 0.1), ('Jura', 0.0), ('Vosges', 0.0), ('Corse', 7.1)] ; 938 Ko
+[ 501.1 s] soleil : 2026-12-29 (icon-eu) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 6.8), ('Alpes du Sud', 7.6), ('Pyrénées', 7.7), ('Massif central', 4.0), ('Jura', 4.4), ('Vosges', 0.4), ('Corse', 7.5)] ; 1371 Ko
+[ 512.2 s] soleil : 2026-12-30 (ifs) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 4.5), ('Alpes du Sud', 4.4), ('Pyrénées', 6.8), ('Massif central', 2.1), ('Jura', 1.8), ('Vosges', 0.0), ('Corse', 2.1)] ; 1269 Ko
+[ 525.1 s] soleil : 2026-12-31 (ifs) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 0.8), ('Alpes du Sud', 2.2), ('Pyrénées', 1.4), ('Massif central', 1.9), ('Jura', 0.5), ('Vosges', 0.0), ('Corse', 0.5)] ; 1516 Ko
+[ 536.4 s] soleil : 2027-01-01 (ifs) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 1.5), ('Alpes du Sud', 6.2), ('Pyrénées', 0.9), ('Massif central', 1.4), ('Jura', 0.1), ('Vosges', 0.2), ('Corse', 5.7)] ; 1368 Ko
+[ 536.5 s] soleil : 7 jours, 9164 Ko d'images, 94 s au total (heures 0 s, tables 2 s, pixels 3 s, images 73 s)
+[ 536.6 s] jour.json écrit (69 Ko)
