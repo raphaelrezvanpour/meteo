@@ -18,6 +18,7 @@ def minifie():
         print(f'minification : {len(M)} fichiers, {av // 1024} -> {sum(os.path.getsize(f) for f, _ in M) // 1024} Ko')
     except Exception as e: print('minification impossible, fichiers gardés tels quels :', e)
     finally: shutil.rmtree(o, ignore_errors=True)
+# la voie rapide (outils/site_direct.py, main) reprend ce fichier jusqu'à la ligne suivante : garder « minifie() » seul sur sa ligne
 minifie()
 m = json.load(open('sortie/previsions.json')); now = dt.datetime.now(dt.timezone.utc); m['fait'] = now.strftime('%Y%m%d%H%M'); json.dump(m, open('public/d/previsions.json', 'w'), separators=(',', ':')); shutil.copy('sortie/flux.webp', 'public/d')
 if os.path.exists('sortie/vigilance.json'): shutil.copy('sortie/vigilance.json', 'public/d')

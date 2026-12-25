@@ -1,0 +1,42 @@
+name: Site direct
+# Voie rapide (26/12) : dès qu'une retouche du site (site/) arrive sur la branche essai, ses fichiers partent sur Cloudflare R2 en une minute environ,
+# sans attendre radar.yml (toutes les 5 à 10 min), qui reste le secours et le seul à publier les données (d/), site/complements et GitHub Pages.
+# Code : outils/site_direct.py (branche main). Ce fichier est sur main ET sur essai (un push ne lance que les workflows de la branche poussée).
+on:
+  push:
+    branches: [essai]
+    paths: ['site/**', 'outils/assemble.py']
+  workflow_dispatch:
+    inputs:
+      envoyer: { description: 'false : prépare et compare, sans rien envoyer', default: 'true' }
+permissions:
+  contents: read
+concurrency:
+  group: site-direct
+  cancel-in-progress: false
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Code du site (sans les gros dossiers de données)
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          R="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}"
+          git clone -q --depth 1 --filter=blob:none --no-checkout -b essai "$R" essai && cd essai
+          printf '/site/\n!/site/complements/\n!/site/seo/\n/outils/assemble.py\n' > .git/info/sparse-checkout && git config core.sparseCheckout true && git checkout -q essai
+          # fichiers changés par ce push dans les gros dossiers : seulement ceux-là (au-delà de 200 : au passage normal de radar.yml)
+          if [ -n "${{ github.event.before }}" ] && gh api "repos/${{ github.repository }}/compare/${{ github.event.before }}...$(git rev-parse HEAD)" --jq '.files[]|select(.status!="removed")|.filename' > /tmp/changes 2>/dev/null; then
+            grep -E '^site/(complements|seo)/' /tmp/changes > /tmp/gros || true; N=$(wc -l < /tmp/gros)
+            if [ "$N" -gt 0 ] && [ "$N" -le 200 ]; then xargs -d '\n' -a /tmp/gros git checkout -q --ignore-skip-worktree-bits HEAD -- ; fi; echo "gros dossiers : $N fichier(s) changé(s)"
+          fi
+          cd .. && git clone -q --depth 1 --filter=blob:none --no-checkout "$R" principal && cd principal && git checkout -q HEAD -- outils/r2.py outils/site_direct.py
+          pip install -q boto3
+      - name: Fabriquer et envoyer
+        run: python3 principal/outils/site_direct.py essai "$(git -C essai rev-parse HEAD)" ${{ (github.event_name == 'workflow_dispatch' && inputs.envoyer != 'true') && '--essai' || '' }}
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET || 'embellie' }}
+          R2_DOMAINE: ${{ vars.R2_DOMAINE || 'https://donnees.embelliemeteo.com' }}
