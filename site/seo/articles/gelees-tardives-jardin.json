@@ -1,0 +1,142 @@
+{
+ "slug": "gelees-tardives-jardin",
+ "lies": [
+  "verglas-pluie-verglacante",
+  "brouillard-inversion-grenoble",
+  "meteo-10-jours-fiabilite"
+ ],
+ "corps": [
+  [
+   "p",
+   "Les tomates sont plantées, les cerisiers sont en fleur, il fait 20 °C l’après-midi. Puis une nuit claire d’avril passe par là, et tout est noir au matin. Voici comment la voir venir."
+  ],
+  [
+   "h",
+   "Pourquoi il gèle alors que l’appli annonce 3 °C"
+  ],
+  [
+   "p",
+   "La température officielle est mesurée sous abri, à environ 1,50 mètre du sol. Or, par une nuit claire et sans vent, le sol se refroidit plus vite que l’air. Au ras de l’herbe, il peut faire 2 à 4 °C de moins."
+  ],
+  [
+   "p",
+   "Avec 3 °C annoncés, tes salades peuvent donc geler. C’est la règle à retenir avant toutes les autres."
+  ],
+  [
+   "h",
+   "Deux sortes de gel"
+  ],
+  [
+   "p",
+   "**Le gel de nuit claire.** Le sol perd sa chaleur vers le ciel. L’air froid, plus lourd, coule vers les points bas. C’est le plus fréquent, et celui contre lequel on peut agir."
+  ],
+  [
+   "p",
+   "**Le gel de masse d’air froid.** De l’air polaire envahit tout le pays, souvent avec du vent. Il fait froid partout, à toutes les hauteurs. Les protections légères servent alors beaucoup moins."
+  ],
+  [
+   "p",
+   "Le pire est la combinaison des deux. Le 7 avril 2021, la température minimale moyenne du pays est descendue à [−0,4 °C](https://meteofrance.com/actualites/une-masse-dair-exceptionnellement-froide-sur-la-france), après une fin mars très chaude. Les vignes et les vergers, déjà en avance, ont été ravagés."
+  ],
+  [
+   "h",
+   "Le vrai danger : la douceur avant le froid"
+  ],
+  [
+   "p",
+   "Un bourgeon fermé résiste à plusieurs degrés sous zéro. Une fleur ouverte, beaucoup moins : le dégât commence souvent autour de −2 °C. Plus la fin de l’hiver est douce, plus la végétation démarre tôt, et plus elle est exposée en avril."
+  ],
+  [
+   "h",
+   "Quand le risque s’arrête-t-il ?"
+  ],
+  [
+   "t",
+   [
+    [
+     "Région",
+     "Dernières gelées, en général"
+    ],
+    [
+     "Bord de mer",
+     "Mars"
+    ],
+    [
+     "Plaines",
+     "Avril, parfois début mai"
+    ],
+    [
+     "Vallées et campagnes froides",
+     "Mi-mai"
+    ],
+    [
+     "Montagne, vers 900 m",
+     "Fin mai, parfois juin"
+    ]
+   ]
+  ],
+  [
+   "p",
+   "Les fameux Saints de glace, les 11, 12 et 13 mai, ne provoquent rien. Mais ils rappellent une bonne date : avant la mi-mai, les plantes frileuses restent menacées dans une grande partie du pays."
+  ],
+  [
+   "h",
+   "Repérer une nuit à risque"
+  ],
+  [
+   "p",
+   "Quatre signes, le soir :"
+  ],
+  [
+   "o",
+   [
+    "le ciel est dégagé ;",
+    "le vent est tombé ;",
+    "l’air est sec ;",
+    "il fait déjà moins de 8 °C au coucher du soleil."
+   ]
+  ],
+  [
+   "p",
+   "Si les quatre sont réunis, protège, même si la prévision reste positive."
+  ],
+  [
+   "h",
+   "Que faire dans son jardin"
+  ],
+  [
+   "u",
+   [
+    "**Couvre avant la nuit** avec un voile d’hivernage, un drap ou un carton, sans écraser la plante.",
+    "**Rentre les pots** ou rapproche-les d’un mur : il rend la chaleur de la journée.",
+    "**Arrose le sol en journée**, pas les feuilles. Une terre humide garde mieux la chaleur.",
+    "**Évite les creux** au moment de planter : l’air froid s’y accumule.",
+    "**Découvre le matin**, une fois le gel passé."
+   ]
+  ],
+  [
+   "p",
+   "Si une plante a gelé, ne coupe rien tout de suite. Attends quelques semaines : elle repart parfois du pied."
+  ],
+  [
+   "h",
+   "Avec Embellie"
+  ],
+  [
+   "p",
+   "Regarde la température minimale de la nuit, puis retire 3 °C pour estimer celle du sol. Vérifie aussi les nuages et le vent entre minuit et 7 h. Une [alerte gel](/alertes) peut te prévenir la veille au soir."
+  ],
+  [
+   "h",
+   "À retenir"
+  ],
+  [
+   "u",
+   [
+    "Il peut geler au sol avec 3 °C affichés.",
+    "Ciel clair et vent nul : c’est le soir à risque.",
+    "Un printemps en avance rend les gelées d’avril plus destructrices."
+   ]
+  ]
+ ]
+}

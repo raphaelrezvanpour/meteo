@@ -1,0 +1,148 @@
+{
+ "slug": "modeles-meteo-arome-arpege-ifs-gfs-icon",
+ "lies": [
+  "pourquoi-applis-meteo-differentes",
+  "meteo-10-jours-fiabilite",
+  "lire-radar-pluie"
+ ],
+ "corps": [
+  [
+   "p",
+   "Derrière chaque icône de soleil ou de nuage, il y a un modèle. C’est un programme qui découpe l’atmosphère en petites boîtes et calcule ce qui va s’y passer. Il en existe plusieurs, et ils n’ont pas les mêmes talents."
+  ],
+  [
+   "h",
+   "Une affaire de taille de boîte"
+  ],
+  [
+   "p",
+   "Imagine une photo. Avec de gros pixels, tu reconnais une montagne. Avec des pixels fins, tu distingues la vallée, le village et la crête. Pour un modèle, c’est pareil : on parle de sa maille."
+  ],
+  [
+   "p",
+   "Une maille de 25 km ne voit pas la Chartreuse comme un vrai massif, seulement comme une bosse. Une maille de 1,3 km en voit les vallées et les principaux sommets. Mais plus la maille est fine, plus le calcul est lourd. Les modèles les plus précis couvrent donc une petite zone et s’arrêtent tôt."
+  ],
+  [
+   "h",
+   "Les cinq que tu croiseras le plus"
+  ],
+  [
+   "t",
+   [
+    [
+     "Modèle",
+     "Qui le produit",
+     "Maille, environ",
+     "Son point fort"
+    ],
+    [
+     "AROME",
+     "Météo-France",
+     "1,3 km",
+     "Relief, orages, pluie des deux prochains jours"
+    ],
+    [
+     "ARPEGE",
+     "Météo-France",
+     "5 km sur la France",
+     "Les trois ou quatre prochains jours"
+    ],
+    [
+     "ICON-EU",
+     "Service météo allemand",
+     "7 km",
+     "Europe, jusqu’à cinq jours"
+    ],
+    [
+     "IFS",
+     "Centre européen (ECMWF)",
+     "9 km",
+     "La tendance de la semaine et au-delà"
+    ],
+    [
+     "GFS",
+     "Service américain (NOAA)",
+     "13 à 25 km",
+     "Une vue mondiale, plusieurs fois par jour"
+    ]
+   ]
+  ],
+  [
+   "p",
+   "Meteociel publie une [liste détaillée des modèles](https://meteociel.fr/modeles/liste.php), avec leur maille et leur durée, si tu veux aller plus loin."
+  ],
+  [
+   "h",
+   "Alors, lequel est le meilleur ?"
+  ],
+  [
+   "p",
+   "Aucun, tout le temps. Le modèle européen a une très bonne réputation à l’échelle de la semaine. AROME est précieux pour savoir si l’averse touchera ta vallée ou la suivante. Mais il arrive que le plus fin se trompe et que le plus grossier ait raison."
+  ],
+  [
+   "p",
+   "Un modèle à maille fine a même un défaut trompeur. Il dessine des orages très réalistes, à un endroit précis. L’orage aura peut-être bien lieu, mais vingt kilomètres plus loin."
+  ],
+  [
+   "h",
+   "Un modèle ne connaît pas ton jardin"
+  ],
+  [
+   "p",
+   "Même avec une maille de 1,3 km, le relief est lissé. Un village au fond d’une vallée étroite peut se retrouver, dans le modèle, des centaines de mètres trop haut. Un sommet pointu sera trop bas. Si on recopiait la température telle quelle, elle serait fausse de plusieurs degrés."
+  ],
+  [
+   "p",
+   "C’est pourquoi il faut corriger la prévision selon l’altitude réelle du lieu, puis la comparer aux mesures des stations."
+  ],
+  [
+   "h",
+   "Ce qu’Embellie en fait"
+  ],
+  [
+   "p",
+   "Embellie ne fabrique pas son propre modèle. Il part de ces cinq-là et les combine :"
+  ],
+  [
+   "u",
+   [
+    "les deux premiers jours, il s’appuie surtout sur les modèles fins, AROME en tête ;",
+    "du troisième au dixième jour, les modèles mondiaux prennent le relais ;",
+    "la température est ramenée à l’altitude de chaque commune, col ou sommet ;",
+    "les premières heures sont recalées sur les mesures des stations proches."
+   ]
+  ],
+  [
+   "p",
+   "Tout est détaillé dans la page [Méthode](/methode)."
+  ],
+  [
+   "h",
+   "Comment les comparer toi-même"
+  ],
+  [
+   "p",
+   "La page [Cartes des modèles](/modeles) permet de les voir. Trois réflexes suffisent :"
+  ],
+  [
+   "o",
+   [
+    "Regarde d’abord si les modèles racontent la même histoire.",
+    "S’ils sont d’accord, fais confiance à la prévision.",
+    "S’ils se contredisent, ne choisis pas celui qui t’arrange : attends la mise à jour suivante."
+   ]
+  ],
+  [
+   "h",
+   "À retenir"
+  ],
+  [
+   "u",
+   [
+    "La maille est la taille des boîtes dans lesquelles l’atmosphère est calculée.",
+    "Fin et court, ou large et long : aucun modèle ne fait tout.",
+    "L’accord entre plusieurs modèles vaut mieux que le détail d’un seul."
+   ]
+  ]
+ ]
+}

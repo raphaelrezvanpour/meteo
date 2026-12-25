@@ -1,0 +1,129 @@
+{
+ "slug": "limite-pluie-neige",
+ "lies": [
+  "neige-en-chartreuse",
+  "verglas-pluie-verglacante",
+  "brouillard-inversion-grenoble"
+ ],
+ "corps": [
+  [
+   "p",
+   "La météo annonce 2 °C et des précipitations. Dans un village, il pleut. Cinq kilomètres plus loin et 300 mètres plus haut, tout est blanc. Pour comprendre pourquoi, deux altitudes suffisent."
+  ],
+  [
+   "h",
+   "Le 0 °C n’est pas la limite de la neige"
+  ],
+  [
+   "p",
+   "La première altitude est celle de l’isotherme 0 °C, le niveau où l’air passe sous zéro. Au-dessus, les précipitations sont en général de la neige."
+  ],
+  [
+   "p",
+   "En dessous, un flocon ne fond pas tout de suite. Il lui faut traverser une bonne épaisseur d’air doux avant de devenir une goutte. C’est pour cela qu’on voit souvent neiger avec 1 °C au thermomètre."
+  ],
+  [
+   "p",
+   "La seconde altitude est la limite pluie-neige, là où les flocons laissent la place à la pluie. Météo-France la situe [en général 200 à 400 mètres sous l’isotherme 0 °C](https://meteofrance.com/actualites-et-dossiers/comprendre-la-meteo/la-limite-pluie-neige)."
+  ],
+  [
+   "h",
+   "Voir des flocons ne veut pas dire que ça tient"
+  ],
+  [
+   "p",
+   "À la limite pluie-neige, il fait encore un peu plus de 1 °C et les flocons sont déjà mouillés. Ils fondent en touchant la route. Pour que le sol blanchisse, il faut monter encore : compte 50 à 200 mètres de plus, selon Météo-France."
+  ],
+  [
+   "p",
+   "Prenons un isotherme 0 °C à 1 500 mètres :"
+  ],
+  [
+   "t",
+   [
+    [
+     "Ce que tu vois",
+     "Altitude approximative"
+    ],
+    [
+     "De la neige bien froide",
+     "au-dessus de 1 500 m"
+    ],
+    [
+     "De la neige qui tient au sol",
+     "à partir de 1 150 à 1 500 m"
+    ],
+    [
+     "Les premiers flocons mêlés de pluie",
+     "vers 1 100 à 1 300 m"
+    ],
+    [
+     "De la pluie",
+     "plus bas"
+    ]
+   ]
+  ],
+  [
+   "p",
+   "Ce jour-là, il pleut à Grenoble (217 m) comme à Saint-Pierre-de-Chartreuse (autour de 900 m). Au col de Porte, à 1 325 m, il neige probablement, et le sol peut commencer à blanchir."
+  ],
+  [
+   "h",
+   "Quand la neige descend plus bas que prévu"
+  ],
+  [
+   "p",
+   "La règle des 200 à 400 mètres est une moyenne. Trois situations la font mentir."
+  ],
+  [
+   "p",
+   "**Il tombe beaucoup d’eau.** Pour fondre, un flocon prend de la chaleur à l’air qui l’entoure. Si les précipitations sont fortes et durent, l’air se refroidit jusqu’à 0 °C sur une grande épaisseur. La limite s’effondre alors, parfois de plusieurs centaines de mètres en quelques heures. Les météorologues parlent d’[isothermie](https://www.meteosuisse.admin.ch/dam/jcr:304a8b74-4f3e-4d03-a624-8028bec30eff/isothermie-ou-le-parcours-dun-flocon-de-neige.pdf)."
+  ],
+  [
+   "p",
+   "**La vallée est fermée.** L’air refroidi reste sur place, car aucun vent ne le remplace. Une vallée encaissée peut donc passer à la neige alors qu’il pleut à la même altitude dans une plaine ouverte."
+  ],
+  [
+   "p",
+   "**L’air est sec.** Une partie du flocon s’évapore pendant sa chute, ce qui le garde froid plus longtemps. La neige peut alors tomber avec 2 ou 3 °C, au moins au début de l’épisode."
+  ],
+  [
+   "h",
+   "Quand il pleut plus haut que prévu"
+  ],
+  [
+   "p",
+   "Le piège inverse vient du redoux. L’air doux arrive d’abord en altitude, pendant que le froid résiste dans la vallée. Il peut neiger au village et pleuvoir 800 mètres plus haut. Si la couche froide est mince, les gouttes gèlent en touchant le sol : c’est la pluie verglaçante, bien plus dangereuse que la neige."
+  ],
+  [
+   "h",
+   "Comment le lire sur Embellie"
+  ],
+  [
+   "o",
+   [
+    "Cherche ta commune : la prévision est calculée pour son altitude réelle.",
+    "Dans « Les prochains jours », regarde la ligne « Neige dès (m) ».",
+    "Compare avec ton altitude, affichée à côté du nom du lieu.",
+    "Fais la même chose pour le col ou le village le plus haut de ton trajet."
+   ]
+  ],
+  [
+   "p",
+   "Garde une marge. Si ta maison se trouve à moins de 200 mètres de la limite annoncée, les deux scénarios sont possibles."
+  ],
+  [
+   "h",
+   "À retenir"
+  ],
+  [
+   "u",
+   [
+    "La limite pluie-neige se trouve en général 200 à 400 m sous le 0 °C.",
+    "La neige tient au sol 50 à 200 m plus haut que cette limite.",
+    "De fortes précipitations dans une vallée fermée peuvent la faire chuter vite.",
+    "Près de la limite, regarde de nouveau la prévision le jour même."
+   ]
+  ]
+ ]
+}

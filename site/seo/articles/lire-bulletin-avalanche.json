@@ -1,0 +1,167 @@
+{
+ "slug": "lire-bulletin-avalanche",
+ "lies": [
+  "neige-en-chartreuse",
+  "limite-pluie-neige",
+  "foehn"
+ ],
+ "corps": [
+  [
+   "p",
+   "Un chiffre de 1 à 5, une rose des vents colorée, des mots techniques : le bulletin d’avalanche peut décourager. Pourtant, il se lit en trois minutes, et ces trois minutes comptent plus que ton matériel."
+  ],
+  [
+   "p",
+   "Cet article aide à lire le bulletin. Il ne remplace ni une formation, ni un professionnel de la montagne."
+  ],
+  [
+   "h",
+   "Qui l’écrit, et pour qui"
+  ],
+  [
+   "p",
+   "En France, le bulletin d’estimation du risque d’avalanche (BERA) est rédigé par les prévisionnistes de Météo-France, massif par massif. Il concerne le hors-piste, le ski de randonnée, les raquettes et l’alpinisme. Les pistes ouvertes, elles, sont surveillées par les stations."
+  ],
+  [
+   "h",
+   "Le chiffre, de 1 à 5"
+  ],
+  [
+   "p",
+   "L’échelle est [la même dans tous les pays de l’arc alpin](https://meteofrance.com/meteo-a-z/comment-prevoit-on-les-avalanches) :"
+  ],
+  [
+   "t",
+   [
+    [
+     "Niveau",
+     "Nom",
+     "En clair"
+    ],
+    [
+     "1",
+     "Faible",
+     "Neige bien stabilisée presque partout, mais le risque zéro n’existe pas"
+    ],
+    [
+     "2",
+     "Limité",
+     "Quelques pentes raides restent piégeuses"
+    ],
+    [
+     "3",
+     "Marqué",
+     "Un seul skieur peut suffire à déclencher une avalanche dans de nombreuses pentes raides"
+    ],
+    [
+     "4",
+     "Fort",
+     "Déclenchement probable, et des avalanches peuvent partir seules"
+    ],
+    [
+     "5",
+     "Très fort",
+     "Situation exceptionnelle, on reste à l’abri"
+    ]
+   ]
+  ],
+  [
+   "h",
+   "Le piège du niveau 3"
+  ],
+  [
+   "p",
+   "Trois sur cinq, cela sonne comme « moyen ». C’est faux. Le danger ne monte pas en ligne droite : il augmente fortement d’un niveau à l’autre. À 3, il faut déjà savoir choisir ses pentes. Beaucoup d’accidents ont lieu à ce niveau, parce que les gens sortent encore alors que la neige est instable."
+  ],
+  [
+   "h",
+   "Ce qu’il faut lire après le chiffre"
+  ],
+  [
+   "p",
+   "Le chiffre résume tout un massif. Ce qui te concerne se trouve en dessous."
+  ],
+  [
+   "p",
+   "**L’altitude.** Le risque peut être de 2 en bas et de 3 au-dessus de 2 000 mètres."
+  ],
+  [
+   "p",
+   "**L’orientation.** La rose indique les versants les plus dangereux : nord, est, etc. Deux pentes voisines peuvent être très différentes."
+  ],
+  [
+   "p",
+   "**L’heure.** Au printemps, une neige dure et sûre à 8 h peut devenir lourde et instable à midi."
+  ],
+  [
+   "p",
+   "**Le type de problème.** Le bulletin précise ce qui rend la neige fragile :"
+  ],
+  [
+   "u",
+   [
+    "*neige fraîche* : elle vient de tomber, elle n’a pas eu le temps de se lier ;",
+    "*neige soufflée* : le vent a formé des plaques, souvent derrière les crêtes ;",
+    "*couche fragile persistante* : un piège enfoui, invisible en surface, qui peut durer des semaines ;",
+    "*neige humide* : la pluie ou le soleil l’ont alourdie ;",
+    "*avalanche de fond* : tout le manteau glisse sur l’herbe, sans prévenir."
+   ]
+  ],
+  [
+   "h",
+   "Les signes sur le terrain"
+  ],
+  [
+   "p",
+   "Le bulletin est une estimation. Sur place, fais demi-tour si tu observes l’un de ces signes :"
+  ],
+  [
+   "u",
+   [
+    "une avalanche récente sur une pente semblable ;",
+    "un « whoumf » sourd sous les skis ;",
+    "des fissures qui filent dans la neige devant toi ;",
+    "des accumulations fraîches formées par le vent ;",
+    "un réchauffement brutal, ou de la pluie sur la neige."
+   ]
+  ],
+  [
+   "h",
+   "Avant de partir"
+  ],
+  [
+   "o",
+   [
+    "Lis le bulletin du jour, en entier, pour le bon massif.",
+    "Regarde la météo : neige récente, vent en altitude, redoux.",
+    "Vérifie que chacun porte un détecteur allumé, une pelle et une sonde, et sait s’en servir.",
+    "Prévois un itinéraire de repli moins raide.",
+    "Préviens quelqu’un de ton trajet et de ton heure de retour."
+   ]
+  ],
+  [
+   "p",
+   "En cas d’accident, le numéro européen des secours est le 112."
+  ],
+  [
+   "h",
+   "Avec Embellie"
+  ],
+  [
+   "p",
+   "La page [Montagne](/montagne) reprend le risque d’avalanche publié par Météo-France pour chaque massif. Elle montre aussi la neige attendue et la limite pluie-neige. Pour décider, ouvre toujours le bulletin officiel complet."
+  ],
+  [
+   "h",
+   "À retenir"
+  ],
+  [
+   "u",
+   [
+    "Le niveau 3 n’est pas « moyen », c’est déjà sérieux.",
+    "Altitude, orientation et type de neige comptent autant que le chiffre.",
+    "En cas de doute, une pente douce fait aussi une belle sortie."
+   ]
+  ]
+ ]
+}

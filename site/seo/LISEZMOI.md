@@ -13,3 +13,9 @@ Titres, descriptions, h1 et intros de chaque page d'Embellie, lus par le serveur
 - `pages.noel` : `{annee}` et les clés `nouvel_an_*` sont remplies par le serveur (Noël jusqu'au 25/12, Nouvel An du 26/12 au 1/1). `montagne_station.titre_neige` / `description_neige` : servis quand SkiRadar donne une hauteur de neige datée.
 - `departement` (pages `/departement/<nom>-<n°>`) et `departements` (page `/departements`) : écrites par le serveur seul, d'après `seo/dep/<dép>.json` et `seo/deps.json` (générés par `outils/seo_lieux.py`).
 - `jour_*` : la page `/…/jour-<n>` montre le jour J+n+1 (`jour-0` = demain), `{jour}` suit.
+
+## Articles (`articles.json`, `articles/<adresse>.json`)
+
+- `articles.json` : la liste, dans l'ordre d'affichage (adresse, rubrique, titre, `onglet` = titre de l'onglet, 60 caractères au plus, `description` 160 au plus, `court` = phrase des cartes, photo et crédit, date, `mois` = mois où l'accueil le propose).
+- `articles/<adresse>.json` : le texte (`corps`) et les articles liés (`lies`). Format en tête de `site/pages/articles.js`.
+- Ajouter un article = une entrée dans la liste et son fichier : le site, le serveur et le plan du site le prennent seuls. Photo : une clé `art-…` dans `outils/photos.json`.

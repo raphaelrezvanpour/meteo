@@ -1,0 +1,128 @@
+{
+ "slug": "foehn",
+ "lies": [
+  "mistral-tramontane-bise",
+  "lire-bulletin-avalanche",
+  "limite-pluie-neige"
+ ],
+ "corps": [
+  [
+   "p",
+   "Tu t’endors avec 40 cm de neige devant la porte. Au matin, il fait 12 °C, le vent souffle et l’herbe réapparaît. Le foehn est passé."
+  ],
+  [
+   "h",
+   "De l’air qui se réchauffe en descendant"
+  ],
+  [
+   "p",
+   "Le foehn se forme quand le vent doit franchir une chaîne de montagnes. Il se passe alors trois choses."
+  ],
+  [
+   "p",
+   "**Il monte et se refroidit.** Sur le versant exposé, l’air se condense en nuages. À partir de là, il perd [environ 0,5 °C tous les 100 mètres](https://www.esa.int/SPECIALS/Eduspace_Weather_FR/SEM69X3FEXF_2.html)."
+  ],
+  [
+   "p",
+   "**Il perd son eau.** La pluie ou la neige tombent sur ce premier versant."
+  ],
+  [
+   "p",
+   "**Il redescend et se réchauffe.** De l’autre côté, l’air est devenu sec. En descendant, il gagne cette fois environ 1 °C tous les 100 mètres, donc deux fois plus vite."
+  ],
+  [
+   "p",
+   "Résultat : l’air arrive en bas plus chaud qu’au départ. Dans l’exemple donné par l’Agence spatiale européenne, un air à 20 °C qui franchit une montagne de 2 500 mètres ressort à 28 °C."
+  ],
+  [
+   "h",
+   "Pourquoi la neige disparaît si vite"
+  ],
+  [
+   "p",
+   "Le foehn cumule trois effets : il est doux, sec et fort. L’air chaud fait fondre la neige. L’air sec en évapore une partie. Et le vent renouvelle sans cesse l’air au contact du manteau."
+  ],
+  [
+   "p",
+   "Une nuit de pluie douce fait fondre beaucoup de neige aussi. Mais le foehn a quelque chose de spectaculaire, parce que le ciel peut rester clair."
+  ],
+  [
+   "h",
+   "Où souffle-t-il ?"
+  ],
+  [
+   "p",
+   "Dans les Alpes françaises, le foehn vient surtout du sud ou du sud-est. On le connaît bien dans les vallées de Haute-Savoie et de Savoie. La Suisse en a fait une spécialité, dans le Valais et la vallée de la Reuss."
+  ],
+  [
+   "p",
+   "Le même mécanisme existe ailleurs : au nord des Pyrénées par vent de sud, ou en Alsace, où les Vosges arrêtent une partie de la pluie venue de l’ouest."
+  ],
+  [
+   "h",
+   "Les signes qui l’annoncent"
+  ],
+  [
+   "u",
+   [
+    "Une barre de nuages posée sur les crêtes, immobile : le « mur de foehn ».",
+    "Au-dessus de la vallée, un ciel dégagé.",
+    "Des nuages lisses, en forme de lentille ou de soucoupe.",
+    "Une visibilité exceptionnelle, les montagnes semblent toutes proches.",
+    "Une température qui bondit de plusieurs degrés en moins d’une heure."
+   ]
+  ],
+  [
+   "h",
+   "Le retour de bâton"
+  ],
+  [
+   "p",
+   "Le foehn précède souvent une perturbation. Quand il cesse, l’air froid s’engouffre et la température s’effondre. On passe parfois de 15 °C à la neige dans la même journée."
+  ],
+  [
+   "p",
+   "Trois précautions s’imposent :"
+  ],
+  [
+   "o",
+   [
+    "**En montagne**, le réchauffement et le vent fragilisent la neige. Le risque d’avalanche peut augmenter rapidement : lis le bulletin du jour.",
+    "**Dans les vallées**, les rafales peuvent être brutales. Attache ce qui peut s’envoler.",
+    "**Côté feu**, l’air sec et le vent propagent les flammes très vite. Pas de brûlage ce jour-là."
+   ]
+  ],
+  [
+   "h",
+   "Pourquoi il est difficile à prévoir"
+  ],
+  [
+   "p",
+   "Le foehn souffle d’abord en altitude. Pour atteindre la vallée, il doit chasser l’air froid qui y stagne. Parfois il y parvient à 10 h, parfois à 15 h, parfois jamais. Deux villages voisins peuvent alors avoir 10 °C d’écart."
+  ],
+  [
+   "p",
+   "C’est l’une des situations où un modèle à maille fine rend le plus service, et où il faut garder une marge d’erreur."
+  ],
+  [
+   "h",
+   "Le repérer sur Embellie"
+  ],
+  [
+   "p",
+   "Compare la température de la vallée et celle d’un sommet. Regarde ensuite le vent en altitude. S’il souffle fort du sud et que la vallée gagne plusieurs degrés d’un coup, le foehn est probablement en train de descendre."
+  ],
+  [
+   "h",
+   "À retenir"
+  ],
+  [
+   "u",
+   [
+    "L’air se réchauffe deux fois plus vite en descendant qu’il ne s’est refroidi dans le nuage.",
+    "Un mur de nuages sur les crêtes et un ciel clair en vallée trahissent le foehn.",
+    "Quand il s’arrête, le froid et la pluie arrivent souvent derrière."
+   ]
+  ]
+ ]
+}

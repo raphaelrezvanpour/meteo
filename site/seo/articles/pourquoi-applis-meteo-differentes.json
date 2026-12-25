@@ -1,0 +1,112 @@
+{
+ "slug": "pourquoi-applis-meteo-differentes",
+ "lies": [
+  "modeles-meteo-arome-arpege-ifs-gfs-icon",
+  "meteo-10-jours-fiabilite",
+  "risque-de-pluie-pourcentage"
+ ],
+ "corps": [
+  [
+   "p",
+   "Ton téléphone annonce du soleil, celui de ta voisine de la pluie. Vous habitez la même rue. L’une des deux applis se moque-t-elle du monde ? Pas forcément. Voici d’où viennent les écarts."
+  ],
+  [
+   "h",
+   "Elles ne partent pas du même modèle"
+  ],
+  [
+   "p",
+   "Beaucoup d’applis s’appuient surtout sur un seul modèle mondial. D’autres en mélangent plusieurs. Quand la situation est simple, tous disent la même chose. Quand elle est incertaine, chacune affiche son scénario, sans dire qu’il en existe d’autres."
+  ],
+  [
+   "p",
+   "Un écart entre deux applis est donc une information. Il signale souvent que la journée est difficile à prévoir."
+  ],
+  [
+   "h",
+   "Elles ne regardent pas le même endroit"
+  ],
+  [
+   "p",
+   "Tape « Grenoble » dans une appli : elle peut utiliser le centre-ville, l’aéroport, situé à une quarantaine de kilomètres, ou le point de calcul le plus proche. En plaine, cela change peu. En montagne, deux points voisins peuvent être séparés de 500 mètres d’altitude, soit environ 3 °C."
+  ],
+  [
+   "p",
+   "Vérifie toujours l’altitude affichée. Si elle n’apparaît nulle part, méfie-toi de la température en montagne."
+  ],
+  [
+   "h",
+   "Elles ne sont pas à jour en même temps"
+  ],
+  [
+   "p",
+   "Les modèles tournent plusieurs fois par jour, mais leurs résultats arrivent des heures plus tard. Entre une appli rafraîchie à l’instant et une autre qui affiche encore le calcul de la nuit, il peut y avoir une demi-journée d’écart."
+  ],
+  [
+   "h",
+   "Elles ne résument pas la journée de la même façon"
+  ],
+  [
+   "p",
+   "C’est la cause la plus sous-estimée. Imagine une journée avec dix heures de beau temps et une averse de vingt minutes à 17 h. Quelle icône choisir ?"
+  ],
+  [
+   "u",
+   [
+    "La première appli met un nuage avec de la pluie, parce qu’il va pleuvoir.",
+    "La deuxième met un soleil voilé, parce que c’est l’essentiel de la journée.",
+    "La troisième fait la moyenne et affiche des nuages, alors qu’il n’y en aura presque pas."
+   ]
+  ],
+  [
+   "p",
+   "La prévision est la même, seul le dessin change. L’icône du jour est un résumé en un seul mot : pour décider, regarde l’heure par heure."
+  ],
+  [
+   "h",
+   "Les chiffres trop précis"
+  ],
+  [
+   "p",
+   "« Pluie à 15 h 42 dans neuf jours » a l’air sérieux. En réalité, personne ne sait faire cela. Une appli qui affiche un détail pareil n’est pas plus précise, elle cache seulement son incertitude."
+  ],
+  [
+   "h",
+   "Comment trancher"
+  ],
+  [
+   "o",
+   [
+    "**Regarde l’heure par heure**, pas l’icône du jour.",
+    "**Compare l’altitude** du lieu choisi avec la tienne.",
+    "**Vérifie l’heure de mise à jour.**",
+    "**Pour les deux prochaines heures, oublie les prévisions** et ouvre le radar.",
+    "**Pour la semaine, cherche l’indice de fiabilité** plutôt qu’une deuxième appli."
+   ]
+  ],
+  [
+   "p",
+   "Sur Embellie, l’heure de mise à jour s’affiche à côté du titre « Heure par heure ». L’altitude est écrite près du nom du lieu. Et chaque jour porte une mention : fiable, moyenne ou incertaine."
+  ],
+  [
+   "h",
+   "Et si Embellie se trompe ?"
+  ],
+  [
+   "p",
+   "Cela arrive. Une prévision est un calcul fait à partir d’une photo imparfaite de l’atmosphère. Chaque prévision d’Embellie est archivée, puis comparée à ce qui s’est réellement passé, pour corriger les erreurs qui reviennent. Si tu vois une prévision fausse chez toi, [écris-moi](/contact) : le lieu et l’heure suffisent."
+  ],
+  [
+   "h",
+   "À retenir"
+  ],
+  [
+   "u",
+   [
+    "Un désaccord entre deux applis signale souvent une journée incertaine.",
+    "L’altitude et l’heure de mise à jour expliquent beaucoup d’écarts.",
+    "L’icône du jour est un résumé, l’heure par heure est l’information."
+   ]
+  ]
+ ]
+}

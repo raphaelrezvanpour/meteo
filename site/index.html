@@ -97,12 +97,12 @@ window.fetch=function(input,init){var q,url,me;if(typeof input==='string'){url=a
  if(me!=='GET')return F(input,init);
  return R2?frais(p,normal(q,p,reste,input,init)):normal(q,p,reste,input,init)};
 // pages de suivi (site/pages/<nom>.js) : chargées à la demande par app.js (window.EMB_JS), sauf celle de l'adresse demandée, lue avec les autres scripts
-var PJ='aurores|banquise|ciel|crues|cyclones|feux|marees|modeles|montagne|neige|noel|oceans|planete|pollens|sable|seismes|vagues|volcans',JS={};
+var PJ='articles|aurores|banquise|ciel|crues|cyclones|feux|marees|modeles|montagne|neige|noel|oceans|planete|pollens|sable|seismes|vagues|volcans',JS={};
 window.EMB_JS=function(s){if(!JS[s]){ver();var u=s+(VS?'?v='+VS:'');JS[s]=window.fetch(u).then(function(r){return r.ok?r.text():null}).catch(function(){return null}).then(function(t){if(t==null){delete JS[s];return false}
  var e=document.createElement('script');e.text=t+'\n//# sourceURL='+new URL(u,BASE).href;document.body.appendChild(e);return true})}return JS[s]};
 // scripts : lus en parallèle (vérifiés comme ci-dessus), exécutés dans l'ordre une fois la page et site.css prêts (les polices Google ne retiennent rien)
 window.EMB_SCRIPTS=function(){var hors=location.origin!==new URL(BASE).origin,L=[].slice.call(document.querySelectorAll('script[data-src]')).map(function(s){return s.getAttribute('data-src')}).filter(function(s){return!(hors&&/^apercu\.js/.test(s))});
- var an=((window.EMB_NAV||{}).ancre||'').replace(/^marees-.+$/,'marees'),ia=L.findIndex(function(s){return/^app\.js/.test(s)});if(ia>=0&&new RegExp('^('+PJ+')$').test(an)){ver();L.splice(ia,0,'pages/'+an+'.js'+(VS?'?v='+VS:''))}
+ var an=((window.EMB_NAV||{}).ancre||'').replace(/^marees-.+$/,'marees').replace(/^article-.+$/,'articles'),ia=L.findIndex(function(s){return/^app\.js/.test(s)});if(ia>=0&&new RegExp('^('+PJ+')$').test(an)){ver();L.splice(ia,0,'pages/'+an+'.js'+(VS?'?v='+VS:''))}
  var T=L.map(function(s){return window.fetch(s).then(function(r){return r.ok?r.text():null}).catch(function(){return null})});
  // données « en direct » (EMB_PRE_LANCE, plus bas) : seulement une fois les scripts et les prévisions arrivés, pour ne pas leur prendre la connexion (5 s au plus)
  if(window.EMB_PRE_LANCE){var pv=window.EMB_PRE&&EMB_PRE['d/previsions.json'];Promise.race([pause(5000),Promise.all(T.concat([pv?pv.then(function(r){return r&&r.clone().arrayBuffer()}).catch(function(){}):0]))]).then(function(){window.EMB_PRE_LANCE()})}

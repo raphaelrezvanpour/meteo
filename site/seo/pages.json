@@ -7,7 +7,7 @@
   "locale": "fr_FR",
   "longueur_max_titre": 60,
   "regle_titres": "Pour un modèle qui a « titres_repli », prendre « titre » s'il fait au plus longueur_max_titre caractères une fois rempli, sinon le premier de « titres_repli » qui tient. Même règle pour « description » / « description_repli » avec 160 caractères. Champs vides ({altitude} absent) : utiliser les variantes « _sans_altitude ».",
-  "maj": "2026-12-17",
+  "maj": "2026-12-25",
   "note_maj": "Date (AAAA-MM-JJ) de la dernière modification réelle des textes de ce fichier : à changer avec les textes. Le serveur s'en sert pour les <lastmod> des plans du site (jamais l'heure de la prévision)."
  },
  "pages": {
@@ -227,6 +227,13 @@
    ],
    "nouvel_an_description": "Neige pour le Nouvel An {annee} ? La chance de neige le 1er janvier pour chaque commune de France, Belgique, Suisse et Luxembourg, recalculée chaque jour.",
    "nouvel_an_h1": "Neige au Nouvel An {annee} : les chances commune par commune"
+  },
+  "articles": {
+   "chemin": "/articles",
+   "titre": "Articles : comprendre la météo simplement | Embellie",
+   "description": "Limite pluie-neige, brouillard, orages, foehn, verglas, radar, fiabilité à 10 jours : des articles clairs pour lire une prévision et choisir son moment.",
+   "h1": "Comprendre la météo",
+   "intro": "Des articles pour lire une prévision, choisir son moment et éviter les pièges, en montagne comme en ville."
   },
   "a-propos": {
    "chemin": "/a-propos",

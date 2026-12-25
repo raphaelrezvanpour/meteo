@@ -1,0 +1,139 @@
+{
+ "slug": "episode-mediterraneen",
+ "lies": [
+  "lire-radar-pluie",
+  "mistral-tramontane-bise",
+  "risque-de-pluie-pourcentage"
+ ],
+ "corps": [
+  [
+   "p",
+   "En quelques heures, il peut tomber sur un village des Cévennes ce que Paris reçoit en plusieurs mois. Ces pluies ont un nom, une saison et une mécanique. Les connaître peut sauver des vies."
+  ],
+  [
+   "h",
+   "De quoi parle-t-on ?"
+  ],
+  [
+   "p",
+   "Météo-France décrit l’épisode méditerranéen comme de très fortes pluies concentrées sur une durée courte. Il s’en produit [trois à six par an en moyenne](https://meteofrance.com/comprendre-la-meteo/precipitations/quest-ce-quun-episode-mediterraneen), surtout de septembre à mi-décembre."
+  ],
+  [
+   "p",
+   "On entend aussi « épisode cévenol ». C’est le même phénomène, quand il touche les Cévennes. Mais le Roussillon, la Provence, la Côte d’Azur et la Corse sont concernés aussi."
+  ],
+  [
+   "h",
+   "Les quatre ingrédients"
+  ],
+  [
+   "o",
+   [
+    "**Une mer encore chaude.** Après l’été, la Méditerranée réchauffe l’air et le charge en eau.",
+    "**Un vent de sud ou de sud-est.** Il pousse cet air humide vers les terres.",
+    "**Un relief.** Cévennes, Alpes du Sud ou Corbières obligent l’air à monter. Il se refroidit et lâche son eau.",
+    "**De l’air froid en altitude.** Il rend l’atmosphère instable et nourrit les orages."
+   ]
+  ],
+  [
+   "p",
+   "Une mer chaude ne suffit donc pas. Sans le bon vent et sans air froid en altitude, il ne se passe rien."
+  ],
+  [
+   "h",
+   "Pourquoi la pluie reste sur place"
+  ],
+  [
+   "p",
+   "Un orage ordinaire passe en une demi-heure. Ici, de nouveaux orages naissent sans arrêt au même endroit, pendant que les anciens s’éloignent. Vu du sol, on a l’impression d’un seul orage qui ne finit jamais."
+  ],
+  [
+   "p",
+   "En octobre 2018, il est tombé à Trèbes, dans l’Aude, [244 mm en six heures](https://www.dre.paca.developpement-durable.gouv.fr/IMG/pdf/3_meteo-france.pdf). Cela représente 244 litres d’eau sur chaque mètre carré."
+  ],
+  [
+   "h",
+   "Pourquoi c’est si dangereux"
+  ],
+  [
+   "p",
+   "Le Sud a beaucoup de petites rivières courtes et pentues. Elles réagissent très vite : un ruisseau à sec le midi peut déborder dans l’après-midi. L’eau peut même arriver d’un orage que tu n’as pas vu, tombé plus haut dans la vallée."
+  ],
+  [
+   "p",
+   "Le béton, les sols durcis par l’été et les ravins aggravent encore la montée."
+  ],
+  [
+   "h",
+   "Les gestes qui sauvent"
+  ],
+  [
+   "u",
+   [
+    "**Ne prends pas ta voiture.** Trente à quarante centimètres d’eau suffisent à l’emporter.",
+    "**Ne traverse jamais une route inondée**, ni en voiture ni à pied.",
+    "**Ne descends pas dans un parking souterrain** pour sauver ta voiture.",
+    "**Monte à l’étage** et coupe l’électricité si l’eau menace.",
+    "**Laisse les enfants à l’école** : ils y sont en sécurité.",
+    "**Éloigne-toi des cours d’eau**, même petits, même à sec."
+   ]
+  ],
+  [
+   "p",
+   "En cas d’urgence, appelle le 18 ou le 112."
+  ],
+  [
+   "h",
+   "Peut-on le prévoir ?"
+  ],
+  [
+   "p",
+   "La situation générale se voit souvent deux à quatre jours avant : on sait que le Sud-Est va être arrosé. En revanche, savoir si l’orage se fixera sur Alès ou sur Montpellier reste très difficile, même la veille. Un décalage de 30 kilomètres change tout."
+  ],
+  [
+   "p",
+   "C’est pour cela que la vigilance couvre des départements entiers. Une alerte où il ne tombe rien chez toi n’est pas forcément une fausse alerte. Le village voisin a peut-être tout pris."
+  ],
+  [
+   "h",
+   "Que regarder, et quand"
+  ],
+  [
+   "t",
+   [
+    [
+     "Quand",
+     "Où regarder"
+    ],
+    [
+     "Deux jours avant",
+     "Les cumuls de pluie prévus sur 10 jours"
+    ],
+    [
+     "La veille",
+     "La [vigilance de Météo-France](https://vigilance.meteofrance.fr)"
+    ],
+    [
+     "Le jour même",
+     "Le radar, et la vigilance toutes les heures"
+    ],
+    [
+     "Près d’une rivière",
+     "Les [crues](/crues), d’après Vigicrues"
+    ]
+   ]
+  ],
+  [
+   "h",
+   "À retenir"
+  ],
+  [
+   "u",
+   [
+    "Mer chaude, vent de sud, relief et air froid en altitude : il faut les quatre.",
+    "Le danger vient d’orages qui se reforment au même endroit.",
+    "Pendant l’épisode, on reste chez soi et on monte."
+   ]
+  ]
+ ]
+}

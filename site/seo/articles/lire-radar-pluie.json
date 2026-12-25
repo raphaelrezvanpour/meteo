@@ -1,0 +1,129 @@
+{
+ "slug": "lire-radar-pluie",
+ "lies": [
+  "risque-de-pluie-pourcentage",
+  "orages-en-montagne",
+  "pourquoi-applis-meteo-differentes"
+ ],
+ "corps": [
+  [
+   "p",
+   "Le radar est l’outil le plus utile pour savoir si tu as le temps de sortir le chien. Il montre la pluie qui tombe maintenant, pas celle qu’un modèle imagine. Encore faut-il savoir ce qu’on regarde."
+  ],
+  [
+   "h",
+   "Comment ça marche"
+  ],
+  [
+   "p",
+   "Un radar météo envoie des ondes dans l’air. Quand elles rencontrent des gouttes, des flocons ou des grêlons, une petite partie revient vers l’antenne. Le temps de retour donne la distance. La force de l’écho donne une idée de l’intensité."
+  ],
+  [
+   "p",
+   "En faisant tourner l’antenne, on obtient une carte. En mettant bout à bout les radars du pays, on obtient l’image que tu vois sur Embellie."
+  ],
+  [
+   "h",
+   "Lire le mouvement, pas la photo"
+  ],
+  [
+   "p",
+   "Une image seule ne sert presque à rien. Lance l’animation et pose-toi trois questions :"
+  ],
+  [
+   "o",
+   [
+    "**Dans quelle direction va la zone de pluie ?**",
+    "**À quelle vitesse ?** Mesure la distance parcourue en une demi-heure, puis reporte-la vers chez toi.",
+    "**Grossit-elle ou s’efface-t-elle ?** Une averse qui faiblit depuis une heure n’arrivera peut-être jamais."
+   ]
+  ],
+  [
+   "p",
+   "Pour une grande zone de pluie bien organisée, cette méthode marche bien pendant une à deux heures. Pour des orages, beaucoup moins : ils naissent et meurent sur place en trente minutes."
+  ],
+  [
+   "h",
+   "Les quatre pièges"
+  ],
+  [
+   "p",
+   "**La pluie qui n’arrive pas au sol.** Le radar [mesure ce qui se passe en altitude](https://www.meteo.be/fr/infos/faq/radar/les-images-sont-elles-toujours-correctes), pas sur ton balcon. Si l’air est très sec en dessous, les gouttes s’évaporent avant de toucher terre. L’écran est bleu et le sol reste sec."
+  ],
+  [
+   "p",
+   "**La montagne qui cache la vue.** Le relief bloque une partie du faisceau. Derrière une crête, le radar ne voit que le haut des nuages, et l’[estimation de la pluie au sol devient difficile](https://www.meteosuisse.admin.ch/dam/jcr:59c6c035-da3d-4960-897d-ec744cc977cc/2024-promet-RadarmeteoGebirge-FR-144dpi.pdf). Une vallée peut recevoir de la pluie ou de la neige que l’image montre à peine."
+  ],
+  [
+   "p",
+   "**La bruine et la neige légère.** Les gouttes minuscules et les petits flocons renvoient très peu d’ondes. Il peut bruiner toute la matinée sous une carte presque vide."
+  ],
+  [
+   "p",
+   "**Les faux échos.** Une montagne, des éoliennes ou un vol d’oiseaux renvoient aussi le signal. La plupart sont effacés automatiquement, mais il en reste. Une tache qui ne bouge jamais n’est sans doute pas de la pluie."
+  ],
+  [
+   "h",
+   "Ce que disent les couleurs"
+  ],
+  [
+   "p",
+   "Les couleurs indiquent l’intensité au moment de l’image, en millimètres par heure. Un millimètre correspond à un litre d’eau par mètre carré."
+  ],
+  [
+   "u",
+   [
+    "Moins de 1 mm/h : quelques gouttes, on hésite à ouvrir le parapluie.",
+    "De 1 à 4 mm/h : une vraie pluie.",
+    "Plus de 10 mm/h : une forte averse, les essuie-glaces accélèrent.",
+    "Plus de 50 mm/h : un déluge d’orage, qui dure rarement longtemps."
+   ]
+  ],
+  [
+   "h",
+   "Radar, prévision ou les deux ?"
+  ],
+  [
+   "t",
+   [
+    [
+     "Ta question",
+     "Ce qu’il faut regarder"
+    ],
+    [
+     "Est-ce que je sors maintenant ?",
+     "Le radar"
+    ],
+    [
+     "Est-ce qu’il pleuvra dans une heure ?",
+     "Le radar et la pluie dans l’heure"
+    ],
+    [
+     "Est-ce qu’il pleuvra cet après-midi ?",
+     "L’heure par heure"
+    ],
+    [
+     "Est-ce qu’il pleuvra samedi ?",
+     "Les 10 jours et leur fiabilité"
+    ]
+   ]
+  ],
+  [
+   "p",
+   "Sur Embellie, le bouton « Observé » de la [carte](/carte) montre ce que le radar a réellement vu. Le bouton « Prévision » montre la suite calculée par les modèles."
+  ],
+  [
+   "h",
+   "À retenir"
+  ],
+  [
+   "u",
+   [
+    "Regarde toujours le mouvement, jamais une image seule.",
+    "Le radar voit la pluie en altitude, pas au sol.",
+    "En montagne et par bruine, il en rate une partie.",
+    "Au-delà de deux heures, laisse la main à la prévision."
+   ]
+  ]
+ ]
+}

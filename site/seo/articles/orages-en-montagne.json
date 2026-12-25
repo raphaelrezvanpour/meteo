@@ -1,0 +1,143 @@
+{
+ "slug": "orages-en-montagne",
+ "lies": [
+  "lire-radar-pluie",
+  "risque-de-pluie-pourcentage",
+  "canicule-nuits-tropicales"
+ ],
+ "corps": [
+  [
+   "p",
+   "Un matin d’été sans un nuage, un sommet facile, une descente prévue à 16 h. C’est exactement ainsi que beaucoup de randonneurs se retrouvent sous l’orage. Le ciel prévient presque toujours. Encore faut-il savoir l’écouter."
+  ],
+  [
+   "h",
+   "Pourquoi l’orage aime la montagne"
+  ],
+  [
+   "p",
+   "Le soleil chauffe les versants plus vite que l’air qui les entoure. Cet air chaud monte le long des pentes, comme dans une cheminée. S’il est humide, il forme un nuage. Si l’air est froid en altitude, le nuage continue de grandir jusqu’à l’orage."
+  ],
+  [
+   "p",
+   "En plaine, il faut souvent toute une journée pour en arriver là. En montagne, quelques heures suffisent."
+  ],
+  [
+   "h",
+   "L’horaire à respecter"
+  ],
+  [
+   "p",
+   "Les orages dus à la chaleur éclatent surtout entre le milieu de l’après-midi et la soirée. D’où la vieille règle des montagnards : partir tôt, être redescendu tôt."
+  ],
+  [
+   "u",
+   [
+    "Vise le sommet avant la fin de la matinée.",
+    "Sois sous les crêtes en début d’après-midi.",
+    "Si des orages sont annoncés dès midi, choisis une balade en vallée."
+   ]
+  ],
+  [
+   "p",
+   "Attention, cette règle ne protège pas de tout. Un orage lié à un front froid peut frapper à 9 h du matin ou en pleine nuit."
+  ],
+  [
+   "h",
+   "Lire les nuages"
+  ],
+  [
+   "t",
+   [
+    [
+     "Ce que tu vois",
+     "Ce que ça veut dire"
+    ],
+    [
+     "Petits nuages plats, qui ne grossissent pas",
+     "Beau temps, l’air est stable"
+    ],
+    [
+     "Nuages en chou-fleur dès 10 h",
+     "L’air est instable, surveille"
+    ],
+    [
+     "Tours blanches qui montent à vue d’œil",
+     "L’orage se prépare, commence à descendre"
+    ],
+    [
+     "Sommet du nuage étalé en enclume, base noire",
+     "L’orage est là, éloigne-toi des crêtes"
+    ]
+   ]
+  ],
+  [
+   "p",
+   "D’autres signes doivent t’alerter : un vent soudain et frais, le tonnerre au loin, ou un grésillement sur les bâtons et les rochers. Ce dernier signe est une urgence : la foudre peut tomber à tout instant."
+  ],
+  [
+   "h",
+   "Compter la distance"
+  ],
+  [
+   "p",
+   "Compte les secondes entre l’éclair et le tonnerre, puis [divise par trois](https://www.info.gouv.fr/actualite/orages-comment-se-proteger). Neuf secondes, c’est trois kilomètres."
+  ],
+  [
+   "p",
+   "N’attends pas qu’il soit tout proche. Si tu entends le tonnerre, tu es déjà à portée de la foudre. Mets-toi à l’abri dès maintenant."
+  ],
+  [
+   "h",
+   "Si tu es surpris"
+  ],
+  [
+   "o",
+   [
+    "**Quitte les crêtes, les sommets et les cols.** Perdre quelques dizaines de mètres change déjà beaucoup.",
+    "**Éloigne-toi des arbres isolés, des croix, des câbles et des mains courantes.**",
+    "**Évite les grottes peu profondes et le pied des parois** : le courant peut y passer.",
+    "**Écarte-toi de l’eau et des couloirs**, où la pluie peut déclencher des crues et des chutes de pierres.",
+    "**Pose les bâtons et le matériel métallique** à distance.",
+    "**Accroupis-toi, pieds serrés, sur ton sac**, sans t’allonger. Dans un groupe, espacez-vous."
+   ]
+  ],
+  [
+   "p",
+   "Une voiture fermée ou un bâtiment en dur sont les meilleurs abris. Une tente ne protège pas de la foudre."
+  ],
+  [
+   "p",
+   "Si quelqu’un est foudroyé, tu peux le toucher sans danger. Appelle le 112 et commence un massage cardiaque s’il ne respire plus."
+  ],
+  [
+   "h",
+   "Préparer sa sortie avec Embellie"
+  ],
+  [
+   "u",
+   [
+    "La veille, regarde le risque de pluie heure par heure au sommet, pas seulement au village.",
+    "Le matin, vérifie si la journée est notée fiable.",
+    "Avant de quitter le parking, ouvre le radar.",
+    "Consulte la [vigilance de Météo-France](https://vigilance.meteofrance.fr) de ton département."
+   ]
+  ],
+  [
+   "p",
+   "Un risque de 30 % l’après-midi suffit pour avancer le départ d’une heure ou deux."
+  ],
+  [
+   "h",
+   "À retenir"
+  ],
+  [
+   "u",
+   [
+    "Pars tôt, et sois sous les crêtes en début d’après-midi.",
+    "Des nuages qui montent en tour annoncent l’orage.",
+    "Tonnerre entendu, foudre possible : on descend sans discuter."
+   ]
+  ]
+ ]
+}

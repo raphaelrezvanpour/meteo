@@ -1,0 +1,149 @@
+{
+ "slug": "meteo-10-jours-fiabilite",
+ "lies": [
+  "risque-de-pluie-pourcentage",
+  "pourquoi-applis-meteo-differentes",
+  "modeles-meteo-arome-arpege-ifs-gfs-icon"
+ ],
+ "corps": [
+  [
+   "p",
+   "Un mariage samedi en huit, un départ au ski, une terrasse à couler : on regarde tous la météo à 10 jours. Faut-il y croire ? Oui, à condition de ne pas lui demander la même chose qu’à la météo de demain."
+  ],
+  [
+   "h",
+   "Demain, 3 jours, 10 jours : trois métiers différents"
+  ],
+  [
+   "p",
+   "Météo-France annonce [84 % de réussite pour le lendemain et 80 % à trois jours](https://meteofrance.com/actualites-et-dossiers/comprendre-la-meteo/previsions-meteo-lindice-de-confiance-de-meteo-france). Il y a dix ans, c’était 80 % et 75 %. À partir du quatrième jour, on passe sous les 80 %, et le service affiche alors un indice de confiance."
+  ],
+  [
+   "p",
+   "Voici ce qu’on peut raisonnablement attendre :"
+  ],
+  [
+   "t",
+   [
+    [
+     "Échéance",
+     "Ce qui est solide",
+     "Ce qui ne l’est pas"
+    ],
+    [
+     "Demain",
+     "L’heure de la pluie, la température à 1 ou 2 °C près",
+     "L’endroit exact d’un orage"
+    ],
+    [
+     "3 à 5 jours",
+     "Le type de temps de la journée",
+     "L’heure d’arrivée de la pluie"
+    ],
+    [
+     "6 à 8 jours",
+     "La tendance : plutôt doux, plutôt agité",
+     "Le temps d’un après-midi précis"
+    ],
+    [
+     "9 à 10 jours",
+     "Un simple penchant",
+     "Presque tout le détail"
+    ]
+   ]
+  ],
+  [
+   "p",
+   "Ce tableau donne un ordre d’idée. Certaines semaines d’anticyclone se prévoient très bien à huit jours, et certaines dépressions surprennent à 48 heures."
+  ],
+  [
+   "h",
+   "Pourquoi ça se dégrade"
+  ],
+  [
+   "p",
+   "Une prévision part d’une photo de l’atmosphère : stations, satellites, ballons, avions, bateaux. Cette photo a des trous et de petites erreurs. Le modèle calcule ensuite la suite, étape après étape, et chaque étape amplifie un peu l’erreur de départ."
+  ],
+  [
+   "p",
+   "Au bout de quelques jours, un écart minuscule au large de Terre-Neuve peut décider si la pluie passe sur Lyon ou sur Milan. C’est la nature de l’atmosphère, et aucun ordinateur ne supprimera complètement cette limite."
+  ],
+  [
+   "h",
+   "L’astuce des météorologues : relancer la prévision des dizaines de fois"
+  ],
+  [
+   "p",
+   "Puisque la photo de départ est imparfaite, on lance le calcul plusieurs dizaines de fois, en changeant à peine les conditions initiales. On obtient une famille de scénarios."
+  ],
+  [
+   "p",
+   "S’ils racontent presque tous la même histoire, la confiance est bonne, même à une semaine. S’ils partent dans tous les sens, personne ne sait, et il faut le dire."
+  ],
+  [
+   "p",
+   "Embellie compare ainsi 133 scénarios, venus du modèle américain et de deux systèmes européens, dont un fondé sur l’intelligence artificielle. Chaque jour affiché reçoit une mention :"
+  ],
+  [
+   "u",
+   [
+    "**fiable** : les scénarios sont d’accord ;",
+    "**moyen** : ils divergent sur certains points ;",
+    "**incertain** : plusieurs issues très différentes restent possibles."
+   ]
+  ],
+  [
+   "p",
+   "Les jours moyens ou incertains, le bouton « Scénarios » montre ces issues et leur part. C’est souvent plus utile qu’un pictogramme."
+  ],
+  [
+   "p",
+   "Une nuance honnête : un jour « fiable » peut quand même se tromper, si tous les modèles se trompent ensemble."
+  ],
+  [
+   "h",
+   "Trois erreurs courantes"
+  ],
+  [
+   "p",
+   "**Regarder une seule fois.** Une prévision à huit jours qui change chaque matin est un signal en soi : la situation est incertaine. Si elle reste stable trois jours de suite, tu peux commencer à t’y fier."
+  ],
+  [
+   "p",
+   "**Lire la température au degré près.** À huit jours, « 14 °C » veut surtout dire « ni froid ni chaud pour la saison »."
+  ],
+  [
+   "p",
+   "**Croire le site qui annonce ce qu’on espère.** Comparer cinq applis pour garder la plus ensoleillée n’a jamais fait venir le soleil."
+  ],
+  [
+   "h",
+   "Comment décider pour de vrai"
+  ],
+  [
+   "u",
+   [
+    "**10 jours avant**, regarde la tendance et prévois un plan B.",
+    "**5 jours avant**, choisis entre le plan A et le plan B si la journée est notée fiable.",
+    "**2 jours avant**, cale les horaires.",
+    "**Le jour même**, suis l’heure par heure et le radar."
+   ]
+  ],
+  [
+   "p",
+   "En cas de vent fort, d’orage ou de neige annoncés, c’est la [vigilance de Météo-France](https://vigilance.meteofrance.fr) qui fait foi."
+  ],
+  [
+   "h",
+   "À retenir"
+  ],
+  [
+   "u",
+   [
+    "Jusqu’à trois jours, tu peux organiser. Au-delà de sept, tu peux seulement anticiper.",
+    "L’accord entre les scénarios compte plus que le pictogramme.",
+    "Une prévision stable plusieurs jours de suite mérite davantage confiance."
+   ]
+  ]
+ ]
+}

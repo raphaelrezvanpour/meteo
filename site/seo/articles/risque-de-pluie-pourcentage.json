@@ -1,0 +1,137 @@
+{
+ "slug": "risque-de-pluie-pourcentage",
+ "lies": [
+  "meteo-10-jours-fiabilite",
+  "lire-radar-pluie",
+  "pourquoi-applis-meteo-differentes"
+ ],
+ "corps": [
+  [
+   "p",
+   "« Risque de pluie : 40 %. » Faut-il prendre un parapluie ? La plupart des gens lisent ce chiffre de travers, et ce n’est pas leur faute : on l’explique rarement."
+  ],
+  [
+   "h",
+   "Ce que ça ne veut pas dire"
+  ],
+  [
+   "u",
+   [
+    "Il ne va **pas** pleuvoir pendant 40 % du temps.",
+    "Il ne va **pas** pleuvoir sur 40 % de la ville.",
+    "Il ne va **pas** tomber une pluie à 40 % de sa force."
+   ]
+  ],
+  [
+   "h",
+   "Ce que ça veut dire"
+  ],
+  [
+   "p",
+   "Imagine dix journées qui se présentent exactement comme celle-ci. Sur quatre d’entre elles, il pleut chez toi. Sur les six autres, il ne pleut pas. Voilà ce que signifie 40 %."
+  ],
+  [
+   "p",
+   "Une prévision à 40 % n’est donc ni juste ni fausse à elle seule. Pour la juger, il faut regarder toutes les fois où 40 % a été annoncé. S’il a plu quatre fois sur dix, elle était excellente."
+  ],
+  [
+   "h",
+   "D’où sort ce chiffre"
+  ],
+  [
+   "p",
+   "On relance la prévision plusieurs fois, en changeant très légèrement la situation de départ. Chaque calcul donne un scénario. Si quatre sur dix apportent de la pluie chez toi à cette heure-là, le risque est d’environ 40 %."
+  ],
+  [
+   "p",
+   "Ce chiffre mesure donc le doute, pas la quantité. Et c’est là que se cache l’erreur la plus fréquente."
+  ],
+  [
+   "h",
+   "Risque et quantité : deux questions différentes"
+  ],
+  [
+   "t",
+   [
+    [
+     "Risque",
+     "Quantité",
+     "Ce qui t’attend"
+    ],
+    [
+     "90 %",
+     "0,3 mm",
+     "Presque sûr de voir quelques gouttes, sans gravité"
+    ],
+    [
+     "30 %",
+     "20 mm",
+     "Probablement rien, mais un déluge si l’orage passe"
+    ],
+    [
+     "80 %",
+     "15 mm",
+     "Une vraie journée de pluie"
+    ],
+    [
+     "10 %",
+     "0 mm",
+     "Laisse le parapluie à la maison"
+    ]
+   ]
+  ],
+  [
+   "p",
+   "La deuxième ligne est la plus traître. Un jour d’orages, le risque sur ta commune peut rester faible, parce que chaque orage est petit. Mais celui qui le reçoit s’en souvient."
+  ],
+  [
+   "h",
+   "À partir de quel chiffre prendre un parapluie ?"
+  ],
+  [
+   "p",
+   "Cela dépend de ce que tu risques."
+  ],
+  [
+   "u",
+   [
+    "**Tu vas chercher le pain :** 40 %, tant pis, tu cours.",
+    "**Tu organises un repas dehors pour trente personnes :** à 30 %, prévois un abri.",
+    "**Tu coules une dalle de béton :** à 20 %, garde une bâche à portée de main.",
+    "**Tu pars sur une crête avec un risque d’orage :** même 20 %, c’est déjà beaucoup."
+   ]
+  ],
+  [
+   "p",
+   "Le bon seuil n’est pas le même pour tous. Plus l’erreur coûte cher, plus il doit être bas."
+  ],
+  [
+   "h",
+   "Pourquoi on ne dit pas simplement oui ou non"
+  ],
+  [
+   "p",
+   "On pourrait. Beaucoup d’applis le font avec une icône. Mais un « oui » à 55 % et un « oui » à 95 % n’ont rien à voir, et l’icône est la même. Donner le chiffre, c’est te laisser décider."
+  ],
+  [
+   "h",
+   "Où le trouver sur Embellie"
+  ],
+  [
+   "p",
+   "Dans « Heure par heure », la ligne de pluie indique la quantité en millimètres. Quand la pluie est incertaine, le risque s’ajoute en pourcentage. Pour les jours suivants, le bouton « Scénarios » montre les différentes issues possibles."
+  ],
+  [
+   "h",
+   "À retenir"
+  ],
+  [
+   "u",
+   [
+    "40 % veut dire : quatre fois sur dix dans la même situation.",
+    "Le pourcentage parle du doute, les millimètres parlent de la quantité.",
+    "Fixe ton seuil selon ce que tu as à perdre."
+   ]
+  ]
+ ]
+}

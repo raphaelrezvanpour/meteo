@@ -1,0 +1,141 @@
+{
+ "slug": "mistral-tramontane-bise",
+ "lies": [
+  "foehn",
+  "episode-mediterraneen",
+  "sable-du-sahara"
+ ],
+ "corps": [
+  [
+   "p",
+   "Il y a le vent tout court, et il y a ceux qui portent un nom. Quand un vent a un nom, c’est qu’il revient souvent, toujours de la même façon, et qu’il a marqué les gens. Petit tour de France."
+  ],
+  [
+   "h",
+   "Un vent, c’est de l’air qui cherche l’équilibre"
+  ],
+  [
+   "p",
+   "L’air va des hautes pressions vers les basses pressions, dévié par la rotation de la Terre. Plus l’écart de pression est grand sur une courte distance, plus le vent est fort."
+  ],
+  [
+   "p",
+   "Le relief fait le reste. Entre deux montagnes, l’air est obligé de se serrer, donc d’accélérer. C’est comme pincer le bout d’un tuyau d’arrosage. Presque tous les vents célèbres de France naissent ainsi."
+  ],
+  [
+   "h",
+   "Le mistral, le maître"
+  ],
+  [
+   "p",
+   "Son nom vient du provençal *maestral*, [« le maître »](https://meteofrance.com/actualites-et-dossiers/comprendre-la-meteo/le-mistral-vent-regional). Il souffle quand un anticyclone se trouve à l’ouest et une dépression vers le golfe de Gênes. L’air froid s’engouffre alors dans la vallée du Rhône, entre le Massif central et les Alpes, et accélère jusqu’à la mer."
+  ],
+  [
+   "p",
+   "Il est sec, froid et capable de dépasser 100 km/h. Il chasse les nuages, d’où le ciel si bleu de Provence. En été, il attise aussi les incendies."
+  ],
+  [
+   "h",
+   "La tramontane, sa cousine"
+  ],
+  [
+   "p",
+   "Même situation météo, autre couloir. La tramontane passe [entre les Pyrénées et le Massif central](https://figaronautisme.meteoconsult.fr/actus-meteo-marine/2026-03-31/87204-mistral-ou-tramontane-quelles-differences-entre-ces-deux-vents-majeurs-de-mediterranee), puis balaie l’Aude et le Roussillon. Mistral et tramontane soufflent souvent le même jour, de part et d’autre du golfe du Lion. Entre les deux, Montpellier est parfois plus calme."
+  ],
+  [
+   "h",
+   "La bise, le froid du nord-est"
+  ],
+  [
+   "p",
+   "La bise est un vent sec et froid de nord à nord-est. On en parle dans tout l’est de la France et en Suisse. Autour du Léman, elle se renforce entre le Jura et les Alpes, avant de buter sur Genève."
+  ],
+  [
+   "p",
+   "En hiver, elle peut couvrir les quais de glace : les embruns gèlent sur les bancs, les arbres et les voitures. Ressenti garanti. Avec 0 °C et 40 km/h de vent, la peau perçoit environ −7 °C."
+  ],
+  [
+   "h",
+   "Les autres noms à connaître"
+  ],
+  [
+   "t",
+   [
+    [
+     "Vent",
+     "Où",
+     "Ce qu’il apporte"
+    ],
+    [
+     "Autan",
+     "Toulouse, Lauragais, Tarn",
+     "Un vent de sud-est, souvent avant la pluie"
+    ],
+    [
+     "Marin",
+     "Languedoc, Roussillon",
+     "De la douceur, de l’humidité et des nuages"
+    ],
+    [
+     "Lombarde",
+     "Queyras, Haute-Maurienne",
+     "Un vent d’est venu d’Italie, avec parfois beaucoup de neige"
+    ],
+    [
+     "Libeccio",
+     "Corse",
+     "Un vent de sud-ouest, fort au cap Corse"
+    ],
+    [
+     "Sirocco",
+     "Méditerranée",
+     "De l’air chaud du Sahara, parfois chargé de sable"
+    ]
+   ]
+  ],
+  [
+   "h",
+   "Et les brises ?"
+  ],
+  [
+   "p",
+   "Elles sont plus modestes, mais plus régulières. En montagne, l’air remonte la vallée l’après-midi, puis redescend la nuit. Au bord de la mer, il vient du large en journée et repart de la terre la nuit. Les parapentistes et les marins organisent leur journée autour d’elles."
+  ],
+  [
+   "p",
+   "Si la brise ne se lève pas par une belle journée d’été, c’est souvent le signe que le temps change."
+  ],
+  [
+   "h",
+   "Vent moyen et rafales : lequel regarder ?"
+  ],
+  [
+   "p",
+   "Le vent moyen dit si la journée sera pénible. Les rafales disent s’il y aura des dégâts. Un vent moyen de 40 km/h peut cacher des rafales à 80."
+  ],
+  [
+   "u",
+   [
+    "**À vélo**, regarde le vent moyen et surtout sa direction.",
+    "**Pour un barnum, un trampoline ou une échelle**, regarde les rafales.",
+    "**En montagne**, regarde les rafales au sommet, pas au parking."
+   ]
+  ],
+  [
+   "p",
+   "Sur Embellie, les deux sont affichés heure par heure, avec une flèche pour la direction. La page [Tempêtes](/tempete) suit les coups de vent plus importants."
+  ],
+  [
+   "h",
+   "À retenir"
+  ],
+  [
+   "u",
+   [
+    "Un vent régional naît d’une situation météo précise et d’un relief qui l’accélère.",
+    "Mistral et tramontane sont le même coup de froid, dans deux couloirs différents.",
+    "Pour les dégâts, ce sont les rafales qui comptent."
+   ]
+  ]
+ ]
+}

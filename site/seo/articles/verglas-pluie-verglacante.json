@@ -1,0 +1,149 @@
+{
+ "slug": "verglas-pluie-verglacante",
+ "lies": [
+  "limite-pluie-neige",
+  "brouillard-inversion-grenoble",
+  "gelees-tardives-jardin"
+ ],
+ "corps": [
+  [
+   "p",
+   "La neige se voit. Le verglas, non. En quelques minutes, une route sûre devient une patinoire, et la météo semble n’avoir rien dit. Voici pourquoi ce phénomène met tout le monde en difficulté."
+  ],
+  [
+   "h",
+   "Verglas, givre, pluie verglaçante : ne pas confondre"
+  ],
+  [
+   "t",
+   [
+    [
+     "Phénomène",
+     "D’où vient l’eau",
+     "Quand"
+    ],
+    [
+     "Pluie verglaçante",
+     "Des gouttes gèlent en touchant le sol",
+     "Un redoux arrive sur un sol gelé"
+    ],
+    [
+     "Verglas de regel",
+     "La neige fondue ou une flaque regèle",
+     "La nuit, sous un ciel qui se dégage"
+    ],
+    [
+     "Givre, gelée blanche",
+     "L’humidité de l’air se dépose en glace",
+     "Nuit claire et calme"
+    ]
+   ]
+  ],
+  [
+   "h",
+   "La recette de la pluie verglaçante"
+  ],
+  [
+   "p",
+   "Il faut un véritable mille-feuille d’air."
+  ],
+  [
+   "o",
+   [
+    "En altitude, il neige.",
+    "Plus bas, les flocons traversent une couche douce et [fondent complètement](https://www.meteo.be/fr/infos/dico-meteo/pluie-verglacante-et-verglas).",
+    "Près du sol, une mince couche d’air reste sous zéro. Les gouttes s’y refroidissent sans avoir le temps de geler.",
+    "Elles touchent une route, un câble ou un pare-brise gelé, et deviennent aussitôt de la glace."
+   ]
+  ],
+  [
+   "p",
+   "Si la couche froide est plus épaisse, les gouttes gèlent en route et tombent en petits grains de glace. Si la couche douce est trop mince, il neige. Tout se joue à quelques centaines de mètres d’épaisseur."
+  ],
+  [
+   "h",
+   "Pourquoi les prévisions se trompent"
+  ],
+  [
+   "p",
+   "**Un degré suffit.** À −0,5 °C, c’est l’accident. À +0,5 °C, c’est une pluie banale. Or une prévision de température a couramment un degré d’erreur."
+  ],
+  [
+   "p",
+   "**Le sol compte autant que l’air.** Une route à l’ombre, un pont ou une forêt peuvent être gelés alors que l’air est à +2 °C."
+  ],
+  [
+   "p",
+   "**C’est très local.** Le verglas peut toucher une vallée et épargner la suivante."
+  ],
+  [
+   "p",
+   "**Cela dure peu.** Souvent une heure ou deux, le temps que l’air doux chasse l’air froid."
+  ],
+  [
+   "p",
+   "Les gestionnaires d’autoroutes le reconnaissent : [même un salage préventif ne suffit pas](https://www.autoroutes.sanef.com/fr/assistance/pluie-verglacante-nos-conseils) face à une vraie pluie verglaçante."
+  ],
+  [
+   "h",
+   "Les situations qui doivent t’alerter"
+  ],
+  [
+   "u",
+   [
+    "Plusieurs jours de froid, puis une perturbation douce annoncée à l’aube.",
+    "De la pluie prévue avec une température entre −2 et +1 °C.",
+    "De la neige fondue en journée, puis une nuit étoilée.",
+    "Du brouillard avec une température négative."
+   ]
+  ],
+  [
+   "h",
+   "Les endroits qui gèlent en premier"
+  ],
+  [
+   "p",
+   "Les ponts, parce que l’air froid passe aussi dessous. Les virages à l’ombre. Les sorties de forêt. Les bords de rivière. Les petites routes, moins salées et moins roulées."
+  ],
+  [
+   "h",
+   "Que faire ?"
+  ],
+  [
+   "p",
+   "**Si tu peux, attends.** La plupart des épisodes de pluie verglaçante se terminent en quelques heures. Décaler son départ est la meilleure protection."
+  ],
+  [
+   "p",
+   "**Si tu dois rouler :** réduis fortement ta vitesse, garde de très grandes distances, évite tout geste brusque sur le volant et les freins."
+  ],
+  [
+   "p",
+   "**À pied :** marche sur l’herbe quand c’est possible, à petits pas, les mains hors des poches."
+  ],
+  [
+   "p",
+   "**Chez toi :** ne verse jamais d’eau chaude sur les marches. Elle regèle et aggrave tout. Mets du sel, ou du sable si le froid est vif."
+  ],
+  [
+   "h",
+   "Avec Embellie"
+  ],
+  [
+   "p",
+   "Regarde trois lignes en même temps dans l’heure par heure : la température, la pluie et l’heure. Une pluie prévue tôt le matin autour de 0 °C, après une période froide, doit t’inquiéter. Tu peux aussi activer une [alerte neige et gel](/alertes) pour être prévenu la veille au soir. Et garde un œil sur la [vigilance neige-verglas de Météo-France](https://vigilance.meteofrance.fr)."
+  ],
+  [
+   "h",
+   "À retenir"
+  ],
+  [
+   "u",
+   [
+    "La pluie verglaçante naît d’une couche douce coincée au-dessus d’une couche froide.",
+    "Tout se joue à un degré près, d’où des prévisions fragiles.",
+    "Un redoux après plusieurs jours de gel est la situation la plus piégeuse."
+   ]
+  ]
+ ]
+}

@@ -1,0 +1,124 @@
+{
+ "slug": "brouillard-inversion-grenoble",
+ "lies": [
+  "limite-pluie-neige",
+  "neige-en-chartreuse",
+  "verglas-pluie-verglacante"
+ ],
+ "corps": [
+  [
+   "p",
+   "Certains matins d’hiver, Grenoble se réveille sous un plafond gris et froid. Au même moment, à trente minutes de route, on déjeune dehors au soleil. Ce n’est pas un hasard, et cela se prévoit plutôt bien."
+  ],
+  [
+   "h",
+   "Le monde à l’envers"
+  ],
+  [
+   "p",
+   "D’habitude, plus on monte, plus il fait froid : [environ 6,5 °C de moins tous les 1 000 mètres](https://www.futura-sciences.com/planete/definitions/meteorologie-inversion-temperature-19262/). Le col de Porte est 1 100 mètres au-dessus de Grenoble, il devrait donc y faire à peu près 7 °C de moins."
+  ],
+  [
+   "p",
+   "Lors d’une inversion, c’est le contraire. L’air froid reste au fond, l’air doux passe au-dessus. Comme l’air froid est plus lourd, il n’a aucune raison de remonter, et la situation se bloque."
+  ],
+  [
+   "h",
+   "Pourquoi la cuvette grenobloise s’y prête si bien"
+  ],
+  [
+   "p",
+   "Il faut trois ingrédients, et l’hiver les réunit souvent."
+  ],
+  [
+   "p",
+   "**Des nuits longues et claires.** Le sol perd sa chaleur vers le ciel et refroidit l’air qui le touche."
+  ],
+  [
+   "p",
+   "**Peu de vent.** Sous un anticyclone, rien ne vient mélanger les couches d’air."
+  ],
+  [
+   "p",
+   "**Du relief.** L’air refroidi sur les pentes de la Chartreuse, de Belledonne et du Vercors coule vers le bas, comme de l’eau. Il s’accumule dans la vallée."
+  ],
+  [
+   "p",
+   "Le soleil d’hiver, bas et bref, ne suffit pas toujours à réchauffer ce lac d’air froid. L’inversion peut alors durer plusieurs jours. Des chercheurs de Grenoble et de Toulouse ont étudié ces [inversions persistantes](https://www.frontiersin.org/article/10.3389/feart.2016.00070) dans les vallées grenobloises pendant tout un hiver."
+  ],
+  [
+   "h",
+   "Du brouillard à la mer de nuages"
+  ],
+  [
+   "p",
+   "Si l’air de la vallée est assez humide, la vapeur d’eau se condense en gouttelettes. Vu d’en bas, c’est du brouillard ou un plafond gris. Vu d’en haut, c’est une mer de nuages, avec les sommets qui dépassent comme des îles."
+  ],
+  [
+   "p",
+   "La seule question qui compte est donc l’altitude du dessus de la couche. À 700 mètres, un petit trajet suffit pour en sortir. À 1 400 mètres, même le col de Porte reste dans la purée de pois."
+  ],
+  [
+   "h",
+   "L’envers du décor"
+  ],
+  [
+   "p",
+   "Le couvercle retient aussi les fumées du chauffage et des voitures. Plus l’inversion dure, plus l’air se charge en particules. C’est l’une des raisons des épisodes de pollution hivernaux dans les vallées alpines."
+  ],
+  [
+   "p",
+   "Autre effet : le givre et le verglas. Un brouillard par température négative dépose de la glace sur les routes et les pare-brise, alors que la météo n’annonce aucune précipitation."
+  ],
+  [
+   "h",
+   "Quand le couvercle saute"
+  ],
+  [
+   "p",
+   "Trois choses peuvent chasser la grisaille :"
+  ],
+  [
+   "u",
+   [
+    "**le soleil**, si la couche est mince : elle se déchire souvent entre la fin de matinée et le début d’après-midi ;",
+    "**le vent**, qui mélange l’air froid et l’air doux ;",
+    "**une perturbation**, qui remplace toute la masse d’air. C’est ce qui met fin aux longues périodes grises."
+   ]
+  ],
+  [
+   "p",
+   "L’heure exacte reste difficile à prévoir. Une couche de brouillard mesure parfois moins de cent mètres d’épaisseur, trop peu pour être bien vue par les modèles."
+  ],
+  [
+   "h",
+   "Comment choisir sa sortie avec Embellie"
+  ],
+  [
+   "o",
+   [
+    "Ouvre la prévision de ta commune dans la vallée, puis celle d’un village, d’un col ou d’un sommet au-dessus.",
+    "S’il fait plus doux en haut qu’en bas, l’inversion est là.",
+    "Sur la carte, affiche les nuages vus par satellite : une vallée remplie de nuages bas se repère à ses contours nets, qui suivent le relief.",
+    "Regarde le vent des heures suivantes. S’il se lève, la grisaille a des chances de se disperser."
+   ]
+  ],
+  [
+   "p",
+   "Prends une veste même si le soleil est annoncé en haut : il faudra bien redescendre."
+  ],
+  [
+   "h",
+   "À retenir"
+  ],
+  [
+   "u",
+   [
+    "Une inversion, c’est de l’air froid coincé sous de l’air doux.",
+    "Nuit claire, vent faible et vallée encaissée sont les trois conditions.",
+    "Le brouillard d’en bas et la mer de nuages d’en haut sont le même nuage.",
+    "L’altitude du dessus de la couche décide de ta journée."
+   ]
+  ]
+ ]
+}

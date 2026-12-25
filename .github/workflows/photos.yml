@@ -1,7 +1,7 @@
 name: Photos
 on:
   push:
-    branches: [essai, agent-accueil-articles]
+    branches: [essai]
     paths: ['outils/photos.json']
 permissions:
   contents: write
