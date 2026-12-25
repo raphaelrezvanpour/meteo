@@ -694,7 +694,7 @@ body.cield .find input:focus{background:rgba(14,24,42,.85)}
 .vd-ciel .vm-now{gap:22px;margin-top:20px}.vd-ciel .vm-long .lieu>.mu{margin-top:7px}.vd-ciel .vm-rel+.vm-h1{margin-top:36px}.vd-ciel .vm-c{gap:14px}.vd-ciel .vm-cl{font-size:24px}.vd-ciel .vm-res{font-size:14px}
 .vd-ciel .vm-obs,.vd-ciel .vm-inft{font-size:14px}.vd-ciel .vm-h1{font-size:44px;max-width:560px;margin-top:18px}
 .vd-ciel .vm-phm{max-width:480px}.vd-ciel .vm-phm p{font-size:15px}
-.vd-ciel .vm-dl{max-width:520px;font-size:14px;margin-top:16px}
+.vd-ciel .vm-dl{max-width:520px;font-size:14px;margin-top:30px}
 .vd-c{flex:none;width:min(640px,48%);margin-top:4px}
 .vd-c .vd-carte{height:420px;min-height:0;border-radius:16px;overflow:hidden;box-shadow:0 18px 50px rgba(6,14,32,.35)}
 /* accueil ordinateur : les couches en pastilles compactes au bas de la carte (comme la carte en plein écran du téléphone et les paramètres observés d'En direct),
