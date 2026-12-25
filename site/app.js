@@ -2650,6 +2650,19 @@ function BasFR({ setL, mob }) { const ref = useRef(null), [u, setU] = useState(n
   return html`<section class=${'bx bx2 acc-bas ' + (mob ? 'bx-m' : 'bx-d')} ref=${ref} aria-label="Cartes météo et pages de suivi"><div class="ba-h bx-h2"><h2>Cartes météo</h2></div>
     <div class="bx-pg">${[['Pluie et radar', 'ciel', 'pluie'], ['Vent', 'vent', 'vent'], ['Températures', 'temp', 'temp']].map(([t, l, n]) => html`<a class="bx-ph" href="#carte" onClick=${() => setL(l)}><${VgImg} n=${n}/><span><b>${t}</b></span></a>`)}<a class="bx-ph" href="#modeles"><${VgImg} n="modeles"/><span><b>Cartes des modèles</b></span></a></div>
     ${u ? html`<${Ailleurs} u=${u} mob=${mob} img ids=${UNE_ORDRE} titre="À suivre" n=${mob ? 4 : 6}/>` : html`<div class="bx-ail acc-att" aria-hidden="true"/>`}</section>`; }
+// MAQUETTE (à valider par Raph) : bulletin du jour, articles et méthode sur l'accueil sans ville
+const BulletinFR = () => html`<section class="acc-bul" aria-labelledby="acc-bult"><div class="ba-h"><h2 id="acc-bult">Le temps en France demain</h2><span class="acc-date">Samedi 26 décembre</span></div>
+  <p><b>Le soleil sera au sud, la pluie à l’ouest.</b> Le brouillard sera là au réveil autour de Bordeaux, de Toulouse et de Grenoble. À Grenoble, des éclaircies suivront.</p>
+  <p>L’après-midi, un peu de pluie est attendu de Brest à Lille et jusqu’à Paris, avec des rafales vers 65 km/h à la pointe bretonne. Près de la Méditerranée, grand soleil et jusqu’à 17 °C à Nice.</p>
+  <p>Dimanche, la pluie gagne Lyon et Strasbourg, et le mistral se lève fort à Marseille.</p>
+  <p class="acc-sig"><img src="img/fondateur.webp" alt="" width="34" height="34"/><span>Relu par <b>Raphaël</b>, à Saint-Pierre-de-Chartreuse</span></p></section>`;
+const ART = [['neige', 'Montagne', 'Pluie ou neige : comment savoir ce qui va tomber chez toi', 'Deux altitudes suffisent pour le savoir avant de prendre la route.', 'a'], ['brouillard', 'Montagne', 'Brouillard à Grenoble, soleil en Chartreuse : l’inversion expliquée', 'Pourquoi il fait parfois plus doux mille mètres plus haut.', 'b'], ['eclaircies', 'Comprendre', 'Météo à 10 jours : ce qu’on peut vraiment croire', 'Ce qui est solide, ce qui ne l’est pas, et comment décider.', 'c']];
+const LireFR = () => html`<section class="acc-lire" aria-labelledby="acc-liret"><div class="ba-h"><h2 id="acc-liret">À lire</h2><a class="ba-tout" href="#articles">Tous les articles</a></div>
+  <div class="acc-arts">${ART.map(([i, r, t, d, k]) => html`<a class="acc-art" href="#articles"><span class=${'acc-av acc-av-' + k}><img src=${`img/${i}.svg`} alt="" width="62" height="62"/></span><span class="acc-at"><small>${r}</small><b>${t}</b><span>${d}</span></span></a>`)}</div></section>`;
+const MethFR = () => html`<section class="acc-meth" aria-labelledby="acc-metht"><h2 id="acc-metht">Comment Embellie calcule ta météo</h2>
+  <p>Embellie part de cinq modèles des grands services météo : AROME et ARPEGE de Météo-France, IFS du Centre européen, ICON et GFS. Il les combine, puis ramène le résultat à l’altitude réelle de ta commune, de ton col ou de ton sommet.</p>
+  <p>Les premières heures sont recalées sur les mesures des stations proches. Et quand la prévision est incertaine, c’est écrit.</p>
+  <p class="acc-ml"><a href="#methode">Lire la méthode</a><a href="#a-propos">Qui fait Embellie</a></p></section>`;
 function Accueil({ pick, geo, mob, t, setT, setL }) {
   const v = ACCV, ciel = v !== 'C';
   htmPreact.useLayoutEffect(() => { const k = ciel ? [mob ? 'cielm' : 'cield'] : []; document.body.classList.add(...k, 'accb'); return () => document.body.classList.remove(...k, 'accb'); }, [mob, ciel]);
@@ -2660,7 +2673,7 @@ function Accueil({ pick, geo, mob, t, setT, setL }) {
   if (v === 'C') return html`<main class="acc acc-C"><div class="acc-hero">${carte}<div class="acc-flot">${titre}${choix}</div></div>
     <div class="acc-corps">${villes}${vg}${bas}</div></main>`;
   return html`<main class="acc acc-B"><div class="acc-ciel"><div class="acc-in"><div class="acc-g1">${titre}<p class="acc-st">Ta commune, heure par heure.</p>${choix}${!mob && vg}</div><div class="acc-c">${carte}${leg}</div></div></div>
-    <div class="acc-corps">${villes}${mob && vg}${bas}</div></main>`;
+    <div class="acc-corps">${villes}<${BulletinFR}/>${mob && vg}<${LireFR}/>${bas}<${MethFR}/></div></main>`;
 }
 // bandeau de première visite (ordinateur sur une box) : ville devinée d'après la connexion, dite comme telle, ou position exacte sur demande
 const Geo = ({ c, geo }) => !geo || !geo.aff ? null : html`<div class="geo"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7.5"/></svg><div><strong>Météo à ${c.n} : ville devinée d’après ta connexion.</strong><span>${geo.msg || 'Pas chez toi ? Localise-toi, ou cherche ta ville en haut.'}</span></div><button type="button" disabled=${geo.busy} onClick=${geo.loc}>${geo.busy ? 'Un instant…' : 'Me localiser'}</button></div>`;
