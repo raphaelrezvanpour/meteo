@@ -690,7 +690,8 @@ body.cield .find input:focus{background:rgba(14,24,42,.85)}
 .vd-in .vm-in{flex:1;min-width:0;padding:0}
 .vd-ciel .vm-lieu .ln{font-size:clamp(15px,calc((42vw - var(--o,150px) - 20px)/var(--c,6)),32px)}
 .vd-ciel .vm-t{font-size:112px}.vd-ciel .vm-dg{font-size:36px}
-.vd-ciel .vm-pic,.vd-ciel .vm-pic svg{width:84px;height:84px}.vd-ciel .vm-now{gap:22px}.vd-ciel .vm-c{gap:14px}.vd-ciel .vm-cl{font-size:24px}.vd-ciel .vm-res{font-size:14px}
+.vd-ciel .vm-pic,.vd-ciel .vm-pic svg{width:84px;height:84px}/* ordinateur : plus d'air sous la ville et sous la température (26/12, demande de Raph) */
+.vd-ciel .vm-now{gap:22px;margin-top:20px}.vd-ciel .vm-long .lieu>.mu{margin-top:7px}.vd-ciel .vm-rel{margin-top:20px}.vd-ciel .vm-rel+.vm-h1{margin-top:22px}.vd-ciel .vm-c{gap:14px}.vd-ciel .vm-cl{font-size:24px}.vd-ciel .vm-res{font-size:14px}
 .vd-ciel .vm-obs,.vd-ciel .vm-inft{font-size:14px}.vd-ciel .vm-h1{font-size:44px;max-width:560px;margin-top:18px}
 .vd-ciel .vm-phm{max-width:480px}.vd-ciel .vm-phm p{font-size:15px}
 .vd-ciel .vm-dl{max-width:520px;font-size:14px;margin-top:16px}
@@ -2813,8 +2814,11 @@ b.s3-l{font-weight:700}
 
 /* jours de la frise « Heure par heure » (19/12, choix de Raph) : trait à minuit sur toute la hauteur, étiquette du jour en tête de colonne, jour vu dans le titre */
 .vm-scr{position:relative}.vm-mn{position:absolute;inset:0;pointer-events:none;z-index:1}.vm-mn i{position:absolute;top:0;bottom:0;width:0;border-left:1.5px solid #9AA6BD}
-.vm-hr.j{position:relative;z-index:2}.vm-jt{display:inline-block;padding:1px 7px;border-radius:9px;background:#13224A;color:#fff;font-weight:700;font-size:11px;white-space:nowrap}
-.vm-jv{margin:6px 0 -4px 4px;font-size:13px;font-weight:800;color:#C77A12;letter-spacing:.01em}
+/* bandeau des jours (26/12, maquette de Raph) : un aplat par jour au-dessus des heures, colonnes des jours suivants teintées jusqu'en bas */
+.vm-jz{position:relative;isolation:isolate}.vm-jb{display:flex;flex:none;margin-bottom:7px}.vm-jb span{flex:none;box-sizing:border-box;height:26px;overflow:hidden;white-space:nowrap}.vm-jb span:first-child{border-top-left-radius:10px}.vm-jb span:last-child{border-top-right-radius:10px}
+.vm-jb b{display:inline-block;font-size:13px;line-height:26px;font-weight:700}.vm-jb .j0{background:#FFF0C4;color:#8A4B08}.vm-jb .j1{background:#DDEAFB;color:#1D4ED8}.vm-jb .j2{background:#E6E3F6;color:#4C3F94}
+.vm-jf{position:absolute;z-index:-2;top:26px;bottom:0}.vm-jf.j1{background:linear-gradient(#EDF4FD,#F6FAFE)}.vm-jf.j2{background:linear-gradient(#F2F0FB,#F9F8FD)}
+.vm-jz>.vm-maint{z-index:-1;top:30px}.vm-hr.j{color:#1D4ED8}
 
 /* 19/12 : icône de mise à jour devant l'heure d'actualisation (grise comme le texte : pas un bouton) */
 .mj-ic{display:inline-block;vertical-align:-1px;margin-right:4px;flex:none}
