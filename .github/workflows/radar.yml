@@ -127,8 +127,14 @@ jobs:
         if: env.R2_ACTIF == 'true'
         continue-on-error: true
         timeout-minutes: 8
-        run: pip install -q boto3 && python outils/r2.py public
+        # version du site assemblée ci-dessus dépassée (retouche arrivée entre-temps, envoyée par site-direct.yml) : on n'envoie que les données
+        run: |
+          pip install -q boto3
+          N=$(git ls-remote "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" refs/heads/essai | cut -f1); A=$(cat /tmp/essai_commit 2>/dev/null || true)
+          if [ -n "$N" ] && [ -n "$A" ] && [ "$N" != "$A" ]; then export R2_SANS_SITE=1; fi
+          python outils/r2.py public
         env:
+          GH_TOKEN: ${{ github.token }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}

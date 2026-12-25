@@ -190,6 +190,9 @@ def main(racine):
     tout = etat.get('regles') != REGLES
     if tout and R: print(f'R2 : règles de cache changées ({etat.get("regles")} -> {REGLES}) : tout est renvoyé')
     A = sorted((p for p, m in L.items() if tout or p not in R or R[p][0] != m), key=lambda p: (rang(p), p))
+    # R2_SANS_SITE : une version plus récente du site est arrivée sur essai pendant l'assemblage (voie rapide, outils/site_direct.py) : on n'envoie que les données (d/), jamais l'ancienne page
+    sans_site = os.environ.get('R2_SANS_SITE') == '1' and all(p in R for p in INDISPENSABLES)
+    if sans_site: print('R2 : version plus récente du site sur essai, seules les données partent'); A = [p for p in A if p.startswith('d/')]
     # 3. envoi par groupes, dans l'ordre
     n = o = 0; P = [p for p in A if p in PROTEGES]; A = [p for p in A if p not in PROTEGES]
     with cf.ThreadPoolExecutor(16) as ex:
@@ -218,6 +221,7 @@ def main(racine):
                   'fichiers': len(L), 'envoyes': n}).encode(), ContentType='application/json', CacheControl='public, max-age=60')
     # 6. contrôle : les indispensables sont bien là, entiers
     for p in INDISPENSABLES:
+        if sans_site and not p.startswith('d/'): continue
         h = s3.head_object(Bucket=B, Key=p)
         if h['ETag'].strip('"') != L[p] or h['ContentLength'] != os.path.getsize(os.path.join(racine, p)):
             print(f'::error::R2 : {p} en ligne ne correspond pas au fichier envoyé'); return 1

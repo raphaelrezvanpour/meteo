@@ -6,7 +6,7 @@ R="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}"
 T=$(mktemp -d); mkdir -p "$T/sortie"
 # copie d'un fichier d'une branche : jamais de fichier vide (« git show … > f » laisse f vide si la commande échoue)
 copie() { git show "$1" > "$2.tmp" 2>/dev/null && [ -s "$2.tmp" ] && mv "$2.tmp" "$2" || { rm -f "$2.tmp"; return 1; }; }
-git fetch -q --depth 1 "$R" essai && git archive FETCH_HEAD site outils/assemble.py | tar -x -C "$T"; V=$(git rev-parse --short FETCH_HEAD)
+git fetch -q --depth 1 "$R" essai && git archive FETCH_HEAD site outils/assemble.py | tar -x -C "$T"; V=$(git rev-parse --short=8 FETCH_HEAD); git rev-parse FETCH_HEAD > /tmp/essai_commit
 if git fetch -q --depth 1 "$R" donnees-essai; then git archive FETCH_HEAD | tar -x -C "$T/sortie"; else echo "pas encore de prévisions d'essai : on reprend celles de la page principale"; git fetch -q --depth 1 "$R" donnees && git archive FETCH_HEAD | tar -x -C "$T/sortie"; fi
 (cd "$T" && python outils/assemble.py)
 # couche « Cumul » de la carte : cumul prévu toutes les 3 h à partir des paquets de pluie (d/cumul) ; jamais bloquant
