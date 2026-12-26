@@ -542,17 +542,25 @@ def doute_visible(a, fr, t, dos=None):
     nuages bas pourtant bien blanche sur l'image en couleurs. Stations du 26/12, 10 h et 11 h UTC, là où le masque dit clair : image grise et claire (moyenne des
     couleurs > 125, écart entre couleurs < 16) : couvert mesuré 7 fois sur 7 ; image sombre (< 105) : 0 fois sur 31. La neige au sol a la même apparence : le site
     ne conclut au nuage que si l'air est humide (20 stations grises à >= 85 % d'humidité prévue : une seule sèche ; 34 grises et sèches, Alpes enneigées).
-    a : sat.webp (RGB) ; fr : images « jour » ; t : heure des nuages. Renvoie (a avec B = 255 - 100 x part douteuse, heure de l'image) ou (a, None)."""
-    J = [x for x in fr if x.get('type') == 'jour' and abs((lit_t(x['t']) - t).total_seconds()) <= 3600]
-    if not J: return a, None
-    x = max(J, key=lambda x: x['t']); c = np.asarray(Image.open(f'{dos or D}/{x["f"]}').convert('RGB')).astype('f4')
-    c = cv2.resize(cv2.blur(c, (5, 5)), (FW // 2, FH // 2), interpolation=cv2.INTER_AREA); R, V, Bl = (vers_4326(c[..., i]) for i in range(3))
-    ti = lit_t(x['t']); jour = np.minimum(hauteur_soleil(ti, G4326.lat[:, None], G4326.lon[None, :]), hauteur_soleil(t, G4326.lat[:, None], G4326.lon[None, :])) > 8
-    with np.errstate(invalid='ignore'):
-        br = (R + V + Bl) / 3; ec = np.maximum(np.maximum(R, V), Bl) - np.minimum(np.minimum(R, V), Bl)
-        q = (br > 125) & (ec < 16) & jour & (a[..., 0] < 90) & (a[..., 2] > 0)
-    a = a.copy(); ok = a[..., 2] > 0; a[..., 2][ok] = (255 - 100 * q[ok]).astype('uint8')
-    log(f'nappes grises sous un masque clair : {100 * q.sum() / max(1, ok.sum()):.1f} % de la grille (image de {x["t"]})'); return a, x['t']
+    a : sat.webp (RGB) ; fr : images « jour » ; t : heure des nuages. Renvoie (a avec B = 255 - 100 x part douteuse, heure de l'image) ou (a, None).
+    Lumière : sous 10° de soleil l'image est trop sombre (nuages bas du 26/12 : brillance médiane 52 à 6-8°, 170 à 12-16°). Pour chaque point, on prend donc la
+    dernière image où le soleil était à 11° au moins, vieille de 2 h au plus (en fin d'après-midi, le brouillard en place tient) ; sans image, B = 250 : « on ne sait pas »
+    (le site ne retire alors pas de nuages bas prévus dans un air saturé). La nuit, rien."""
+    J = sorted([x for x in fr if x.get('type') == 'jour' and -1200 <= (t - lit_t(x['t'])).total_seconds() <= 7200], key=lambda x: x['t'], reverse=True)
+    la, lo = G4326.lat[:, None], G4326.lon[None, :]; jour = hauteur_soleil(t, la, lo) > -1
+    if not jour.any(): return a, None
+    gris = np.zeros(a.shape[:2], bool); vu = np.zeros(a.shape[:2], bool)
+    for x in J:
+        n = (hauteur_soleil(lit_t(x['t']), la, lo) >= 11) & ~vu
+        if n.sum() < 200: continue                                               # rien de nouveau dans cette image
+        c = np.asarray(Image.open(f'{dos or D}/{x["f"]}').convert('RGB')).astype('f4')
+        c = cv2.resize(cv2.blur(c, (5, 5)), (FW // 2, FH // 2), interpolation=cv2.INTER_AREA); R, V, Bl = (vers_4326(c[..., i]) for i in range(3))
+        with np.errstate(invalid='ignore'): g = ((R + V + Bl) / 3 > 125) & (np.maximum(np.maximum(R, V), Bl) - np.minimum(np.minimum(R, V), Bl) < 16)
+        n &= np.isfinite(R); gris |= n & g; vu |= n
+    ok = a[..., 2] > 0; cl = ok & jour & (a[..., 0] < 90); q = cl & gris; ns = cl & ~vu
+    a = a.copy(); a[..., 2][ok] = 255; a[..., 2][q] = 155; a[..., 2][ns] = 250
+    h = J[0]['t'] if J else iso(t)
+    log(f'nappes grises sous un masque clair : {100 * q.sum() / max(1, ok.sum()):.1f} % de la grille, clair sans image assez éclairée : {100 * ns.sum() / max(1, ok.sum()):.1f} % (images jusqu\'à {h})'); return a, h
 
 # ---------- images d'affichage brutes ----------
 JOUR = [('mtg_fd:rgb_geocolour', ''), ('msg_fes:rgb_natural', '')]

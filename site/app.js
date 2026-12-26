@@ -2271,9 +2271,10 @@ const satCorr = (c, s) => { const S = SATG; if (!S) return null; const now = Dat
   // brouillard ou nuages bas ratés par le masque du satellite (26/12, Raph, Bons-en-Chablais dans le brouillard, affiché « Soleil » : notre prévision donnait 84 % de
   // nuages bas, effacés parce que le masque disait « clair »). Nappe grise sur la vraie image et air humide (>= 90 % prévus, pas de station voisine sèche) : nuages bas.
   // Air sec : c'est la neige au sol, rien ne change. Nappe entrevue (bord), ou pas d'image et prévision de nuages bas dans un air saturé : on ne retire rien.
-  if (bas != null && jour(c, now)) { const hp = humPres(c), hum = (s.h[h0] || 0) >= 90 && !(hp && hp.u < 85) || !!(hp && hp.u >= 95);
+  // Vaut aussi quand la hauteur des nuages manque (bas == null) : à chaque nouvelle échéance, elle arrive après le masque (26/12, 15 h 20 : « Soleil » revenu à Bons).
+  if (jour(c, now)) { const hp = humPres(c), hum = (s.h[h0] || 0) >= 90 && !(hp && hp.u < 85) || !!(hp && hp.u >= 95);
     if (o.q >= .4 && hum) { bas = 1; co = 1; vu = 0; s.nappe = 1; }
-    else if (hum && (s.cl[h0] || 0) >= 70 && (o.q >= .1 || (!S.doute && (s.h[h0] || 0) >= 95))) vu = 0; }
+    else if (hum && (s.cl[h0] || 0) >= 70 && (o.q >= .1 || ((!S.doute || o.q >= .03) && (s.h[h0] || 0) >= 95))) vu = 0; }   // q = 0,05 : ciel dit clair, mais soleil trop bas pour le vérifier sur l'image
   for (let k = h0; k <= Math.min(N - 1, h0 + 6); k++) { if ((s.r[k] || 0) >= .1) continue;   // pluie prévue : on n'y touche pas
     // la nuit, le satellite rate une bonne partie des nuages bas (vérifié contre la nébulosité des stations) : il peut alors ajouter des nuages, jamais en retirer
     // de jour, l'observation prime sur la prévision (la Chartreuse « claire » du 13/12 au matin venait d'un bug de traitement, corrigé) ; la nuit, le satellite rate des nuages bas : il peut seulement en ajouter
