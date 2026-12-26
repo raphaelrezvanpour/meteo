@@ -5845,13 +5845,18 @@ function Evol({ D8, c }) {
   </div>`; }
 /* ---------- prochains jours, version compacte : une ligne par jour, le détail s'ouvre au toucher (vote des habitués, demande de Raph du 26/12) ---------- */
 // colonnes (Raph, 26/12) : jour, picto, températures (mini, maxi), pluie ou neige, rafales : la pluie sépare deux séries de chiffres qui se ressemblent
-function Comp7({ D8, T, jour, id }) { const [o, setO] = useState(-1);
+// moment de la pluie ou de la neige, en deux mots, sous la quantité : le quart de journée qui en reçoit plus de la moitié, sinon deux quarts voisins ; rien si c'est réparti ou au-delà de 7 jours
+const mom7 = L => { const Q = [0, 0, 0, 0]; let t = 0; for (const o of L || []) if (o.R > 0) for (let k = 0; k < o.st; k++) { const h = o.h + k; if (h < 24) { Q[h < 6 ? 0 : h < 12 ? 1 : h < 18 ? 2 : 3] += o.R / o.st; t += o.R / o.st; } }
+  if (!(t > 0)) return ''; const m = Q.indexOf(Math.max(...Q)); if (Q[m] >= .55 * t) return ['fin de nuit', 'matin', 'après-midi', 'soir'][m];
+  return (Q[0] + Q[1]) >= .8 * t ? 'avant midi' : (Q[1] + Q[2]) >= .8 * t ? 'en journée' : (Q[2] + Q[3]) >= .8 * t ? 'dès midi' : ''; };
+const FI7 = { fiable: 'Fiable', moyen: 'Assez sûr', moyenne: 'Assez sûr', incertain: 'Incertain', incertaine: 'Incertain', tendance: 'Tendance' };
+function Comp7({ D8, T, L, jour, id }) { const [o, setO] = useState(-1);
   const dm = paris(Date.now() + 864e5).k, we = p => /^(sam|dim)/i.test(p.j) ? ' we' : '', jr = p => html`<b>${p.k === dm ? 'Demain' : `${MAJ(p.j.slice(0, 3))}. ${p.d}`}</b>`;
-  const eau = (R, N) => { const m = R + N, k = m >= 10 ? ' k3' : m >= 3 ? ' k2' : ''; return m < .2 ? html`<span class="c7p">Sec</span>` : N >= R ? html`<span class=${'c7p ne' + k}>${FLK7}${cu(m)}${NB}mm</span>` : html`<span class=${'c7p on' + k}>${cu(m)}${NB}mm</span>`; };
-  const temp = (a, b) => html`<span class="c7n">${fr(a)}°</span><b class="c7x">${fr(b)}°</b>`;
-  const ligne = (p, f, im, a, b, R, N, g) => html`<span class="c7d">${jr(p)}<small><i style=${`background:${f[0]}`}/>${MAJ(f[1])}</small></span><${Ic} n=${im} s=${36}/>${temp(a, b)}${eau(R, N)}<span class=${'c7g' + (g >= 70 ? ' g2' : g >= 50 ? ' g1' : '')}>${g ?? '–'}</span>`;
+  const pluie = (R, N, q) => { const m = R + N, k = m >= 10 ? ' k3' : m >= 3 ? ' k2' : ''; return m < .2 ? html`<span class="c7p">Sec</span>` : html`<span class="c7q"><span class=${'c7p ' + (N >= R ? 'ne' : 'on') + k}>${N >= R && FLK7}${cu(m)}${NB}mm</span>${q && html`<small>${q}</small>`}</span>`; };
+  const temp = (a, b) => html`<span class=${'c7n' + (a <= 0 ? ' gel' : '')}>${fr(a)}°</span><b class="c7x">${fr(b)}°</b>`;
+  const ligne = (p, f, im, a, b, R, N, g, q) => html`<span class="c7d">${jr(p)}<small><i style=${`background:${f[0]}`}/>${FI7[f[1]] || MAJ(f[1])}</small></span><${Ic} n=${im} s=${36}/>${temp(a, b)}${pluie(R, N, q)}<span class=${'c7g' + (g >= 70 ? ' g2' : g >= 50 ? ' g1' : '')}>${g ?? '–'}</span>`;
   return html`<div class="c7"><div class="c7l c7h" aria-hidden="true"><span/><span/><span>Min.</span><span>Max.</span><span>Pluie,<br/>neige</span><span>Rafales<br/>km/h</span><span/></div>
-    ${D8.map((d, i) => { const on = o === i; return html`<div class=${'c7j' + (on ? ' on' : '') + we(d.p)}><button type="button" class="c7l" aria-expanded=${on} aria-controls=${id + 'c' + i} onClick=${() => setO(on ? -1 : i)}>${ligne(d.p, FIA(d), d.im, d.lo, d.hi, d.rn || 0, d.sn || 0, d.g)}<span class="c7v">${CHV}</span></button>
+    ${D8.map((d, i) => { const on = o === i; return html`<div class=${'c7j' + (on ? ' on' : '') + we(d.p)}><button type="button" class="c7l" aria-expanded=${on} aria-controls=${id + 'c' + i} onClick=${() => setO(on ? -1 : i)}>${ligne(d.p, FIA(d), d.im, d.lo, d.hi, d.rn || 0, d.sn || 0, d.g, i < 7 && mom7(L[i]))}<span class="c7v">${CHV}</span></button>
       ${on && html`<div class="c7o" id=${id + 'c' + i}>${jour(d, i)}</div>`}</div>`; })}
     ${T.map(({ p, t }) => t && html`<div class=${'c7j' + we(p)}><div class="c7l">${ligne(p, ['#D9653B', 'tendance'], t.im, t.lo, t.hi, t.ne ? 0 : t.R || 0, t.ne ? t.R || 0 : 0)}<span/></div></div>`)}</div>`; }
 const VOTE = QS.get('sondage') || '';
@@ -5895,7 +5900,7 @@ function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.
   if (gr) return html`<section class="vm-7 t7 t7j"><${EtatMaj} z="j"/>${tete}${evo}<${Graphe10} S=${S} c=${c}/></section>`;
   const carte = VOTE && html`<div class="v7">${vt === 'fin' ? html`<p class="v7t"><b>Merci, c’est noté${NB}!</b>Tu gardes l’affichage que tu as choisi.</p>` : html`<p class="v7t">${nv ? html`<b>Alors, lequel tu préfères${NB}?</b>Touche un jour pour ouvrir son détail.` : html`<b>Tu nous aides à choisir${NB}?</b>On hésite entre deux affichages pour les prochains jours. Regarde le nouveau, puis vote.`}</p>
     <div class="v7b">${nv ? html`<button type="button" class="v7s" onClick=${() => { setNv(false); setVt('fin'); }}>L’actuel</button><button type="button" class="v7s v7n" onClick=${() => setVt('fin')}>Le nouveau</button><button type="button" class="v7r" onClick=${() => setNv(false)}>Revoir l’actuel</button>` : html`<button type="button" class="v7p" onClick=${() => setNv(true)}>Voir le nouveau</button>`}</div><button type="button" class="v7x" aria-label="Ne pas voter">✕</button>`}</div>`;
-  if (nv) return html`<section class="vm-7 t7 t7j"><${EtatMaj} z="j"/>${tete}${carte}${evo}<${Comp7} D8=${D8} T=${T} jour=${jour} id=${id}/>${LEG7f(gfs7(D8, L))}</section>`;
+  if (nv) return html`<section class="vm-7 t7 t7j"><${EtatMaj} z="j"/>${tete}${carte}${evo}<${Comp7} D8=${D8} T=${T} L=${L} jour=${jour} id=${id}/>${LEG7f(gfs7(D8, L))}</section>`;
   return html`<section class="vm-7 t7 t7j"><${EtatMaj} z="j"/>${tete}${carte}${evo}
     <div class="t7jg">${W7.slice(0, 3).map(jour)}</div>
     <div class=${'t7suite' + (ouv ? '' : ' t7cl')} id=${id} ref=${sRef} onClick=${ouv ? undefined : bascule}><div inert=${!ouv}>${W7.slice(3).map((d, k) => jour(d, k + 3))}
