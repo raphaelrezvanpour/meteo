@@ -3038,3 +3038,8 @@ body.mv-o{overflow:hidden}
 .vm-bas{padding-top:13px}.vm-bas p{gap:7px}.vm-bas p>span{font-size:11.5px}.vm-bas b{font-size:14.5px}.vm-bas small{font-size:12px}
 @media(max-width:340px){.vm-bas svg{width:18px;height:18px}.vm-bas p{gap:5px}.vm-bas p>span{font-size:11px}.vm-bas b{font-size:13.5px}.vm-bas small{font-size:11px}}
 @media(max-width:359px){.vm-hh .vm-sh{flex-wrap:nowrap}.vm-hh .vm-shr{gap:7px}.vm-hh .vm-fl,.vm-hh .vm-fl.vm-flm{width:29px;height:29px}.vm-hh .vm-sht h2{font-size:17px}}
+/* téléphone : 8 heures entières visibles (Raph, 26/12) */
+@media(max-width:900px){.vm-hh .vm-scr{--fd:16px}.vm-hh .vm-hr{font-size:12px;letter-spacing:-.01em}.vm-hh .vm-hr.on{font-size:11.5px;letter-spacing:-.02em}.vm-hh .vm-ic{height:33px}
+.vm-hh .vm-pl b{font-size:11.5px}.vm-hh .vm-pl i{width:20px}.vm-hh .vm-pp b,.vm-hh .vm-pp b.p2,.vm-hh .vm-pp b.p3{font-size:10.5px}
+.vm-hh .vm-vt>span{font-size:13px}.vm-hh .vm-vt .nw{gap:2px}.vm-hh .vm-vt .fl{width:12px;height:12px}.vm-hh .vm-vt b{font-size:12px;padding:0 3px}.vm-hh .vm-vt small{font-size:10.5px}
+.vm-hh .vm-vt .nw:has(.g3){gap:1px}.vm-hh .vm-vt .nw:has(.g3) .fl{width:10px;height:10px}.vm-hh .vm-vt b.g3{font-size:11px;padding:0 2px;letter-spacing:-.02em}}
