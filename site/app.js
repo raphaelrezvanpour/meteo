@@ -5945,6 +5945,8 @@ function Evol({ D8, c, S, voir }) {
   return html`<div class=${'ev' + (ouv ? ' ouv' : '')}>
     <button type="button" class="ev-b" aria-expanded=${ouv} aria-controls=${id} onClick=${() => setOuv(!ouv)}><span class="ev-i">${EV_IC}</span><span class="ev-t"><span class="ev-h"><b>Depuis ta visite</b> · ${evQuand(ref.t)}</span><span class="ev-p">${jn(t.d)}, ${a.replace(' :', NB + ':')}${a ? ' ' : ''}<b>${b}.</b></span></span><svg class="ev-s" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d=${ouv ? 'M3 12h18' : 'M3 12h18M12 3v18'}/></svg></button>
     ${ouv && html`<div class="ev-l" id=${id}>${ch.slice(0, 8).map(x => html`<button type="button" class="ev-r" onClick=${() => voir(x.i)} aria-label=${`${jn(x.d)} : ${x.t}, ${x.b} au lieu de ${x.a}. Voir ce jour`}><span><span class="ev-j">${jn(x.d)}</span><small>${x.t}</small></span><span class="ev-v"><s>${x.a}</s><b>${x.b}</b></span></button>`)}<p class="ev-n">Seuls les changements marquants sont affichés.</p></div>`}</div>`; }
+// place du bloc : sous « Heure par heure » (Raph, 27/12) ; une ligne touchée fait venir le jour dans « Les 10 jours » (emb-jour, voir Tab7J)
+const EvoP = ({ S, c }) => EVQ !== '0' && html`<${Evol} D8=${S.week.slice(0, 7)} c=${c} S=${S} voir=${i => dispatchEvent(new CustomEvent('emb-jour', { detail: i }))}/>`;
 /* ---------- prochains jours, version compacte : une ligne par jour, le détail s'ouvre au toucher (vote des habitués, demande de Raph du 26/12) ---------- */
 // colonnes (Raph, 26/12) : jour, picto, températures (mini, maxi), pluie ou neige, rafales : la pluie sépare deux séries de chiffres qui se ressemblent
 // moment de la pluie ou de la neige, en deux mots, sous la quantité : le quart de journée qui en reçoit plus de la moitié, sinon deux quarts voisins ; rien si c'est réparti ou au-delà de 7 jours
@@ -6018,11 +6020,11 @@ function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.
   const tete = html`<div class="t7tete"><h2>Les prochains jours</h2><span class="t7maj">${majL(D.run)}</span><button type="button" class=${'t7gb' + (gr ? ' on' : '')} onClick=${vue} aria-label=${gr ? 'Voir en tableau' : 'Voir en graphique'} title=${gr ? 'Voir en tableau' : 'Voir en graphique'}>${gr ? G10T : G10I}<span>${gr ? 'Tableau' : 'Graphique'}</span></button></div>`;
   // ligne touchée dans « Depuis ta visite » : le jour concerné vient à l'écran (la suite se déplie s'il est replié)
   const voirJ = i => { if (gr) { go(`jour-${c.id}-${i}`); return; } if (i >= 3 && !ouv && !nv) { try { sessionStorage.setItem(T7K, '1'); } catch { } setOuv(true); } setTimeout(() => { const e = document.querySelectorAll('.vm-7 .t7d, .vm-7 .c7j')[i]; if (e) { e.scrollIntoView({ block: 'start', behavior: 'smooth' }); e.classList.remove('t7vu'); void e.offsetWidth; e.classList.add('t7vu'); } }, i >= 3 && !ouv ? 700 : 30); };
-  const evo = EVQ !== '0' && html`<${Evol} D8=${D8} c=${c} S=${S} voir=${voirJ}/>`;
-  if (gr) return html`<section class="vm-7 t7 t7j"><${EtatMaj} z="j"/>${tete}${evo}<${Graphe10} S=${S} c=${c}/></section>`;
+  const vj = useRef(null); vj.current = voirJ; useEffect(() => { const f = e => vj.current(e.detail); addEventListener('emb-jour', f); return () => removeEventListener('emb-jour', f); }, []);
+  if (gr) return html`<section class="vm-7 t7 t7j"><${EtatMaj} z="j"/>${tete}<${Graphe10} S=${S} c=${c}/></section>`;
   const carte = html`<${Vote7} nv=${nv} setNv=${setNv}/>`;
-  if (nv) return html`<section class="vm-7 t7 t7j"><${EtatMaj} z="j"/>${tete}${carte}${evo}<${Comp7} D8=${D8} T=${T} L=${L} jour=${jour} id=${id}/>${LEG7f(gfs7(D8, L))}</section>`;
-  return html`<section class="vm-7 t7 t7j"><${EtatMaj} z="j"/>${tete}${carte}${evo}
+  if (nv) return html`<section class="vm-7 t7 t7j"><${EtatMaj} z="j"/>${tete}${carte}<${Comp7} D8=${D8} T=${T} L=${L} jour=${jour} id=${id}/>${LEG7f(gfs7(D8, L))}</section>`;
+  return html`<section class="vm-7 t7 t7j"><${EtatMaj} z="j"/>${tete}${carte}
     <div class="t7jg">${W7.slice(0, 3).map(jour)}</div>
     <div class=${'t7suite' + (ouv ? '' : ' t7cl')} id=${id} ref=${sRef} onClick=${ouv ? undefined : bascule}><div inert=${!ouv}>${W7.slice(3).map((d, k) => jour(d, k + 3))}
       <p class="t7sep">Au-delà d’une semaine, la prévision est moins sûre</p>${JX.map((d, k) => jour(d, 7 + k))}
@@ -6515,7 +6517,7 @@ function VilleM({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   const S = serie(c), fav = favs.includes(c.id), k0 = KN();
   htmPreact.useLayoutEffect(() => { document.body.classList.add('cielm'); return () => document.body.classList.remove('cielm'); }, []);   // avant l'affichage : pas d'image avec l'en-tête blanc au premier rendu
   return html`<${CielM} c=${c} S=${S} k0=${k0} fav=${fav} favs=${favs} setFavs=${setFavs} setCity=${setCity}/>
-    <div class="vm-corps" data-nosnippet><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><${HeuresV} S=${S} c=${c} t=${t} setT=${setT}/><${TrioM} c=${c}/></div>
+    <div class="vm-corps" data-nosnippet><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><${HeuresV} S=${S} c=${c} t=${t} setT=${setT}/><${EvoP} S=${S} c=${c}/><${TrioM} c=${c}/></div>
     <div class="vm-corps" data-nosnippet><div class="vm-vignette"><${CarteVue} city=${c} setCity=${setCity} t=${t} setT=${setT} L="ciel" setL=${setL} auto=${true} cls="mapa vm-carte vm-vign"/>
     <a href="#carte" class="vm-vlien" onClick=${() => carteMes('carte_utilisee', (ANCR() ? 'ville' : 'accueil') + '_mobile', 'plein_ecran', { mode: 'prevision', couche: 'ciel' })}><span>Pluie et radar autour de toi</span><b>Ouvrir la carte</b></a></div>
     <${Sept7} S=${S} c=${c}/><${BasV2} c=${c} S=${S} setL=${setL} mob/><${Autour} c=${c} setCity=${setCity} mob/></div>`;
@@ -6528,7 +6530,7 @@ function VilleD({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   htmPreact.useLayoutEffect(() => { document.body.classList.add('cield'); return () => document.body.classList.remove('cield'); }, []);   // avant l'affichage : pas d'image avec l'en-tête blanc au premier rendu
   return html`<${CielM} large c=${c} S=${S} k0=${k0} fav=${fav} favs=${favs} setFavs=${setFavs} setCity=${setCity}><${Carte} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${La} setL=${v => { setLa(v); setL(v); }} auto=${true} cls="mapa vd-carte"/></${CielM}>
     <div class="vd-corps" data-nosnippet><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><div class="vd-duo"><${HeuresV} S=${S} c=${c} t=${t} setT=${setT} grand/>
-      <${TrioM} c=${c} quatre/></div>
+      <${TrioM} c=${c} quatre/></div><${EvoP} S=${S} c=${c}/>
       <${BasCote} c=${c} S=${S} setL=${setL} sept=${html`<${Sept7} S=${S} c=${c}/>`}/><${Autour} c=${c} setCity=${setCity}/></div>`;
 }
 
