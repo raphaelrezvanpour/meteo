@@ -5865,7 +5865,7 @@ function Comp7({ D8, T, L, jour, id }) { const [o, setO] = useState(-1);
 const SDG = { id: 'jours', cle: 'embellie-sdg-jours', fin: Date.parse('2027-01-03T00:00:00+01:00'), essai: QS.get('sondage') === '1',
   lit() { try { return JSON.parse(localStorage.getItem(SDG.cle)) || {}; } catch { return {}; } },
   ecrit(o) { if (SDG.essai) return; try { localStorage.setItem(SDG.cle, JSON.stringify({ ...SDG.lit(), ...o })); } catch { } },
-  dit(etape, choix) { if (!SDG.essai) SUIVI.act('sondage', { id: SDG.id, etape, choix }); },
+  dit(etape, choix) { if (SDG.essai) return; SUIVI.act('sondage', { id: SDG.id, etape, choix }); if (etape !== 'vue') SUIVI.envoie(false); },   // un vote (ou un refus) part tout de suite
   ouvert() { if (SDG.essai) return true; if (SUIVI.etat !== 'on' || Date.now() >= SDG.fin || SDG.lit().e) return false;
     try { const v = JSON.parse(localStorage.getItem('embellie-vid')); return !!v && v.n >= 5 && Date.now() - v.t >= 7 * 864e5; } catch { return false; } } };
 function Vote7({ nv, setNv }) { const [et, setEt] = useState(() => SDG.ouvert() ? 'demande' : ''), [vu, setVu] = useState(false), r = useRef(null);
