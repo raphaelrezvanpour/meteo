@@ -1564,7 +1564,7 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
   useEffect(() => MOTEUR.surRadar(() => rel(x => x + 1)), []);
   // nuages observés : comme le radar, on suit les nouvelles images satellite sans recharger la page (sat.json vérifié toutes les minutes)
   useEffect(() => { const id = setInterval(() => { if (document.visibilityState !== 'visible') return; fetch('d/sat.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => {
-    if (!j || !j.t || (SATJ && SATJ.t === j.t && SATJ.t_estime === j.t_estime && JSON.stringify(SATJ.nuages) === JSON.stringify(j.nuages))) return; SATJ = j; satCharge(j);
+    if (!j || !j.t || (SATJ && SATJ.t === j.t && SATJ.t_estime === j.t_estime && SATJ.doute === j.doute && JSON.stringify(SATJ.nuages) === JSON.stringify(j.nuages))) return; SATJ = j; satCharge(j);
     if (nobsOk()) MOTEUR.chargeNuagesObs(SATJ.nuages, SATJ.nuages_fl).then(() => rel(x => x + 1)); else rel(x => x + 1); }).catch(() => {}); }, 6e4); return () => clearInterval(id); }, []);
   const rg = (MOTEUR.radar() || {}).g, rgR = useRef({ g: rg, fin: 0 }); useEffect(() => { const R0 = rgR.current; if (rg !== R0.g) { const auBout = Math.abs(t - R0.fin) < .02; R0.g = rg; if (RM.on && RM.k === 'radar' && auBout && !TM.on) setT(RT(-1)); } R0.fin = RM.on ? RT(-1) : 0; });
   // chaque demande est numérotée : si on rebascule entre-temps, l'ancien chargement n'écrase plus le choix ; au bout de 40 s ou en cas d'échec, message (nouvel essai au clic)
@@ -2251,8 +2251,9 @@ const charge = () => { let satP; return Promise.all(['d/obs', 'd/plus', 'd/pluie
 let SATG = null, SATJ = null;   // SATJ : sat.json (sa liste « nuages » sert au mode Observé de la carte)
 // nuages observés utilisables : sat.json de moins de 60 min avec une liste « nuages »
 const nobsOk = () => !!(SATJ && Array.isArray(SATJ.nuages) && SATJ.nuages.length && Date.now() - Date.parse(SATJ.t) < 36e5);
-const satCharge = j => { if (!j || !j.t || !j.img || !Array.isArray(j.bbox) || j.bbox.length !== 4) { if (!j) SATG = null; return; } const cle = j.t + '|' + (j.t_estime || ''); if (SATG && SATG.cle === cle) return;
-  return Promise.race([preF('d/' + j.img + '?v=' + (j.t_estime || j.t).replace(/\W/g, '')).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).then(b => {
+const satCharge = j => { if (!j || !j.t || !j.img || !Array.isArray(j.bbox) || j.bbox.length !== 4) { if (!j) SATG = null; return; } const cle = j.t + '|' + (j.t_estime || '') + '|' + (j.doute || '');   // doute : la même heure peut revenir avec une image complétée (26/12)
+  if (SATG && SATG.cle === cle) return;
+  return Promise.race([preF('d/' + j.img + '?v=' + ((j.t_estime || j.t) + (j.doute ? 'd' + j.doute : '')).replace(/\W/g, '')).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).then(b => {
     const cv = document.createElement('canvas'); cv.width = b.width; cv.height = b.height; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0);
     const d = g.getImageData(0, 0, b.width, b.height).data; let gok = false; for (let o = 0; o < d.length && !gok; o += 4) gok = d[o + 2] >= 128 && d[o + 1] > 0;   // canal G vide partout : nuages bas inconnus
     SATG = { cle, t: Date.parse(j.t_estime) || Date.parse(j.t), t0: Date.parse(j.t), bb: j.bbox.map(Number), w: b.width, h: b.height, d, gok, doute: !!j.doute }; b.close && b.close(); for (const id in CACHE) delete CACHE[id]; }), new Promise(r => setTimeout(r, 8000))]).catch(() => {}); };
