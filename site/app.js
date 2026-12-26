@@ -2409,7 +2409,8 @@ const KN = () => T0 == null ? 0 : cl(Math.floor((Date.now() - ms(0)) / 36e5), 0,
 // et humidité sont ceux du moment, interpolés entre ms(k0) et ms(k0 + 1) (comme tNow) ; direction du vent : celle de l'heure ronde la plus proche. Copie : seule la case k0 change.
 // température la plus basse et la plus haute de la journée (heure de Paris, de minuit à minuit), en haut à droite du ciel (Raph, 26/12) : heures passées de la
 // série AROME, heures à venir (recalées sur les relevés), et la température affichée en ce moment, pour que Min. et Max. ne la contredisent jamais
-const mmJour = (c, S0, S, k0) => { const q = D.villes[c.i], j = P(k0).k, L = [S.tt[k0]]; for (let k = k0 + 1; k < N && P(k).k === j; k++) if (S0.tt[k] != null) L.push(S0.tt[k]);
+// S0.tj : [min, max] des heures d'aujourd'hui que la série n'a plus (gardées par la collecte d'une publication à l'autre) ; tant qu'il manque, rien n'est affiché
+const mmJour = (c, S0, S, k0) => { if (!S0.tj) return null; const q = D.villes[c.i], j = P(k0).k, L = [S.tt[k0]]; for (let k = k0 + 1; k < N && P(k).k === j; k++) if (S0.tt[k] != null) L.push(S0.tt[k]);
   for (let k = k0 - 1; k >= 1 - OFF && P(k).k === j; k--) { const v = k >= 0 ? S0.tt[k] : q.t[OFF - 1 + k]; if (v != null) L.push(v); }
   if (S0.rec && S0.rec.o.m <= 45) L.push(S0.rec.o.tr ? tNow(S0) : S0.rec.o.t); const V = L.filter(v => v != null && isFinite(v)); return V.length ? [Math.round(Math.min(...V)), Math.round(Math.max(...V))] : null; };
 const vueMaint = (S, k0) => { const f = (Date.now() - ms(k0)) / 36e5; if (!(f > 0) || k0 + 1 >= N) return S;
