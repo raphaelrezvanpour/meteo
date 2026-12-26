@@ -6199,10 +6199,9 @@ function Fil10({ S, c }) {
 const FIL_TEST = (() => { try { const q = new URLSearchParams(location.search); if (q.has('fil')) sessionStorage.setItem('embellie-fil', q.get('fil') === '0' ? '0' : '1');
   return sessionStorage.getItem('embellie-fil') === '1'; } catch (e) { return /[?&]fil(=1)?(&|$)/.test(location.search); } })();
 /* ---------- « Les 10 jours » : Synthèse, Détail, Graphique (captures de Raph, 27/12) ----------
-   Un seul titre et trois onglets, gardés sur l'appareil. Dix jours en tout : aujourd'hui tant qu'il est moins de 21 h (heures à venir seulement, voir s.auj), puis
+   Un seul titre et trois onglets ; toujours la Synthèse à l'ouverture (Raph, 27/12). Détail : tous les jours ouverts, chacun peut se replier. Dix jours en tout : aujourd'hui tant qu'il est moins de 21 h (heures à venir seulement, voir s.auj), puis
    les suivants. Les données et les règles sont celles du tableau d'avant (pasN, grp7, resume7, lim7, FIA) : seule la présentation change. ?dix=0 : ancien tableau. */
-const DIX = QS.get('dix') !== '0', DXK = 'embellie-10vues', DXO = [['s', 'Synthèse'], ['d', 'Détail'], ['g', 'Graphique']];
-const dxLit = () => { try { const v = localStorage.getItem(DXK); return DXO.some(o => o[0] === v) ? v : 's'; } catch { return 's'; } };
+const DIX = QS.get('dix') !== '0', DXO = [['s', 'Synthèse'], ['d', 'Détail'], ['g', 'Graphique']];
 // barre des températures : couleurs absolues (la même température a toujours la même couleur), place dans l'étendue des dix jours
 const DXC = [[-12, '#5B3FA8'], [-6, '#615FCE'], [-4, '#516FDD'], [-2, '#407FEC'], [0, '#3A93EA'], [1, '#36A0DA'], [3, '#35B4C6'], [6, '#89C27F'], [9, '#EEB233'], [15, '#F09A2C'], [21, '#E8762E'], [27, '#D8483C'], [34, '#A3245A']];
 const DxBar = ({ a, b, lo, hi }) => { const e = Math.max(1, hi - lo), x = v => (v - lo) / e * 100, n = 6, w = Math.max(8, x(b) - x(a)), g = Math.min(100 - w, x(a));
@@ -6272,7 +6271,7 @@ function DxGraph({ J, S, c, voir }) { const [g, setG] = useState('t'), [fin, set
       ${svg && html`<${DxSvg} n=${n} h=${H} L=${svg}/>`}</div>
     <div class="dx-b"><span>Les cumuls de neige sont exprimés en mm d’eau.</span><button type="button" class="dx-a" aria-expanded=${fin} onClick=${() => setFin(!fin)}>${DX_PM(fin)}Heure par heure</button></div>
     ${fin && html`<${Graphe10} S=${S} c=${c}/>`}</div>`; }
-function Dix({ S, c }) { const [v, setV0] = useState(dxLit), setV = k => { setV0(k); try { localStorage.setItem(DXK, k); } catch { } }, [, maj] = useState(0), k0 = KN(), dm = paris(Date.now() + 864e5).k;
+function Dix({ S, c }) { const [v, setV] = useState('s'), [, maj] = useState(0), k0 = KN(), dm = paris(Date.now() + 864e5).k;
   useEffect(() => { if (!CI && !(c.com && c.com.z != null)) indexC().then(() => maj(x => x + 1)).catch(() => {}); }, [c]);
   useEffect(() => { if (FIAB3) f3Charge(c, S).then(ok => ok && maj(x => x + 1)); }, [c, S]);
   const z = c.com && c.com.z != null ? c.com.z : CI ? (CI.find(x => x.k === 'c' && x.s === slug(c.n) && x.dep === DEP(c)) || {}).z ?? null : null, mo = mont7(c, z);
@@ -6281,10 +6280,10 @@ function Dix({ S, c }) { const [v, setV0] = useState(dxLit), setV = k => { setV0
   const nom = p => p.k === dm ? 'Demain' : MAJ(p.j), li = (d, L, x) => { L.forEach(o => { if (mo) { o.ln = lim7(c, S, d, o, z); o.lb = lim7(c, S, d, o, z, 1); } }); return { d, L, p: d.p, im: d.im, lo: d.lo, hi: d.hi, e: dxEau(d.rn, d.sn), g: d.g, f: dxFia(d), nom: nom(d.p), ...x }; };
   const J = [...(mm && LA.length ? [li(S.auj, LA, { i: -1, n: 0, nom: 'Aujourd’hui', lo: Math.min(mm[0], ...LA.map(o => o.t)), hi: Math.max(mm[1], ...LA.map(o => o.t)), im: JN7(S.auj.im, nt7({ h: Math.max(12, LA[0].h), st: LA[0].st, m: Math.max(12, LA[0].m) }, nuit7(c, -1))), q: mom7(LA), Ln: ND[0] })] : []),
     ...D8.map((d, i) => li(d, ND[i], { i, n: i + 1, q: i < 7 ? mom7(ND[i]) : '', Lp: ND[i - 1], Ln: ND[i + 1], pv: D8[i - 1] })), ...A.filter(o => !o.j && o.t).map(({ n, p, t }) => ({ n, p, im: t.im, lo: t.lo, hi: t.hi, e: t.R >= 1 ? dxEau(t.ne ? 0 : t.R, t.ne ? t.R : 0) : null, g: null, f: DXF.tendance, nom: nom(p), i: 100 + n }))].slice(0, 10);
-  const lo = Math.min(...J.map(o => o.lo)), hi = Math.max(...J.map(o => o.hi)), cle = o => o.p.k, [os, setOs] = useState([]), [od, setOd] = useState(() => J.slice(0, 3).map(cle)), bas = (T, set, k) => set(T.includes(k) ? T.filter(x => x !== k) : [...T, k]);
-  useEffect(() => { setOs([]); setOd(J.slice(0, 3).map(cle)); }, [c.id]);
+  const lo = Math.min(...J.map(o => o.lo)), hi = Math.max(...J.map(o => o.hi)), cle = o => o.p.k, [os, setOs] = useState([]), [fe, setFe] = useState([]), bas = (T, set, k) => set(T.includes(k) ? T.filter(x => x !== k) : [...T, k]);
+  useEffect(() => { setOs([]); setFe([]); setV('s'); }, [c.id]);
   // un jour demandé d'ailleurs (« Depuis ta visite », repère « Demain », colonne du graphique) : il s'ouvre dans l'onglet affiché et vient à l'écran
-  const voir = useRef(null); voir.current = i => { const o = J.find(x => x.i === i); if (!o || !o.d) return; const k = cle(o); if (v === 's') setOs(os.includes(k) ? os : [...os, k]); else { setOd(od.includes(k) ? od : [...od, k]); if (v === 'g') setV('d'); }
+  const voir = useRef(null); voir.current = i => { const o = J.find(x => x.i === i); if (!o || !o.d) return; const k = cle(o); if (v === 's') setOs(os.includes(k) ? os : [...os, k]); else { setFe(fe.filter(x => x !== k)); if (v === 'g') setV('d'); }
     setTimeout(() => { const e = document.getElementById('dx-' + k); if (!e) return; versBloc('#dx-' + CSS.escape(String(k))); e.classList.remove('t7vu'); void e.offsetWidth; e.classList.add('t7vu'); }, 60); };
   useEffect(() => { const f = e => voir.current(e.detail); addEventListener('emb-jour', f); return () => removeEventListener('emb-jour', f); }, []);
   const we = p => /^(sam|dim)/i.test(p.j) ? ' we' : '', jour = o => html`<${DxJour} o=${o} c=${c} z=${z} mo=${mo}/>`, froid = t => t <= 0 ? ' gel' : '', chev = html`<svg class="dx-ch" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.500 9l6.500 6.500L18.500 9"/></svg>`;
@@ -6296,8 +6295,8 @@ function Dix({ S, c }) { const [v, setV0] = useState(dxLit), setV = k => { setV0
       ${J.map(o => { const k = cle(o), on = os.includes(k), X = html`<span class=${'dx-j' + (o.i < 0 ? ' au' : '')}><b>${court(o)}</b><small><i style=${`background:${o.f[1]}`}/>${o.f[0]}</small></span><${Ic} n=${o.im} s=${36} a=${CIEL[o.im] || ''}/><span class=${'dx-n1' + froid(o.lo)}><span class="vh">minimum </span>${fr(o.lo)}°</span><${DxBar} a=${o.lo} b=${o.hi} lo=${lo} hi=${hi}/><b class="dx-x1"><span class="vh">maximum </span>${fr(o.hi)}°</b><${DxQ} e=${o.e} q=${o.q}/><span class=${'dx-ra' + (o.g >= 70 ? ' g2' : o.g >= 50 ? ' g1' : '')}><span class="vh">rafales </span>${o.g ?? '–'}</span>`;
         return html`<div class=${'dx-ro' + we(o.p) + (on ? ' on' : '')} id=${'dx-' + k} key=${k}>${o.d ? html`<button type="button" class="dx-lg" aria-expanded=${on} onClick=${() => bas(os, setOs, k)}>${X}${chev}</button>${on && jour(o)}` : html`<div class="dx-lg">${X}<span/></div>`}</div>`; })}</div>
       ${J.some(o => o.e && o.e.ne) && html`<p class="dx-no">${DX_FK}Neige en mm d’équivalent eau</p>`}`}
-    ${v === 'd' && html`<div class="dx-ca dx-de">${J.map(o => { const k = cle(o), on = od.includes(k), X = html`<span class="dx-j"><b>${o.nom}</b><small>${date(o)}</small></span><${Ic} n=${o.im} s=${36} a=${CIEL[o.im] || ''}/><span class=${'dx-n1' + froid(o.lo)}><span class="vh">minimum </span>${fr(o.lo)}°</span><${DxBar} a=${o.lo} b=${o.hi} lo=${lo} hi=${hi}/><b class="dx-x1"><span class="vh">maximum </span>${fr(o.hi)}°</b><span class="dx-q2">${o.e ? html`<span class=${o.e.ne ? 'ne' : ''}>${o.e.ne && DX_FK}${o.e.t}</span>` : html`–<span class="vh"> pas de pluie</span>`}</span>`;
-        return html`<div class="dx-dj" id=${'dx-' + k} key=${k}>${o.d ? html`<button type="button" class="dx-dh" aria-expanded=${on} onClick=${() => bas(od, setOd, k)}>${X}${DX_PM(on)}</button>${on && jour(o)}` : html`<div class="dx-dh">${X}<span/></div>`}</div>`; })}</div>`}
+    ${v === 'd' && html`<div class="dx-ca dx-de">${J.map(o => { const k = cle(o), on = !fe.includes(k), X = html`<span class="dx-j"><b>${o.nom}</b><small>${date(o)}</small></span><${Ic} n=${o.im} s=${36} a=${CIEL[o.im] || ''}/><span class=${'dx-n1' + froid(o.lo)}><span class="vh">minimum </span>${fr(o.lo)}°</span><${DxBar} a=${o.lo} b=${o.hi} lo=${lo} hi=${hi}/><b class="dx-x1"><span class="vh">maximum </span>${fr(o.hi)}°</b><span class="dx-q2">${o.e ? html`<span class=${o.e.ne ? 'ne' : ''}>${o.e.ne && DX_FK}${o.e.t}</span>` : html`–<span class="vh"> pas de pluie</span>`}</span>`;
+        return html`<div class="dx-dj" id=${'dx-' + k} key=${k}>${o.d ? html`<button type="button" class="dx-dh" aria-expanded=${on} onClick=${() => bas(fe, setFe, k)}>${X}${DX_PM(on)}</button>${on && jour(o)}` : html`<div class="dx-dh">${X}<span/></div>`}</div>`; })}</div>`}
     ${v === 'g' && html`<${DxGraph} J=${J} S=${S} c=${c} voir=${i => voir.current(i)}/>`}
     </div></section>`; }
 const Sept7 = p => FIL_TEST ? html`<${Fil10} ...${p}/>` : DIX ? html`<${Dix} ...${p}/>` : html`<${Tab7J} ...${p}/>`;
