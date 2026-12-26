@@ -1,0 +1,37 @@
+[   0.8 s]   brut gdacs_liste.json : HTTP 200, 4185 o
+[   1.0 s]   brut gdacs_geo_1001357_7.json : HTTP 200, 116099 o
+[   1.6 s]   brut gdacs_trk_1001357_7.geojson : HTTP 200, 136918 o
+[   1.8 s]   brut gdacs_geo_1001356_11.json : HTTP 200, 142441 o
+[   2.3 s]   brut gdacs_trk_1001356_11.geojson : HTTP 200, 169579 o
+[   2.5 s]   brut gdacs_geo_1001353_56.json : HTTP 200, 490192 o
+[   3.3 s]   brut gdacs_trk_1001353_56.geojson : HTTP 200, 626014 o
+[   4.3 s]   brut jtwc_rss.xml : HTTP 200, 2357 o
+[   4.5 s]   brut jtwc_abioweb.txt : HTTP 200, 558 o
+[   4.6 s]   brut jtwc_abpwweb.txt : HTTP 200, 1896 o
+[   4.8 s]   brut nhc_CurrentStorms.json : HTTP 200, 24 o
+[   5.2 s]   brut ibtracs_ACTIVE.csv : HTTP 200, 13108 o
+[   5.2 s] historique IBTrACS : cache du 2026-12-26 (4171 tempêtes)
+[   6.1 s] IBTrACS ibtracs.last3years.list.v04r01.csv : 25590 lignes en 1 s, dernière date 2026-12-24 00:00:00
+[   6.2 s] IBTrACS ibtracs.ACTIVE.list.v04r01.csv : 22 lignes en 0 s, dernière date 2026-12-24 00:00:00
+[   6.4 s] NHC : 0 systèmes actifs
+[   6.7 s] GDACS : 3 événements cyclones sur 12 jours
+[   6.9 s]   Zita : 7 points passés, 1 prévus (1 avec vent), cône oui, vent actuel 65 km/h (Tropical storm), à jour du 2026-12-25 06:00:00+00:00
+[   6.9 s] JTWC : 0 avis lus, dernier avis pour : aucun
+[   6.9 s] systèmes actifs : 0 — 
+[   6.9 s] récemment terminés : 1 — Zita (silence, dernier avis 25/12 06:00 UTC)
+[   6.9 s] saison complétée par nos relevés : 3 points synoptiques après IBTrACS (2026-12-24 00:00:00+00:00)
+[   9.3 s]   carte monde.webp 1860×542
+[   9.8 s]   carte monde_hd.webp 2800×817
+[   9.9 s]   carte atl_nord.webp 1200×676
+[  10.1 s]   carte pac_ne.webp 1200×518
+[  10.2 s]   carte pac_no.webp 1200×731
+[  10.4 s]   carte indien_nord.webp 1200×621
+[  10.6 s]   carte indien_so.webp 1200×730
+[  10.7 s]   carte australie.webp 1200×681
+[  10.9 s]   carte pac_sud.webp 1200×601
+[  11.1 s]   carte monde_nu.webp 2800×817
+[  12.1 s]   carte monde_nu_z.webp 5600×1633
+[  12.1 s] une : Aucun cyclone actif dans le monde — Dernier système suivi : Tempête tropicale Zita dans le Pacifique Sud, aucun nouvel avis depuis plus de 24 h (dernier avis le 25 décembre). Saison en cours : Pacifique Nord-Ouest, Océan Indien Nord, Sud-Ouest de l’océan Indien, Région australienne, Pacifique Sud.
+[  12.2 s] NHC : 0 zones de formation possible
+[  12.2 s] JTWC : 1 perturbations suivies
+[  12.3 s] jour.json : 244 Ko — erreurs : aucune
