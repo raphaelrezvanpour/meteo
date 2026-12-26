@@ -2816,8 +2816,8 @@ b.s3-l{font-weight:700}
 .vm-scr{position:relative}.vm-mn{position:absolute;inset:0;pointer-events:none;z-index:1}.vm-mn i{position:absolute;top:0;bottom:0;width:0;border-left:1.5px solid #9AA6BD}
 /* essai de la voie rapide (site-direct.yml), 26/12 */
 /* bandeau des jours (26/12, maquette de Raph) : un aplat par jour au-dessus des heures, fond blanc dessous */
-.vm-jz{position:relative;isolation:isolate}.vm-jb{display:flex;flex:none;margin-bottom:7px}.vm-jb span{flex:none;box-sizing:border-box;height:26px;overflow:hidden;white-space:nowrap}.vm-jb span:first-child{border-top-left-radius:10px}.vm-jb span:last-child{border-top-right-radius:10px}
-.vm-jb b{display:inline-block;font-size:13px;line-height:26px;font-weight:700}.vm-jb .j0{background:#FFF0C4;color:#8A4B08}.vm-jb .j1{background:#DDEAFB;color:#1D4ED8}.vm-jb .j2{background:#E6E3F6;color:#4C3F94}
+.vm-jz{position:relative;isolation:isolate}.vm-jb{display:flex;flex:none;margin-bottom:7px}.vm-jb span{flex:none;box-sizing:border-box;height:26px;overflow:hidden;overflow:clip;white-space:nowrap}.vm-jb span:first-child{border-top-left-radius:10px}.vm-jb span:last-child{border-top-right-radius:10px}
+.vm-jb b{display:inline-block;position:sticky;left:var(--jl,4px);padding:0 9px;font-size:13px;line-height:26px;font-weight:700}.vm-jb .j0{background:#FFF0C4;color:#8A4B08}.vm-jb .j1{background:#DDEAFB;color:#1D4ED8}.vm-jb .j2{background:#E6E3F6;color:#4C3F94}
 .vm-jz>.vm-maint{z-index:-1;top:30px}.vm-hr.j{color:#1D4ED8}
 
 /* 19/12 : icône de mise à jour devant l'heure d'actualisation (grise comme le texte : pas un bouton) */
