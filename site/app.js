@@ -2255,18 +2255,24 @@ const satCharge = j => { if (!j || !j.t || !j.img || !Array.isArray(j.bbox) || j
   return Promise.race([preF('d/' + j.img + '?v=' + (j.t_estime || j.t).replace(/\W/g, '')).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).then(b => {
     const cv = document.createElement('canvas'); cv.width = b.width; cv.height = b.height; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0);
     const d = g.getImageData(0, 0, b.width, b.height).data; let gok = false; for (let o = 0; o < d.length && !gok; o += 4) gok = d[o + 2] >= 128 && d[o + 1] > 0;   // canal G vide partout : nuages bas inconnus
-    SATG = { cle, t: Date.parse(j.t_estime) || Date.parse(j.t), t0: Date.parse(j.t), bb: j.bbox.map(Number), w: b.width, h: b.height, d, gok }; b.close && b.close(); for (const id in CACHE) delete CACHE[id]; }), new Promise(r => setTimeout(r, 8000))]).catch(() => {}); };
+    SATG = { cle, t: Date.parse(j.t_estime) || Date.parse(j.t), t0: Date.parse(j.t), bb: j.bbox.map(Number), w: b.width, h: b.height, d, gok, doute: !!j.doute }; b.close && b.close(); for (const id in CACHE) delete CACHE[id]; }), new Promise(r => setTimeout(r, 8000))]).catch(() => {}); };
 // nuages au point : moyenne des pixels valides sur 3 × 3 (≈ 6 km) ; r = toutes couches, b = bas (0-1)
-const satAt = (la, lo) => { const S = SATG; if (!S) return null; const [x0, y0, x1, y1] = S.bb, i = Math.round((lo - x0) / (x1 - x0) * S.w - .5), j = Math.round((y1 - la) / (y1 - y0) * S.h - .5); let n = 0, r = 0, b = 0;
-  for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const x = i + di, y = j + dj; if (x < 0 || y < 0 || x >= S.w || y >= S.h) continue; const o = (y * S.w + x) * 4; if (S.d[o + 2] < 128) continue; n++; r += S.d[o]; b += S.d[o + 1]; }
-  return n >= 5 ? { r: r / n / 255, b: b / n / 255 } : null; };
+const satAt = (la, lo) => { const S = SATG; if (!S) return null; const [x0, y0, x1, y1] = S.bb, i = Math.round((lo - x0) / (x1 - x0) * S.w - .5), j = Math.round((y1 - la) / (y1 - y0) * S.h - .5); let n = 0, r = 0, b = 0, q = 0;
+  for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const x = i + di, y = j + dj; if (x < 0 || y < 0 || x >= S.w || y >= S.h) continue; const o = (y * S.w + x) * 4; if (S.d[o + 2] < 128) continue; n++; r += S.d[o]; b += S.d[o + 1]; q += (255 - S.d[o + 2]) / 100; }
+  return n >= 5 ? { r: r / n / 255, b: b / n / 255, q: S.doute ? q / n : 0 } : null; };   // q : part « claire » pour le masque mais blanche ou grise sur la vraie image (outils/satellite.py, doute_visible)
 const satCorr = (c, s) => { const S = SATG; if (!S) return null; const now = Date.now(), ag = now - S.t; if (!(ag < 36e5 && ag > -6e5)) return null; const o = satAt(c.la, c.lo); if (!o) return null;
   // nébulosité observée, dans la même échelle que la prévision (les voiles d'altitude y comptent moins) : bas + 80 % des autres nuages
   // nuages bas inconnus (canal G vide) : 85 % des nuages vus, et on ne touche pas aux nuages bas de la prévision
-  const bas = S.gok ? Math.min(o.b, o.r) : null, co = bas == null ? cl(.85 * o.r, 0, 1) : cl(bas + .8 * (Math.max(o.r, bas) - bas), 0, 1), h0 = cl(Math.floor((now - ms(0)) / 36e5), 0, N - 1);   // dès l'heure en cours (picto de « Maint. »)
+  let bas = S.gok ? Math.min(o.b, o.r) : null, co = bas == null ? cl(.85 * o.r, 0, 1) : cl(bas + .8 * (Math.max(o.r, bas) - bas), 0, 1), h0 = cl(Math.floor((now - ms(0)) / 36e5), 0, N - 1);   // dès l'heure en cours (picto de « Maint. »)
   // vu : part du ciel où le satellite peut voir les nuages bas. Sous des nuages plus hauts, « pas de nuage bas » veut dire « caché », pas « dégagé » : on ne retire
   // alors rien à la prévision (23/12, Raph, Saint-Pierre-de-Chartreuse : presque du brouillard sous un voile, affiché « Soleil voilé » parce que les nuages bas étaient effacés)
-  const vu = bas == null ? 1 : 1 - cl(o.r - bas, 0, 1);
+  let vu = bas == null ? 1 : 1 - cl(o.r - bas, 0, 1);
+  // brouillard ou nuages bas ratés par le masque du satellite (26/12, Raph, Bons-en-Chablais dans le brouillard, affiché « Soleil » : notre prévision donnait 84 % de
+  // nuages bas, effacés parce que le masque disait « clair »). Nappe grise sur la vraie image et air humide (>= 90 % prévus, pas de station voisine sèche) : nuages bas.
+  // Air sec : c'est la neige au sol, rien ne change. Nappe entrevue (bord), ou pas d'image et prévision de nuages bas dans un air saturé : on ne retire rien.
+  if (bas != null && jour(c, now)) { const hp = humPres(c), hum = (s.h[h0] || 0) >= 90 && !(hp && hp.u < 85) || !!(hp && hp.u >= 95);
+    if (o.q >= .4 && hum) { bas = 1; co = 1; vu = 0; s.nappe = 1; }
+    else if (hum && (s.cl[h0] || 0) >= 70 && (o.q >= .1 || (!S.doute && (s.h[h0] || 0) >= 95))) vu = 0; }
   for (let k = h0; k <= Math.min(N - 1, h0 + 6); k++) { if ((s.r[k] || 0) >= .1) continue;   // pluie prévue : on n'y touche pas
     // la nuit, le satellite rate une bonne partie des nuages bas (vérifié contre la nébulosité des stations) : il peut alors ajouter des nuages, jamais en retirer
     // de jour, l'observation prime sur la prévision (la Chartreuse « claire » du 13/12 au matin venait d'un bug de traitement, corrigé) ; la nuit, le satellite rate des nuages bas : il peut seulement en ajouter

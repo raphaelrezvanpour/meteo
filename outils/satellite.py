@@ -1,6 +1,7 @@
 """Nuages observés par satellite (EUMETSAT, EUMETView WMS, sans clé). Usage : python outils/satellite.py [dossier]  (défaut radar/, ou SAT_DIR)
 - sat.webp (sans perte), grille équirectangulaire BB au pas de 0,02° : R = nuages (toutes couches) 0-255, fraction lissée ~5 km ;
-  G = nuages bas (sommet < 2 500 m) 0-255 ; B = 255 si donnée valide. Masque nuageux MSG (msg_fes:clm) + hauteur du sommet (msg_fes:cth) ;
+  G = nuages bas (sommet < 2 500 m) 0-255 ; B = 0 si donnée absente, sinon 255 moins 100 x la part « claire au masque, mais blanche ou grise sur la vraie
+  image du jour » (nappe de brouillard ratée par le masque, ou neige au sol : voir doute_visible ; le site tranche avec l'humidité). Masque nuageux MSG (msg_fes:clm) + hauteur du sommet (msg_fes:cth) ;
   la nuit (soleil sous -5° au point), les brouillards / nuages bas vus par le RGB « Fog / Low Clouds » (msg_fes:rgb_fog) s'ajoutent.
 - satn/<HHMM>.webp : 16 dernières échéances (15 min, 4 h) au format des cartes nuages prévues (collecte.py, ecrire('nuages')) : 4 panneaux
   1500 x 938 empilés, Mercator sur l'emprise des cartes ; 0 = nuages bas, ou part opaque des moyens/hauts si plus forte (émissivité
@@ -535,6 +536,24 @@ def vers_4326(x):
     mx, my_ = np.meshgrid(col.astype('f4'), row.astype('f4'))
     return cv2.remap(np.asarray(x, 'f4'), mx, my_, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=float('nan'))
 
+# ---------- brouillard et nuages bas ratés par le masque, le jour ----------
+def doute_visible(a, fr, t, dos=None):
+    """26/12 (Raph, Bons-en-Chablais : brouillard sur tout le bassin lémanique, « Soleil » affiché) : le masque nuageux MSG classe parfois « clair » une nappe de
+    nuages bas pourtant bien blanche sur l'image en couleurs. Stations du 26/12, 10 h et 11 h UTC, là où le masque dit clair : image grise et claire (moyenne des
+    couleurs > 125, écart entre couleurs < 16) : couvert mesuré 7 fois sur 7 ; image sombre (< 105) : 0 fois sur 31. La neige au sol a la même apparence : le site
+    ne conclut au nuage que si l'air est humide (20 stations grises à >= 85 % d'humidité prévue : une seule sèche ; 34 grises et sèches, Alpes enneigées).
+    a : sat.webp (RGB) ; fr : images « jour » ; t : heure des nuages. Renvoie (a avec B = 255 - 100 x part douteuse, heure de l'image) ou (a, None)."""
+    J = [x for x in fr if x.get('type') == 'jour' and abs((lit_t(x['t']) - t).total_seconds()) <= 3600]
+    if not J: return a, None
+    x = max(J, key=lambda x: x['t']); c = np.asarray(Image.open(f'{dos or D}/{x["f"]}').convert('RGB')).astype('f4')
+    c = cv2.resize(cv2.blur(c, (5, 5)), (FW // 2, FH // 2), interpolation=cv2.INTER_AREA); R, V, Bl = (vers_4326(c[..., i]) for i in range(3))
+    ti = lit_t(x['t']); jour = np.minimum(hauteur_soleil(ti, G4326.lat[:, None], G4326.lon[None, :]), hauteur_soleil(t, G4326.lat[:, None], G4326.lon[None, :])) > 8
+    with np.errstate(invalid='ignore'):
+        br = (R + V + Bl) / 3; ec = np.maximum(np.maximum(R, V), Bl) - np.minimum(np.minimum(R, V), Bl)
+        q = (br > 125) & (ec < 16) & jour & (a[..., 0] < 90) & (a[..., 2] > 0)
+    a = a.copy(); ok = a[..., 2] > 0; a[..., 2][ok] = (255 - 100 * q[ok]).astype('uint8')
+    log(f'nappes grises sous un masque clair : {100 * q.sum() / max(1, ok.sum()):.1f} % de la grille (image de {x["t"]})'); return a, x['t']
+
 # ---------- images d'affichage brutes ----------
 JOUR = [('mtg_fd:rgb_geocolour', ''), ('msg_fes:rgb_natural', '')]
 NUIT = [('mtg_fd:ir105_hrfi', 'mtg_fd_ir105_hrfi_grayscale'), ('msg_fes:rgb_fog', '')]
@@ -639,6 +658,11 @@ def main():
             Image.fromarray(a, 'RGB').save(f'{D}/sat.webp.tmp', 'webp', lossless=True, quality=100, method=4); est = dict(t_estime=ra[0]['t'])
             log(f'sat.webp estimé à {ra[0]["t"]} sur {100 * m.mean():.0f} % de la grille : nuageux {100 * a[..., 0][a[..., 2] > 0].mean() / 255:.0f} %')
         except Exception as e: log('sat.webp estimé', repr(e)[:200])
+    if rn:                                                                       # brouillard raté par le masque : signalé au site, jamais bloquant
+        try:
+            a, td = doute_visible(np.array(Image.open(f'{D}/sat.webp.tmp').convert('RGB')), fr, lit_t(est.get('t_estime') or iso(rn[0])))
+            if td: Image.fromarray(a, 'RGB').save(f'{D}/sat.webp.tmp', 'webp', lossless=True, quality=100, method=4); est['doute'] = td
+        except Exception as e: log('nappes grises', repr(e)[:200])
     if rn: t, inf = rn; os.replace(f'{D}/sat.webp.tmp', f'{D}/sat.webp'); o = dict(t=iso(t), bbox=list(BB), w=SW, h=SH, img='sat.webp', **est)
     elif ancien.get('img') and os.path.exists(f'{D}/sat.webp'): inf = {k: ancien.get(k) for k in ('nuit_g', 'nuit', 'mont') if k in ancien}; o = {k: ancien.get(k) for k in ('t', 'bbox', 'w', 'h', 'img')}; log('nuages : on garde', o['t'])
     else: inf = {}; o = dict(t=None, bbox=list(BB), w=SW, h=SH, img=None)
