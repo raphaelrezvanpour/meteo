@@ -6225,6 +6225,7 @@ const DxSvg = ({ n, L, h }) => html`<svg class="dx-cv" viewBox=${`0 0 ${n * 100}
 const dxEau = (R, N) => { const m = r1((R || 0) + (N || 0)), ne = (N || 0) > (R || 0); return m < .2 ? null : { ne, k: m >= 5, t: cu(m) + NB + 'mm', m }; };
 const DxQ = ({ e, q }) => !e ? html`<span class="dx-sec">Sec</span>` : html`<span class="dx-q"><span class=${'dx-p' + (e.ne ? ' ne' : e.k ? ' k' : '')}>${e.ne && html`${DX_FK}<span class="vh">neige </span>`}${e.t}</span>${q && html`<small>${q}</small>`}</span>`;
 // détail d'un jour : la phrase, la fiabilité et les scénarios, puis le tableau à colonne de gauche (température, précipitations, risque, rafales)
+// scénarios d'aujourd'hui : seulement en début de nuit ; ensuite notre prévision ne porte plus que sur les heures à venir, sans rapport avec la journée entière des modèles
 function DxJour({ o, c, z, mo, ps }) { const { d, L, Lp, Ln, i } = o, [plus, setPlus] = useState(false), n = L.length, nu = nuit7(c, i), f = dxFia(d), auj = i < 0;
   const vu = l => l && (mo || iso7u(l, z)) ? l : l && [], iso = mo || iso7u(L, z), tx = auj ? dxAuj(L, nu) : n ? resume7(d, L, o.pv, z, iso, vu(Lp), vu(Ln)).un : d.x;
   if (!n) return html`<div class="dx-o"><p class="dx-tx">${tx}</p></div>`;
@@ -6232,7 +6233,7 @@ function DxJour({ o, c, z, mo, ps }) { const { d, L, Lp, Ln, i } = o, [plus, set
   const C = (x, j, k = '') => html`<span role="cell" class=${'dx-c' + (auj && !j ? ' dx-mt' : '') + k}>${x}</span>`, R = (h, X, k = '') => html`<div role="row" class=${'dx-r ' + k}><span role="rowheader" class="dx-l">${h}</span>${X}</div>`;
   const N7 = plus && mo ? nl7(L, z, c.n) : null, I = plus && iso ? L.map(x => iso7(x, z)) : [], te = '–';
   return html`<div class="dx-o"><p class="dx-tx">${tx}</p>
-    <div class="dx-f"><span>Fiabilité ${f[2]}</span><${ScBt} d=${d} c=${c} i=${i} n=${0} lien/></div>
+    <div class="dx-f"><span>Fiabilité ${f[2]}</span>${(!auj || d.v.hr[0] <= 3) && html`<${ScBt} d=${d} c=${c} i=${i} n=${0} lien/>`}</div>
     <div class="dx-t" role="table" aria-label=${`Prévisions du ${d.p.j} ${d.p.d}, de gauche à droite`} style=${`--n:${n}`}>
       ${R(html`<span class="vh">Heure</span>`, L.map((x, j) => html`<span role="columnheader" class=${'dx-c' + (auj && !j ? ' dx-mt' : '')}>${auj && !j ? 'Maint.' : x.h + NB + 'h'}</span>`), 'dx-h')}
       ${R(html`<span class="vh">Temps</span>`, L.map((x, j) => { const k = JN7(x.im, nt7(x, nu)); return C(html`<${Ic} n=${k} s=${28} a=${CIEL[k] || ''} v=${x.gu >= VF}/>`, j); }), 'dx-i')}
@@ -6277,6 +6278,8 @@ function Dix({ S, c }) { const [v, setV] = useState('s'), [, maj] = useState(0),
   const z = c.com && c.com.z != null ? c.com.z : CI ? (CI.find(x => x.k === 'c' && x.s === slug(c.n) && x.dep === DEP(c)) || {}).z ?? null : null, mo = mont7(c, z);
   // aujourd'hui : mini et maxi de toute la journée (mmJour) ; sans eux (heures passées inconnues), la liste commence à demain
   const mm = S.auj && paris(Date.now()).h < 21 ? mmJour(c, S, vueMaint(S, k0), k0) : null, W7 = S.week.slice(0, 7), A = apres7(S), D8 = [...W7, ...A.filter(o => o.j).map(o => o.j)], ND = D8.map((d, i) => pasN(d, i < P37 ? 3 : 6)), LA = mm ? pasN(S.auj, 3) : [];
+  // « Maint. » : la température, le ressenti et le vent du moment, les mêmes que l'heure par heure (vueMaint)
+  if (LA.length) { const V = vueMaint(S, k0); Object.assign(LA[0], { t: V.t[k0], f: V.f[k0], w: Math.round(V.w[k0]) }); LA[0].gu = Math.max(LA[0].gu, LA[0].w); }
   const nom = p => p.k === dm ? 'Demain' : MAJ(p.j), li = (d, L, x) => { L.forEach(o => { if (mo) { o.ln = lim7(c, S, d, o, z); o.lb = lim7(c, S, d, o, z, 1); } }); return { d, L, p: d.p, im: d.im, lo: d.lo, hi: d.hi, e: dxEau(d.rn, d.sn), g: d.g, f: dxFia(d), nom: nom(d.p), ...x }; };
   const J = [...(mm && LA.length ? [li(S.auj, LA, { i: -1, n: 0, nom: 'Aujourd’hui', lo: Math.min(mm[0], ...LA.map(o => o.t)), hi: Math.max(mm[1], ...LA.map(o => o.t)), im: JN7(S.auj.im, nt7({ h: Math.max(12, LA[0].h), st: LA[0].st, m: Math.max(12, LA[0].m) }, nuit7(c, -1))), q: mom7(LA), Ln: ND[0] })] : []),
     ...D8.map((d, i) => li(d, ND[i], { i, n: i + 1, q: i < 7 ? mom7(ND[i]) : '', Lp: ND[i - 1], Ln: ND[i + 1], pv: D8[i - 1] })), ...A.filter(o => !o.j && o.t).map(({ n, p, t }) => ({ n, p, im: t.im, lo: t.lo, hi: t.hi, e: t.R >= 1 ? dxEau(t.ne ? 0 : t.R, t.ne ? t.R : 0) : null, g: null, f: DXF.tendance, nom: nom(p), i: 100 + n }))].slice(0, 10);
