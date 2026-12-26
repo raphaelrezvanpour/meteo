@@ -214,21 +214,11 @@
   // places des cumulus (fractions de la largeur et de la hauteur du bandeau) : mobile, à droite de la température, sous l'étoile des favoris, au-dessus de la phrase ;
   // grand écran, entre la température et la carte. [x, y de la base, taille]
   var CU_M = [[.83, .47, .42], [.68, .39, .3], [.92, .33, .26]], CU_L = [[.33, .33, .55], [.25, .26, .38], [.4, .24, .32]];
-  // nuit nuageuse (35 à 70 % de nuages ; 26/12, Raph : « on voit surtout un ciel étoilé ») : de vrais bancs de nuages, éclairés par la lune, qui dérivent dans
-  // tout le haut du ciel, avec des trouées où l'on voit les étoiles ; dessinés deux fois, décalés d'une largeur, pour tourner en boucle sans saut
-  function bancsNuit(R, w, h, gid) {
-    var n = Math.max(3, Math.round(w / 205)), pas = w / n, a = '', i, j;
-    for (i = 0; i < n; i++) {
-      var x = (i + R.u(.3, .7)) * pas, y = h * [.08, .3, .14, .4, .2][i % 5] + R.u(-10, 10), l = pas * R.u(.5, .7), k = w > W ? 1 : .72, b = '', c = '';
-      // corps d'une seule teinte (base plate), puis quelques bosses plus claires en haut, du côté de la lune
-      b += '<ellipse cx="' + f0(x) + '" cy="' + f0(y + 16 * k) + '" rx="' + f0(l * 1.12) + '" ry="' + f0(17 * k) + '"/>';
-      for (j = 0; j < 7; j++) { var u = (j + R.u(-.3, .3)) / 6 * 2 - 1, r = (20 + 26 * (1 - u * u)) * R.u(.75, 1.2) * k, yy = y + 8 * k - r * .45;
-        b += '<ellipse cx="' + f0(x + u * l * .85) + '" cy="' + f0(yy) + '" rx="' + f0(r * 1.35) + '" ry="' + f0(r) + '"/>';
-        if (j % 2) c += '<ellipse cx="' + f0(x + u * l * .85 - r * .2) + '" cy="' + f0(yy - r * .35) + '" rx="' + f0(r * .9) + '" ry="' + f0(r * .5) + '"/>'; }
-      b = '<g fill="#3A4A76">' + b + '</g><g fill="#5A6C9E" opacity=".6">' + c + '</g>';
-      [0, -w].forEach(function (dx) { a += '<g filter="url(#' + gid + 'bn)" opacity="' + f2(.84 + .08 * (i % 2)) + '"' + (dx ? ' transform="translate(' + dx + ' 0)"' : '') + '>' + b + '</g>'; });
-    }
-    return '<g class="nu-eclaircies"' + (w !== W ? ' style="--cw:' + w + 'px;animation-duration:' + Math.round(VIT.eclaircies * w / W) + 's"' : '') + '>' + a + '</g>';
+  // nuit nuageuse (35 à 70 % de nuages ; 26/12, Raph : « on voit surtout un ciel étoilé ») : texture de nuages éclairés par la lune (img/nuages-nuit.webp,
+  // outils/nuages_nuit.py, 1800 x 460, sans couture), qui défile lentement ; trouées où l'on voit les étoiles
+  function bancsNuit(w) {
+    var k = w > W ? 1 : .62, l = Math.round(1800 * k), ht = Math.round(460 * k);
+    return '<div aria-hidden="true" class="nn" style="--nl:' + l + 'px;position:absolute;left:0;top:0;width:calc(100% + ' + l + 'px);height:' + ht + 'px;background:url(\'img/nuages-nuit.webp\') repeat-x 0 0/' + l + 'px ' + ht + 'px;opacity:.9;pointer-events:none"></div>';
   }
   function cielBeau(kind, lum, w, h, gid, t) {
     var R = rng('beau' + kind), s = '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;display:block"><defs>', d = '', i;
@@ -258,8 +248,9 @@
     var bancs = nuit && kind === 'eclaircies', n = kind === 'passages' ? 2 : kind === 'eclaircies' && !bancs ? 3 : 0, P = w > W ? CU_L : CU_M, k = w > W ? 1 : w / W, amas = '';
     for (i = 0; i < n; i++) amas += cumulus(R, gid, P[i][0] * w, P[i][1] * h, P[i][2] * k * (nuit ? .9 : 1), i);
     var nu = amas ? '<g class="nu-flotte" opacity="' + (nuit ? .75 : .96) + '">' + amas + '</g>' : '';
-    if (bancs) { s += '<filter id="' + gid + 'bn" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="9"/></filter>'; d += bancsNuit(R, w, h, gid); }   // sous le voile : le texte reste lisible
-    return s + '</defs>' + d + '<rect width="' + w + '" height="' + h + '" fill="url(#' + gid + 'tx)"/>' + nu + '</svg>';
+    if (bancs) {   // lueur de la lune derrière les nuages
+      s += halo(gid + 'h', '#A9BCEB', '.5'); d += '<ellipse cx="' + f0(w * (w > W ? .4 : .8)) + '" cy="' + f0(h * .16) + '" rx="' + f0(w > W ? 460 : 230) + '" ry="' + f0(w > W ? 330 : 200) + '" fill="url(#' + gid + 'h)"/>'; }
+    return s + '</defs>' + d + '<rect width="' + w + '" height="' + h + '" fill="url(#' + gid + 'tx)"/>' + nu + '</svg>' + (bancs ? bancsNuit(w) : '');
   }
 
   // ---------- les massifs, bande fixe en bas (voile fondu dans leurs couleurs) ----------
@@ -647,6 +638,7 @@
     o += '.et{opacity:0;animation:cv-filante 13s ease-out infinite 3s}@keyframes cv-filante{0%,92%{opacity:0;transform:translate(0,0)}93.5%{opacity:.95}98%{opacity:0;transform:translate(var(--tx,70px),var(--ty,21px))}100%{opacity:0}}';
     o += '.sc{animation:cv-scint 3.2s ease-in-out infinite}.sc2{animation:cv-scint 4.4s ease-in-out infinite 1.3s}@keyframes cv-scint{0%,100%{opacity:.9}50%{opacity:.25}}';
     o += '.ec,.ec2{opacity:0;animation:cv-eclair 7s infinite}@keyframes cv-eclair{0%,88%,100%{opacity:0}89%{opacity:.5}90%{opacity:.08}91.5%{opacity:.38}93%{opacity:0}}';
+    o += '.nn{animation:cv-nn 240s linear infinite;will-change:transform}@keyframes cv-nn{from{transform:translateX(calc(-1*var(--nl)))}to{transform:translateX(0)}}'; nu.push('.nn');
     o += '.bm1{animation:cv-brume1 70s linear infinite}.bm2{animation:cv-brume2 48s linear infinite}';
     o += '@keyframes cv-brume1{from{background-position:0 100%}to{background-position:780px 100%}}@keyframes cv-brume2{from{background-position:0 100%}to{background-position:620px 100%}}';
     // traîneau : une traversée de 40 s, puis 15 s de ciel vide ; il ondule et monte un peu en avançant
