@@ -5862,11 +5862,12 @@ function Comp7({ D8, T, L, jour, id }) { const [o, setO] = useState(-1);
 // Vote des habitués (Raph, 26/12) : affichage actuel ou compact. Montré du 27/12 au 2/1 inclus, à ceux qui sont venus au moins 5 fois et dont la première visite
 // a au moins 7 jours (embellie-vid, voir SUIVI) ; un vote par appareil, la croix le ferme pour de bon ; l'affichage choisi est gardé sur l'appareil, aussi après la fin.
 // Événement sondage { id, etape (vue, essai, vote, croix), choix } : compteurs dans /visiteurs. ?sondage=1 : aperçu, rien n'est compté ni gardé.
-const SDG = { id: 'jours', cle: 'embellie-sdg-jours', fin: Date.parse('2027-01-03T00:00:00+01:00'), essai: QS.get('sondage') === '1',
+// 26/12, 23 h 44 : vote arrêté par Raph ; on: false = ni carte ni affichage compact pour personne (sauf aperçu ?sondage=1)
+const SDG = { on: false, id: 'jours', cle: 'embellie-sdg-jours', fin: Date.parse('2027-01-03T00:00:00+01:00'), essai: QS.get('sondage') === '1',
   lit() { try { return JSON.parse(localStorage.getItem(SDG.cle)) || {}; } catch { return {}; } },
   ecrit(o) { if (SDG.essai) return; try { localStorage.setItem(SDG.cle, JSON.stringify({ ...SDG.lit(), ...o })); } catch { } },
   dit(etape, choix) { if (SDG.essai) return; SUIVI.act('sondage', { id: SDG.id, etape, choix }); if (etape !== 'vue') SUIVI.envoie(false); },   // un vote (ou un refus) part tout de suite
-  ouvert() { if (SDG.essai) return true; if (SUIVI.etat !== 'on' || Date.now() >= SDG.fin || SDG.lit().e) return false;
+  ouvert() { if (SDG.essai) return true; if (!SDG.on || SUIVI.etat !== 'on' || Date.now() >= SDG.fin || SDG.lit().e) return false;
     try { const v = JSON.parse(localStorage.getItem('embellie-vid')); return !!v && v.n >= 5 && Date.now() - v.t >= 7 * 864e5; } catch { return false; } } };
 function Vote7({ nv, setNv }) { const [et, setEt] = useState(() => SDG.ouvert() ? 'demande' : ''), [vu, setVu] = useState(false), r = useRef(null);
   // « vue » : une fois par appareil, quand la carte est vraiment à l'écran
@@ -5897,7 +5898,7 @@ function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.
   // limite pluie-neige de chaque créneau (o.ln, voir lim7) : en région de montagne seulement
   if (mont7(c, zl)) L.forEach((l, i) => l.forEach(o => { o.ln = lim7(c, S, D8[i], o, zl); if (LPN1) o.lb = lim7(c, S, D8[i], o, zl, 1); }));
   const [gr, setGr] = useState(T7G), vue = () => { try { sessionStorage.setItem(T7V, gr ? 't' : 'g'); } catch { } setGr(!gr); };
-  const [nv, setNv] = useState(() => SDG.lit().c === 'nouveau');   // affichage compact : choisi au vote (gardé sur l'appareil)
+  const [nv, setNv] = useState(() => SDG.on && SDG.lit().c === 'nouveau');   // affichage compact : choisi au vote (gardé sur l'appareil)
   const [ouv, setOuv] = useState(T7O), sRef = useRef(null), bRef = useRef(null), av = useRef(null), id = 't7s-' + c.id;
   const jour = (d, i) => html`<div class="t7d"><${J7h} d=${d} c=${c} i=${i} L=${L[i]} p6=${!!(L[i].length && L[i][0].st >= 6)} pv=${D8[i - 1]} z=${zl} Lp=${L[i - 1]} Ln=${L[i + 1]}/><${Tab7} L=${L[i]} tr=${tr[i]} k=${c.id + '-' + i} al=${`Prévisions du ${d.p.j} ${d.p.d}, de gauche à droite`} nu=${nuit7(c, i)} z=${zl} nm=${c.n} mo=${mont7(c, zl)} mt=${d.p.k === pn.k ? hn : null} bd=${BD[i]} jn=${`${MAJ(d.p.j)} ${d.p.d}`}/></div>`;
   const bascule = () => { const s = sRef.current, b = bRef.current; av.current = { h: s ? s.getBoundingClientRect().height : 0, y: b ? b.getBoundingClientRect().top : 0, o: !ouv };
