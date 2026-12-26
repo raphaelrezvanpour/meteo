@@ -3011,3 +3011,6 @@ body.mv-o{overflow:hidden}
 .mv-a{display:flex;gap:8px;align-items:flex-start;margin:14px 0 0;font-size:14px;line-height:1.4;color:#5B6880}.mv-a svg{flex:none;margin-top:1px}
 @media(min-width:760px){.mv-f{align-items:center}.mv-p1{height:auto;min-height:420px;max-height:80vh;width:460px;border-radius:20px;padding:18px 22px 20px}.mv-g{display:none}#msg-v{bottom:28px}}
 @media(prefers-reduced-motion:reduce){.mv-f,.mv-p1{animation:none}#msg-v,.star svg{transition:none}}
+/* cœur juste à droite du nom (26/12, Raph), avant l'altitude ; nom long : altitude dessous */
+.ln-l{display:flex;align-items:center;min-width:0;max-width:100%}.vm-lieu .ln-l .star{margin:0 0 0 -2px;width:44px;height:44px;padding:0;display:grid;place-items:center}
+.vm-long .lieu{flex-direction:column!important;flex-wrap:nowrap!important}.vm-long .ln-l .ln-h1{flex:0 1 auto;width:auto}.vm-lieu:not(.vm-long) .lieu{flex-wrap:nowrap!important;gap:2px}
