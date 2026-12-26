@@ -915,7 +915,7 @@ const twb = (T, H) => { if (T == null) return 9; if (H == null) return T; const 
 // La neige mêlée tient peu : elle compte en pluie (bleu), jamais en neige (violet). 18/12 : plus aucun cm de neige tombée (voir CM1), tout en mm d'eau.
 // 18/12 : avec une bande, c'est elle seule qui décide (elle porte déjà l'air froid au sol, voir bandeF) ; garde-fou gardé : pluie dès un thermomètre
 // mouillé de 2,5 °C. Avant, « thermomètre mouillé <= 0 °C : neige » passait avant la bande : neige au lieu sous une limite affichée plus haut.
-const PNB = 250, typeP = (t, h, z, B) => { const tw = twb(t, h ?? 90); if (tw >= 2.5) return 0;
+const TWM = 2, PNB = 250, typeP = (t, h, z, B) => { const tw = twb(t, h ?? 90); if (tw >= 2.5) return 0;
   if (z != null && B) return z >= B.hi ? 2 : z >= B.lo ? 1 : 0; if (tw <= 0) return 2; return tw < .8 ? 2 : tw <= 1.2 ? 1 : 0; };
 const moy = a => sum(a) / a.length, r1 = x => Math.round(x * 10) / 10, CAT = v => v >= .95 ? 'Gris' : v > .7 ? 'Très nuageux' : v > .35 ? 'Éclaircies' : v >= .15 ? 'Passages nuageux' : 'Dégagé';
 function serie(c) {
@@ -1041,7 +1041,13 @@ function serie(c) {
     let L = zM != null && typeof lpnB === 'function' ? lpnB(c, s, it[i], z0, T[i], zM, { r: r / du, h }) : null;
     // jours « au lieu » (collecte du 18/12 et après, colonne pn) : part de neige au lieu de l'eau du pas (eau de neige / eau des modèles, chacun ramené à
     // l'altitude du lieu par son iso 0) : neige dès 70 %, mêlée de 30 à 70 %, pluie en dessous ; garde-fous : neige à −5 °C ou moins, pluie à +8 °C ou plus
-    if (L == null && PNJ && PNJ[i] != null) return T[i] <= -5 ? 2 : T[i] >= 8 ? 0 : PNJ[i] >= 70 ? 2 : PNJ[i] >= 30 ? 1 : 0;
+    if (L == null && PNJ && PNJ[i] != null) { const y = T[i] <= -5 ? 2 : T[i] >= 8 ? 0 : PNJ[i] >= 70 ? 2 : PNJ[i] >= 30 ? 1 : 0;
+      // 26/12 (vu par Raph : Grenoble, 212 m, jeudi 31, « pluie et neige mêlées » à 5 °C au-dessus de « Neige dès 700 m ») : la part au lieu est une MOYENNE des
+      // modèles (un modèle à 100 % de neige et un autre à 0 % font 50 %, sans qu'aucun voie de mélange). La mêlée doit donc aussi être possible au lieu :
+      // à PNB (250 m) au plus sous la limite affichée, et thermomètre mouillé moyen du pas sous TWM ; sinon pluie
+      if (y === 1) { const j = T[i + 1] != null ? i + 1 : i, hj = J.h && J.h[c.i] ? J.h[c.i][j] : null, tm = (twb(T[i], h ?? 90) + twb(T[j], hj ?? 90)) / 2, hi = l7J(i, z0, r / du);
+        if (tm >= TWM || (hi != null && zM != null && zM < bandeF({ lo: hi - PNB, hi }, z0, T[i], zM, { r: r / du, h, ...bornJ(i) }).hi - PNB)) return 0; }
+      return y; }
     if (L == null) { const hi = l7J(i, z0, r / du); if (hi != null) L = bandeF({ lo: hi - PNB, hi }, z0, T[i], zM, { r: r / du, h, ...bornJ(i) }); } return typeP(T[i], h, zM, L); };
   const PNJ = J.pn && J.pn[c.i] ? J.pn[c.i] : null;   // part de neige au lieu (%) de chaque pas des jours (collecte.octet2 'pn')
   const bornJ = i => ({ lb: J.lb && J.lb[c.i] ? J.lb[c.i][i] : null, lh: J.lh && J.lh[c.i] ? J.lh[c.i][i] : null });   // bornes des parts de neige des modèles (bornP)
@@ -1049,7 +1055,7 @@ function serie(c) {
   // l'estimation iso 0 − 300 m (− 375 m dès 1 mm/h, LNE ; avant le 17/12 : − 175 / − 275 m)
   // l7 vient du profil d'IFS seul, l'iso 0 affiché du mélange : gardé entre GXI et LNI sous cet iso 0 (basI, capI)
   const L7 = J.l7 && J.l7[c.i] ? J.l7[c.i] : null, l7J = (i, z0, rh) => L7 && L7[i] != null ? capI(basI(L7[i], z0, T[i], zM, { r: rh, h: J.h && J.h[c.i] ? J.h[c.i][i] : null }), z0, T[i], zM) : z0 != null ? z0 - LNE(rh) : null;
-  const mel = x => { const R = x.map(i => r1(Math.max(0, (TP[i + 1] ?? TP[i]) - TP[i]))), cv = x.map(i => J.c[c.i][i] / 100), ty = x.map((i, k) => tyM(i, R[k])); return { ty, sn: R.map((r, k) => ty[k] === 2 ? r : 0), hr: x.map(i => paris(it[i]).h), t: x.map(i => Math.round(T[i])), r: R, w: x.map(i => Math.round(J.w[c.i][i])), g: x.map(i => J.g[c.i][i + 1] ?? J.g[c.i][i]), c: cv, i: x.map((i, k) => ico(R[k], R[k] * [0, .5, 1][ty[k] ?? 0], cv[k], jour(c, it[i]), 3, { du: J.pas[i + 1] != null ? J.pas[i + 1] - J.pas[i] : 3, av: .5, ca: (J.c[c.i][i] + (J.c[c.i][i + 1] ?? J.c[c.i][i])) / 200 })), tp: x.map(i => T[i]), ra: J.pq ? Math.max(0, ...x.map(i => J.pq[c.i][i + 1] ?? 0)) >= 25 : false, pq: J.pq ? x.map(i => J.pq[c.i][i + 1] ?? null) : null,
+  const mel = x => { const R = x.map(i => r1(Math.max(0, (TP[i + 1] ?? TP[i]) - TP[i]))), cv = x.map(i => J.c[c.i][i] / 100), ty = x.map((i, k) => tyM(i, R[k])); return { ty, pn: PNJ ? x.map(i => PNJ[i]) : null, sn: R.map((r, k) => ty[k] === 2 ? r : 0), hr: x.map(i => paris(it[i]).h), t: x.map(i => Math.round(T[i])), r: R, w: x.map(i => Math.round(J.w[c.i][i])), g: x.map(i => J.g[c.i][i + 1] ?? J.g[c.i][i]), c: cv, i: x.map((i, k) => ico(R[k], R[k] * [0, .5, 1][ty[k] ?? 0], cv[k], jour(c, it[i]), 3, { du: J.pas[i + 1] != null ? J.pas[i + 1] - J.pas[i] : 3, av: .5, ca: (J.c[c.i][i] + (J.c[c.i][i + 1] ?? J.c[c.i][i])) / 200 })), tp: x.map(i => T[i]), ra: J.pq ? Math.max(0, ...x.map(i => J.pq[c.i][i + 1] ?? 0)) >= 25 : false, pq: J.pq ? x.map(i => J.pq[c.i][i + 1] ?? null) : null,
       l7: x.map(i => { const du = J.pas[i + 1] != null ? J.pas[i + 1] - J.pas[i] : 3, rr = Math.max(0, (TP[i + 1] ?? TP[i]) - TP[i]) / du; return l7J(i, J.z0 && J.z0[c.i] ? J.z0[c.i][i] : null, rr); }),
       lb: x.map(i => bornJ(i).lb), lh: x.map(i => bornJ(i).lh),
       // pression, isotherme 0 °C, direction du vent et humidité du mélange de modèles (IFS) : seulement si la série du jour est complète
@@ -4886,10 +4892,15 @@ const s2Jour = (L, D) => { if (!L) return null; const { M, row } = L, j = M.jour
 // Lue dans le même fichier que la fenêtre Scénarios (d/m/<dép>.json) ; posée sur les jours (d.f3, d.conf), si bien que la liste des jours, son bouton
 // Scénarios et la fenêtre montrent toujours la même chose. Sans ?fiab=v3 : rien ne change.
 const FIAB3 = QS.get('fiab') !== 'v2', F3N = ['fiable', 'moyenne', 'incertaine'], F3C = ['#2FA866', '#E9A21C', '#D9653B'], F3CONF = ['', 'Assez incertain', 'Incertain'], F3L = {};
+// 26/12 (Raph : jeudi 31 « fiable » à Grenoble, pluie ou neige selon les modèles) : au-delà de J+4 la fiabilité vient des ensembles, qui ne donnent que la
+// quantité d'eau (fiab_v3.ens_brut : neige = 0). Quand la part de neige au lieu est partagée (20 à 80 %) pour 1 mm au moins et le quart de l'eau du
+// jour, le jour n'est pas « fiable » : « moyenne » au mieux, et la raison le dit
+const f3Forme = (d, f) => { const g = d.v; if (f.n !== 0 || f.s !== 'e' || !g || !g.pn) return f; const q = sum(g.r.map((r, k) => g.pn[k] != null && g.pn[k] >= 20 && g.pn[k] <= 80 ? r || 0 : 0));
+  return q >= 1 && q >= .25 * sum(g.r.map(r => r || 0)) ? { ...f, n: 1, r: 'De l’eau pour presque tous les scénarios, mais pluie ou neige selon les modèles.' } : f; };
 const f3Charge = (c, S) => !FIAB3 ? Promise.resolve(false) : (F3L[c.id] || (F3L[c.id] = s2Lieu(c).catch(() => null))).then(L => { if (!L || !L.M.f3 || !L.M.f3t) return false; const { M, row } = L; let n = 0;
   [...S.week, ...(S.jx || [])].forEach((d, i) => { if (d.f3) return; const j = (M.f3j || M.jours).indexOf(isoP(s2T0(i) + 432e5)), f = j >= 0 ? M.f3[j] : null, v = f ? f[0][row] : null;
     if (v == null || f[1][row] == null) { if (i >= 7 && d.fi != null) { d.conf = ''; d.fi = null; n++; } return; }   // jour sans fiabilité v3 : pas d'ancien pourcentage à côté des nouveaux mots
-    d.f3 = { n: v, r: f3Accorde(M.f3t[f[1][row]], s2Jour(L, isoP(s2T0(i) + 432e5)), d, f[2]), s: f[2] }; d.conf = F3CONF[v]; d.fi = null; n++; }); return n > 0; }).catch(() => false);
+    d.f3 = f3Forme(d, { n: v, r: f3Accorde(M.f3t[f[1][row]], s2Jour(L, isoP(s2T0(i) + 432e5)), d, f[2]), s: f[2] }); d.conf = F3CONF[d.f3.n]; d.fi = null; n++; }); return n > 0; }).catch(() => false);
 // fourchette de pluie de la raison (« seule la quantité varie un peu (0,9 à 2,3 mm) ») reprise des totaux des modèles que montre le tableau de la fenêtre
 // Scénarios : le calcul (fiab_v3.py) part des pluies brutes, le tableau de leurs moments arrondis, et peut compter un modèle que le tableau n'a pas
 // (ARPEGE au bout de sa portée) ; écrire deux chiffres différents au même endroit ne se justifie pas (vérification du 17/12)
@@ -5385,7 +5396,7 @@ const Det7 = ({ o, n, z, b, jn }) => { const r = iso7(o, z), q = o.rq != null ? 
 const LPN1 = QS.get('lpn') !== '0', NL7P = 0;
 const nl7 = (L, z, nm) => { if (z == null) return null; let lw = null, ls = null, ok = false; const lieu = nm ? `${nm} (${NBm(z)}${NB}m)` : `le lieu (${NBm(z)}${NB}m)`;
   const r = L.map(o => { if (!(o.R >= .2) || o.vg) return { k: 'x', t: o.vg ? 'pluie verglaçante' : 'rien ne tombe' };
-    const v = o.lb, s = o.ne ? 'n' : o.me ? 'm' : 'p';
+    const v = o.lb, s = o.ne ? 'n' : o.me && (o.vp !== false || v == null || v <= z) ? 'm' : 'p';   // mêlée sans picto de pluie (moins de 0,5 mm probable) : chiffre gris, pas de flocon (26/12)
     if (s === 'p' && (v == null || v <= z || v - z > LN7M)) return { k: 'x', t: 'pluie, limite non indiquée' };
     const nv = s === 'n' ? (v != null && v <= z ? v : null) : v;   // neige au lieu : chiffre seulement s'il est bien sous le lieu
     const t = s === 'n' ? (nv != null ? `neige dès ${NBm(nv)}${NB}m, sous ${lieu} : il y neige` : `il neige à ${lieu}`)
