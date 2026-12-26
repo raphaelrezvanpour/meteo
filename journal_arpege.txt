@@ -1,0 +1,118 @@
+ARPEGE RUN 2026-12-26T06:00:00Z
+[arpege] reçu arpege__01__SP1__000H012H__2026-12-26T06:00:00Z.grib2 78.3 Mo en 4.1 s
+[arpege] inventaire arpege__01__SP1__000H012H__202 10wdir heightAboveGround 10 pas 0
+[arpege] inventaire arpege__01__SP1__000H012H__202 10si heightAboveGround 10 pas 0
+[arpege] inventaire arpege__01__SP1__000H012H__202 tsnowp surface 0 pas 0-1
+[arpege] inventaire arpege__01__SP1__000H012H__202 tp surface 0 pas 0-1
+[arpege] inventaire arpege__01__SP1__000H012H__202 prmsl meanSea 0 pas 0
+[arpege] inventaire arpege__01__SP1__000H012H__202 10u heightAboveGround 10 pas 0
+[arpege] inventaire arpege__01__SP1__000H012H__202 10v heightAboveGround 10 pas 0
+[arpege] inventaire arpege__01__SP1__000H012H__202 2t heightAboveGround 2 pas 0
+[arpege] inventaire arpege__01__SP1__000H012H__202 2r heightAboveGround 2 pas 0
+[arpege] inventaire arpege__01__SP1__000H012H__202 unknown surface 0 pas 0
+[arpege] inventaire arpege__01__SP1__000H012H__202 max_i10fg heightAboveGround 10 pas 0-1
+[arpege] inventaire arpege__01__SP1__000H012H__202 tirf surface 0 pas 0-1
+[arpege] inventaire arpege__01__SP1__000H012H__202 cp surface 0 pas 0-1
+[arpege] inventaire arpege__01__SP1__000H012H__202 lsp surface 0 pas 0-1
+[arpege] inventaire arpege__01__SP1__000H012H__202 crr surface 0 pas 0-1
+[arpege] inventaire arpege__01__SP1__000H012H__202 lsrr surface 0 pas 0-1
+[arpege] inventaire arpege__01__SP1__000H012H__202 csfwe surface 0 pas 0-1
+[arpege] inventaire arpege__01__SP1__000H012H__202 lsfwe surface 0 pas 0-1
+[arpege] inventaire arpege__01__SP1__000H012H__202 max_10efg heightAboveGround 10 pas 0-1
+[arpege] inventaire arpege__01__SP1__000H012H__202 max_10nfg heightAboveGround 10 pas 0-1
+[arpege] inventaire arpege__01__SP1__000H012H__202 ssrd surface 0 pas 0-1
+[arpege] inventaire arpege__01__SP1__000H012H__202 sd surface 0 pas 0
+[arpege] inventaire arpege__01__SP1__000H012H__202 unknown atmosphere 0 pas 0
+[arpege] reçu arpege__01__SP2__000H012H__2026-12-26T06:00:00Z.grib2 113.8 Mo en 2.9 s
+[arpege] inventaire arpege__01__SP2__000H012H__202 h surface 0 pas 0
+[arpege] inventaire arpege__01__SP2__000H012H__202 2d heightAboveGround 2 pas 0
+[arpege] inventaire arpege__01__SP2__000H012H__202 lcc surface 0 pas 0
+[arpege] inventaire arpege__01__SP2__000H012H__202 hcc surface 0 pas 0
+[arpege] inventaire arpege__01__SP2__000H012H__202 mcc surface 0 pas 0
+[arpege] inventaire arpege__01__SP2__000H012H__202 strd surface 0 pas 0-1
+[arpege] inventaire arpege__01__SP2__000H012H__202 ssr surface 0 pas 0-1
+[arpege] inventaire arpege__01__SP2__000H012H__202 2sh heightAboveGround 2 pas 0
+[arpege] inventaire arpege__01__SP2__000H012H__202 t surface 0 pas 0
+[arpege] inventaire arpege__01__SP2__000H012H__202 sp surface 0 pas 0
+[arpege] inventaire arpege__01__SP2__000H012H__202 CAPE_INS unknown 0 pas 0
+[arpege] inventaire arpege__01__SP2__000H012H__202 blh surface 0 pas 0
+[arpege] inventaire arpege__01__SP2__000H012H__202 slhf surface 0 pas 0-1
+[arpege] inventaire arpege__01__SP2__000H012H__202 sshf surface 0 pas 0-1
+[arpege] inventaire arpege__01__SP2__000H012H__202 str surface 0 pas 0-1
+[arpege] inventaire arpege__01__SP2__000H012H__202 ssrc surface 0 pas 0-1
+[arpege] inventaire arpege__01__SP2__000H012H__202 strc surface 0 pas 0-1
+[arpege] inventaire arpege__01__SP2__000H012H__202 iews surface 0 pas 0-1
+[arpege] inventaire arpege__01__SP2__000H012H__202 inss surface 0 pas 0-1
+[arpege] inventaire arpege__01__SP2__000H012H__202 min_2t heightAboveGround 2 pas 0-3
+[arpege] inventaire arpege__01__SP2__000H012H__202 max_2t heightAboveGround 2 pas 0-3
+[arpege] inventaire arpege__01__SP2__000H012H__202 ptype surface 0 pas 0-1
+[arpege] inventaire arpege__01__SP2__000H012H__202 max_clwc surface 0 pas 0-1
+[arpege] inventaire arpege__01__SP2__000H012H__202 min_vis surface 0 pas 0-1
+[arpege] reçu arpege__01__IP1__000H012H__2026-12-26T06:00:00Z.grib2 466.3 Mo en 6.8 s
+[arpege] inventaire arpege__01__IP1__000H012H__202 z isobaricInhPa 100 pas 0
+[arpege] inventaire arpege__01__IP1__000H012H__202 t isobaricInhPa 100 pas 0
+[arpege] inventaire arpege__01__IP1__000H012H__202 r isobaricInhPa 100 pas 0
+[arpege] inventaire arpege__01__IP1__000H012H__202 u isobaricInhPa 100 pas 0
+[arpege] inventaire arpege__01__IP1__000H012H__202 v isobaricInhPa 100 pas 0
+[arpege] +0 h ['cape', 'ch', 'cl', 'cm', 'niv', 'pmer', 'sd', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] niveaux [1000, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400]
++0 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 22 s
+[arpege] +3 h ['cape', 'ch', 'cl', 'cm', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] niveaux [1000, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400]
++3 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 23 s
+[arpege] +6 h ['cape', 'ch', 'cl', 'cm', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] niveaux [1000, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400]
++6 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 23 s
+[arpege] +9 h ['cape', 'ch', 'cl', 'cm', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] niveaux [1000, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400]
++9 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 24 s
+[arpege] +12 h ['cape', 'ch', 'cl', 'cm', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] niveaux [1000, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400]
++12 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 24 s
+[arpege] reçu arpege__01__SP1__013H024H__2026-12-26T06:00:00Z.grib2 78.6 Mo en 1.6 s
+[arpege] reçu arpege__01__SP2__013H024H__2026-12-26T06:00:00Z.grib2 109.9 Mo en 2.7 s
+[arpege] reçu arpege__01__IP1__013H024H__2026-12-26T06:00:00Z.grib2 425.2 Mo en 6.4 s
+[arpege] +15 h ['cape', 'ch', 'cl', 'cm', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] niveaux [1000, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400]
++15 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 40 s
+[arpege] +18 h ['cape', 'ch', 'cl', 'cm', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] niveaux [1000, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400]
++18 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 40 s
+[arpege] +21 h ['cape', 'ch', 'cl', 'cm', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] niveaux [1000, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400]
++21 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 40 s
+[arpege] +24 h ['cape', 'ch', 'cl', 'cm', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] niveaux [1000, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400]
++24 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 41 s
+[arpege] reçu arpege__01__SP1__025H036H__2026-12-26T06:00:00Z.grib2 79.4 Mo en 2.5 s
+[arpege] reçu arpege__01__SP2__025H036H__2026-12-26T06:00:00Z.grib2 110.5 Mo en 2.5 s
+[arpege] reçu arpege__01__IP1__025H036H__2026-12-26T06:00:00Z.grib2 423.8 Mo en 7.6 s
+[arpege] +27 h ['cape', 'ch', 'cl', 'cm', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] niveaux [1000, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400]
++27 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 59 s
+[arpege] +30 h ['cape', 'ch', 'cl', 'cm', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] niveaux [1000, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400]
++30 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 59 s
+[arpege] +33 h ['cape', 'ch', 'cl', 'cm', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] niveaux [1000, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400]
++33 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 59 s
+[arpege] +36 h ['cape', 'ch', 'cl', 'cm', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] niveaux [1000, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400]
++36 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 60 s
+[arpege] reçu arpege__01__SP1__037H048H__2026-12-26T06:00:00Z.grib2 81.3 Mo en 1.9 s
+[arpege] reçu arpege__01__SP2__037H048H__2026-12-26T06:00:00Z.grib2 111.4 Mo en 2.3 s
+[arpege] reçu arpege__01__IP1__037H048H__2026-12-26T06:00:00Z.grib2 424.4 Mo en 8.9 s
+[arpege] +39 h ['cape', 'ch', 'cl', 'cm', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] niveaux [1000, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400]
++39 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 78 s
+[arpege] +42 h ['cape', 'ch', 'cl', 'cm', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] niveaux [1000, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400]
++42 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 78 s
+[arpege] +45 h ['cape', 'ch', 'cl', 'cm', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] niveaux [1000, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400]
++45 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 79 s
+[arpege] +48 h ['cape', 'ch', 'cl', 'cm', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] niveaux [1000, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400]
++48 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 79 s
+FINI arpege 17 échéances en 79 s
+h 0 3.0 s
+h 3 7.0 s
+h 6 11.0 s
+h 9 15.2 s
+h 12 19.3 s
+h 15 23.3 s
+h 18 27.5 s
+h 21 31.6 s
+h 24 35.8 s
+h 27 40.2 s
+h 30 44.3 s
+h 33 48.4 s
+h 36 52.5 s
+h 39 56.8 s
+h 42 61.2 s
+h 45 65.5 s
+h 48 69.8 s
+rendu 17 échéances en 70.4 s ; poids (Mo) : {'ciel': 0.5, 'cumul': 0.44, 'fin_neigefr': 0.07, 'fin_neigesol': 0.26, 'fin_orages': 0.22, 'fin_rafales': 0.85, 'fin_t2m': 1.39, 'flux_nuages.webp': 0.14, 'flux_precip.webp': 0.1, 'flux_rafales.webp': 0.1, 'fond_base.webp': 0.01, 'iso0': 0.49, 'iso_iso0': 0.29, 'iso_lpn': 0.29, 'iso_pmer': 0.29, 'iso_t2m': 0.29, 'iso_t850': 0.29, 'iso_u10': 0.27, 'iso_u300': 0.29, 'iso_v10': 0.27, 'iso_v300': 0.29, 'iso_vj': 0.29, 'iso_z300': 0.29, 'iso_z500': 0.29, 'lignes': 0.0, 'neige': 0.35, 'nuages': 0.53, 'pcum': 0.69, 'pmer': 0.29, 'precip': 0.3, 'rafales': 0.86, 't2m': 1.4, 't850': 0.62, 'val_cumul': 0.91, 'val_iso0': 0.18, 'val_jet': 0.55, 'val_neige': 0.55, 'val_neigefr': 0.36, 'val_neigesol': 0.36, 'val_nuages': 0.55, 'val_orages': 0.18, 'val_pmer': 0.36, 'val_precip': 0.68, 'val_rafales': 0.51, 'val_t2m': 0.18, 'val_t850': 0.36, 'val_z500': 0.36, 'vent': 0.48} total 19.6

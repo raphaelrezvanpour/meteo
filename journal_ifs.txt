@@ -1,0 +1,153 @@
+IFS RUN 2026-12-26T00:00:00Z
++0 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 61 s
++3 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 61 s
++6 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 61 s
++9 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 62 s
++12 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 62 s
++15 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 62 s
++18 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 103 s
++21 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 110 s
++24 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 110 s
++27 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 115 s
++30 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 115 s
++33 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 115 s
++36 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 126 s
++39 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 131 s
++42 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 137 s
++45 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 138 s
++48 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 138 s
++54 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 138 s
++60 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 151 s
++66 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 154 s
++72 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 167 s
++78 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 167 s
++84 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 167 s
++90 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 167 s
++96 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 175 s
++102 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 185 s
++108 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 216 s
++114 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 221 s
++120 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 274 s
++126 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 274 s
++132 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 274 s
+  IFS + 162 h : nouvel essai ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed connection without response')
+  IFS + 156 h : nouvel essai ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed connection without response')
++138 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 309 s
++144 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 344 s
++150 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 348 s
++156 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 355 s
++162 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 356 s
++168 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 356 s
++174 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 356 s
++180 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 371 s
++186 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 371 s
++192 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 389 s
++198 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 403 s
++204 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 403 s
++210 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 403 s
++216 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 417 s
++222 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 417 s
++228 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 423 s
++234 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 426 s
++240 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 428 s
+FINI ifs 49 échéances en 428 s
+h 0 3.1 s
+h 3 6.9 s
+h 6 10.8 s
+h 9 14.8 s
+h 12 18.6 s
+h 15 22.5 s
+h 18 26.4 s
+h 21 30.4 s
+h 24 34.4 s
+h 27 38.4 s
+h 30 42.5 s
+h 33 46.6 s
+h 36 50.7 s
+h 39 54.8 s
+h 42 58.9 s
+h 45 63.1 s
+h 48 67.1 s
+h 54 71.3 s
+h 60 75.4 s
+h 66 79.5 s
+h 72 83.5 s
+h 78 87.6 s
+h 84 91.7 s
+h 90 95.7 s
+h 96 99.8 s
+h 102 103.8 s
+h 108 108.0 s
+h 114 112.1 s
+h 120 116.5 s
+h 126 120.7 s
+h 132 125.0 s
+h 138 129.3 s
+h 144 133.5 s
+h 150 137.9 s
+h 156 142.1 s
+h 162 146.4 s
+h 168 150.5 s
+h 174 154.7 s
+h 180 158.9 s
+h 186 163.2 s
+h 192 167.5 s
+h 198 171.8 s
+h 204 176.2 s
+h 210 180.5 s
+h 216 184.7 s
+h 222 188.9 s
+h 228 193.1 s
+h 234 197.3 s
+h 240 201.6 s
+h 0 0.4 s
+h 3 0.7 s
+h 6 1.0 s
+h 9 1.4 s
+h 12 1.7 s
+h 15 2.1 s
+h 18 2.4 s
+h 21 2.7 s
+h 24 3.0 s
+h 27 3.3 s
+h 30 3.6 s
+h 33 4.0 s
+h 36 4.3 s
+h 39 4.6 s
+h 42 4.9 s
+h 45 5.2 s
+h 48 5.5 s
+h 54 5.9 s
+h 60 6.2 s
+h 66 6.5 s
+h 72 6.8 s
+h 78 7.1 s
+h 84 7.4 s
+h 90 7.8 s
+h 96 8.1 s
+h 102 8.4 s
+h 108 8.7 s
+h 114 9.1 s
+h 120 9.4 s
+h 126 9.7 s
+h 132 10.0 s
+h 138 10.4 s
+h 144 10.7 s
+h 150 11.1 s
+h 156 11.4 s
+h 162 11.7 s
+h 168 12.1 s
+h 174 12.4 s
+h 180 12.7 s
+h 186 13.0 s
+h 192 13.3 s
+h 198 13.6 s
+h 204 13.9 s
+h 210 14.2 s
+h 216 14.6 s
+h 222 14.9 s
+h 228 15.3 s
+h 234 15.6 s
+h 240 15.9 s
+rendu 49 échéances en 15.9 s ; poids (Mo) : {'iso_pmer': 0.83, 'iso_u300': 0.83, 'iso_v300': 0.83, 'iso_vj': 0.83, 'iso_z300': 0.83, 'iso_z500': 0.83, 'lignes': 0.01, 'pmer': 0.32, 'val_jet': 1.43, 'val_pmer': 0.95, 'val_z500': 0.95} total 8.6
+rendu 49 échéances en 219.7 s ; poids (Mo) : {'ciel': 1.25, 'cumul': 1.29, 'fin_neigefr': 0.67, 'fin_neigesol': 0.9, 'fin_orages': 0.58, 'fin_rafales': 1.99, 'fin_t2m': 3.7, 'flux_nuages.webp': 0.44, 'flux_precip.webp': 0.37, 'flux_rafales.webp': 0.36, 'fond_base.webp': 0.01, 'iso0': 1.06, 'iso_iso0': 0.82, 'iso_lpn': 0.82, 'iso_pmer': 0.82, 'iso_t2m': 0.82, 'iso_t850': 0.82, 'iso_u10': 0.8, 'iso_u300': 0.82, 'iso_v10': 0.8, 'iso_v300': 0.82, 'iso_vj': 0.82, 'iso_z300': 0.82, 'iso_z500': 0.82, 'lignes': 0.01, 'neige': 0.98, 'nuages': 1.34, 'pcum': 2.92, 'pmer': 0.94, 'precip': 0.99, 'rafales': 1.96, 't2m': 3.59, 't850': 1.34, 'val_cumul': 2.62, 'val_iso0': 0.52, 'val_jet': 1.57, 'val_neige': 1.57, 'val_neigefr': 1.05, 'val_neigesol': 1.05, 'val_nuages': 1.57, 'val_orages': 0.52, 'val_pmer': 1.05, 'val_precip': 2.05, 'val_rafales': 1.54, 'val_t2m': 0.52, 'val_t850': 1.05, 'val_z500': 1.05, 'vent': 1.43} total 55.7
