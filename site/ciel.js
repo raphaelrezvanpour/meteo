@@ -218,7 +218,7 @@
   // outils/nuages_nuit.py, 1800 x 460, sans couture), qui défile lentement ; trouées où l'on voit les étoiles
   function bancsNuit(w) {
     var k = w > W ? 1 : .62, l = Math.round(1800 * k), ht = Math.round(460 * k);
-    return '<div aria-hidden="true" class="nn" style="--nl:' + l + 'px;position:absolute;left:0;top:0;width:calc(100% + ' + l + 'px);height:' + ht + 'px;background:url(\'img/nuages-nuit.webp\') repeat-x 0 0/' + l + 'px ' + ht + 'px;opacity:1;pointer-events:none"></div>';
+    return '<div aria-hidden="true" style="position:absolute;inset:0;overflow:hidden;pointer-events:none"><div class="nn" style="--nl:' + l + 'px;position:absolute;left:0;top:0;width:calc(100% + ' + l + 'px);height:' + ht + 'px;background:url(\'img/nuages-nuit.webp\') repeat-x 0 0/' + l + 'px ' + ht + 'px;opacity:1;pointer-events:none"></div></div>';   // enveloppe : .vm-fond>* (fondu d'arrivée, site.css) remplace l'animation des enfants directs
   }
   function cielBeau(kind, lum, w, h, gid, t) {
     var R = rng('beau' + kind), s = '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;display:block"><defs>', d = '', i;
