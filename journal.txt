@@ -1,0 +1,14 @@
+[   0.0 s] 34746 communes, 85 villes voisines, 43 stations ; carte 1620 x 1516
+[   0.1 s] maintenant : 2026-12-26T01:45:49.810320+00:00 — décalage 0
+[   3.5 s] GEFS 2026-12-25 18 UTC pour Nouvel An : 31 membres, échéances 150-174 h
+[  49.0 s] ECMWF ENS 2026-12-25 12 UTC pour Nouvel An : 50 membres, échéances 150-180 h
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/numpy/lib/_nanfunctions_impl.py:1593: RuntimeWarning: All-NaN slice encountered
+  return fnb._ureduce(a,
+/home/runner/work/meteo/meteo/outils/noel.py:559: RuntimeWarning: All-NaN slice encountered
+  r['cm_bas'], r['cm_med'], r['cm_haut'] = np.nanpercentile(q, 20, 0), np.nanmedian(q, 0), np.nanpercentile(q, 80, 0)
+/home/runner/work/meteo/meteo/outils/noel.py:562: RuntimeWarning: All-NaN slice encountered
+  r['mm_bas'], r['mm_med'], r['mm_haut'] = np.nanpercentile(q, 20, 0), np.nanmedian(q, 0), np.nanpercentile(q, 80, 0)
+[ 189.2 s] une : Neige à Noël : où a-t-on le plus de chances ? La carte des 30 derniers hivers
+[ 189.2 s] noel clim top villes [('Bulle', 57), ('Saint-Gall', 50), ('Coire', 30), ('Botrange', 27), ('Oyonnax', 23)] grandes [('Paris', 3, 3), ('Marseille', 0, 0), ('Lyon', 7, 7), ('Toulouse', 0, 0), ('Nice', 0, 0), ('Nantes', 3, 3), ('Montpellier', 0, 0), ('Strasbourg', 10, 10)]
+[ 189.2 s] nouvelan ensemble top villes [('Bulle', 92), ('Coire', 90), ('Sion', 89), ('Oyonnax', 87), ('Martigny', 87)] grandes [('Paris', 0, 7), ('Marseille', 0, 0), ('Lyon', 7, 7), ('Toulouse', 0, 0), ('Nice', 0, 3), ('Nantes', 0, 3), ('Montpellier', 0, 3), ('Strasbourg', 8, 10)]
+[ 189.2 s] fini
