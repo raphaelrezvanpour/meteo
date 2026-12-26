@@ -586,7 +586,7 @@ const SUIVI_FAB = (W, o = {}) => {
     ville_devinee: ['mode', 'ville', 'co', 'pr'], ville_choisie: ['depuis', 'ville', 'km', 'co', 'pr'], ville_aucune: ['res', 'co', 'pr'], avis: ['note'], plus_donnees: ['action', 'endroit'],
     carte_vue: ['surface', 'mode', 'couche'], carte_utilisee: ['surface', 'action', 'mode', 'couche'], nouveautes: ['action', 'diapo'], scenarios: ['action', 'jour', 'fiabilite', 'endroit'],
     appli_vue: ['source'], appli_fermee: ['source'], appli_clic: ['source'], appli_installee: ['source', 'os', 'jour'],
-    soutien: ['etape', 'canal', 'moyen', 'formule', 'montant', 'mois', 'compte'], pub: ['type', 'etape', 'os'], widget: ['etape', 'cible', 'os'] };   // soutien et pubs de l'appli (sections Soutien et Pubs de /visiteurs, 22/12)   // appli : bulle, clics pour l'installer (bloc Appli de /visiteurs, 20/12)   // cartes (MESURE.carteVue / carteUtil) : liste blanche aussi côté serveur (/api/suivi)
+    soutien: ['etape', 'canal', 'moyen', 'formule', 'montant', 'mois', 'compte'], pub: ['type', 'etape', 'os'], widget: ['etape', 'cible', 'os'], sondage: ['id', 'etape', 'choix'] };   // soutien et pubs de l'appli (sections Soutien et Pubs de /visiteurs, 22/12)   // appli : bulle, clics pour l'installer (bloc Appli de /visiteurs, 20/12)   // cartes (MESURE.carteVue / carteUtil) : liste blanche aussi côté serveur (/api/suivi)
   const act = (nom, p) => { if (!(nom in ACT) || E.length > 200) return; const x = {}; for (const k of ACT[nom]) if (p && p[k] != null && p[k] !== '') x[k] = String(p[k]).slice(0, 60);
     E.push({ i: P ? P.i : Math.max(0, s.i - 1), t: now(), n: nom, x }); if (nom === 'alerte_creee') s.al += 1; mod = true; };
   // ville de l'accueil (voir MESURE.ville) : état gardé pour la page d'accueil, première façon de la trouver et premier choix de la visite
@@ -5859,7 +5859,24 @@ function Comp7({ D8, T, L, jour, id }) { const [o, setO] = useState(-1);
     ${D8.map((d, i) => { const on = o === i; return html`<div class=${'c7j' + (on ? ' on' : '') + we(d.p)}><button type="button" class="c7l" aria-expanded=${on} aria-controls=${id + 'c' + i} onClick=${() => setO(on ? -1 : i)}>${ligne(d.p, FIA(d), d.im, d.lo, d.hi, d.rn || 0, d.sn || 0, d.g, i < 7 && mom7(L[i]))}<span class="c7v">${CHV}</span></button>
       ${on && html`<div class="c7o" id=${id + 'c' + i}>${jour(d, i)}</div>`}</div>`; })}
     ${T.map(({ p, t }) => t && html`<div class=${'c7j' + we(p)}><div class="c7l">${ligne(p, ['#D9653B', 'tendance'], t.im, t.lo, t.hi, t.ne ? 0 : t.R || 0, t.ne ? t.R || 0 : 0)}<span/></div></div>`)}</div>`; }
-const VOTE = QS.get('sondage') || '';
+// Vote des habitués (Raph, 26/12) : affichage actuel ou compact. Montré du 27/12 au 2/1 inclus, à ceux qui sont venus au moins 5 fois et dont la première visite
+// a au moins 7 jours (embellie-vid, voir SUIVI) ; un vote par appareil, la croix le ferme pour de bon ; l'affichage choisi est gardé sur l'appareil, aussi après la fin.
+// Événement sondage { id, etape (vue, essai, vote, croix), choix } : compteurs dans /visiteurs. ?sondage=1 : aperçu, rien n'est compté ni gardé.
+const SDG = { id: 'jours', cle: 'embellie-sdg-jours', fin: Date.parse('2027-01-03T00:00:00+01:00'), essai: QS.get('sondage') === '1',
+  lit() { try { return JSON.parse(localStorage.getItem(SDG.cle)) || {}; } catch { return {}; } },
+  ecrit(o) { if (SDG.essai) return; try { localStorage.setItem(SDG.cle, JSON.stringify({ ...SDG.lit(), ...o })); } catch { } },
+  dit(etape, choix) { if (!SDG.essai) SUIVI.act('sondage', { id: SDG.id, etape, choix }); },
+  ouvert() { if (SDG.essai) return true; if (SUIVI.etat !== 'on' || Date.now() >= SDG.fin || SDG.lit().e) return false;
+    try { const v = JSON.parse(localStorage.getItem('embellie-vid')); return !!v && v.n >= 5 && Date.now() - v.t >= 7 * 864e5; } catch { return false; } } };
+function Vote7({ nv, setNv }) { const [et, setEt] = useState(() => SDG.ouvert() ? 'demande' : ''), [vu, setVu] = useState(false), r = useRef(null);
+  // « vue » : une fois par appareil, quand la carte est vraiment à l'écran
+  useEffect(() => { const n = r.current; if (et !== 'demande' || !n || SDG.lit().v || typeof IntersectionObserver !== 'function') return; const o = new IntersectionObserver(l => { if (l.some(x => x.isIntersecting)) { o.disconnect(); SDG.ecrit({ v: 1 }); SDG.dit('vue'); } }, { threshold: .6 }); o.observe(n); return () => o.disconnect(); }, []);
+  if (!et) return null;
+  const voir = () => { if (!vu) SDG.dit('essai'); setVu(true); setNv(!nv); }, vote = c => { SDG.ecrit({ e: 'vote', c, t: Date.now() }); SDG.dit('vote', c); setNv(c === 'nouveau'); setEt('merci'); };
+  if (et === 'merci') return html`<div class="v7" role="status"><p class="v7t"><b>Merci, c’est noté${NB}!</b>Tu gardes l’affichage que tu as choisi.</p></div>`;
+  return html`<div class="v7" ref=${r} role="group" aria-label="Vote : quel affichage préfères-tu ?"><p class="v7t">${vu ? html`<b>Alors, lequel tu préfères${NB}?</b>${nv ? 'Touche un jour pour ouvrir son détail.' : 'Compare, puis choisis.'}` : html`<b>Tu nous aides à choisir${NB}?</b>On hésite entre deux affichages pour les prochains jours. Regarde le nouveau, puis vote.`}</p>
+    <div class="v7b">${vu ? html`<button type="button" class="v7s" onClick=${() => vote('actuel')}>L’actuel</button><button type="button" class="v7s" onClick=${() => vote('nouveau')}>Le nouveau</button><button type="button" class="v7r" onClick=${voir}>Revoir ${nv ? 'l’actuel' : 'le nouveau'}</button>` : html`<button type="button" class="v7p" onClick=${voir}>Voir le nouveau</button>`}</div>
+    <button type="button" class="v7x" aria-label="Fermer, ne pas voter" onClick=${() => { SDG.ecrit({ e: 'croix', t: Date.now() }); SDG.dit('croix'); setNv(false); setEt(''); }}>✕</button></div>`; }
 function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.filter(o => o.j).map(o => o.j), D8 = [...W7, ...JX], L = D8.map((d, i) => pasN(d, i < P37 ? 3 : 6)), T = A.filter(o => !o.j);
   // échelle de température : un degré a la même hauteur tous les jours (les amplitudes et les pentes se comparent d'un jour à l'autre), mais chaque jour
   // ne réserve que la hauteur de sa propre amplitude (avant : une fenêtre commune à tous les jours laissait du blanc les jours doux et réguliers).
@@ -5880,7 +5897,7 @@ function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.
   // limite pluie-neige de chaque créneau (o.ln, voir lim7) : en région de montagne seulement
   if (mont7(c, zl)) L.forEach((l, i) => l.forEach(o => { o.ln = lim7(c, S, D8[i], o, zl); if (LPN1) o.lb = lim7(c, S, D8[i], o, zl, 1); }));
   const [gr, setGr] = useState(T7G), vue = () => { try { sessionStorage.setItem(T7V, gr ? 't' : 'g'); } catch { } setGr(!gr); };
-  const [nv, setNv] = useState(VOTE === 'c'), [vt, setVt] = useState('');
+  const [nv, setNv] = useState(() => SDG.lit().c === 'nouveau');   // affichage compact : choisi au vote (gardé sur l'appareil)
   const [ouv, setOuv] = useState(T7O), sRef = useRef(null), bRef = useRef(null), av = useRef(null), id = 't7s-' + c.id;
   const jour = (d, i) => html`<div class="t7d"><${J7h} d=${d} c=${c} i=${i} L=${L[i]} p6=${!!(L[i].length && L[i][0].st >= 6)} pv=${D8[i - 1]} z=${zl} Lp=${L[i - 1]} Ln=${L[i + 1]}/><${Tab7} L=${L[i]} tr=${tr[i]} k=${c.id + '-' + i} al=${`Prévisions du ${d.p.j} ${d.p.d}, de gauche à droite`} nu=${nuit7(c, i)} z=${zl} nm=${c.n} mo=${mont7(c, zl)} mt=${d.p.k === pn.k ? hn : null} bd=${BD[i]} jn=${`${MAJ(d.p.j)} ${d.p.d}`}/></div>`;
   const bascule = () => { const s = sRef.current, b = bRef.current; av.current = { h: s ? s.getBoundingClientRect().height : 0, y: b ? b.getBoundingClientRect().top : 0, o: !ouv };
@@ -5898,8 +5915,7 @@ function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.
   const tete = html`<div class="t7tete"><h2>Les prochains jours</h2><span class="t7maj">${majL(D.run)}</span><button type="button" class=${'t7gb' + (gr ? ' on' : '')} onClick=${vue} aria-label=${gr ? 'Voir en tableau' : 'Voir en graphique'} title=${gr ? 'Voir en tableau' : 'Voir en graphique'}>${gr ? G10T : G10I}<span>${gr ? 'Tableau' : 'Graphique'}</span></button></div>`;
   const evo = EVQ !== '0' && html`<${Evol} D8=${D8} c=${c}/>`;
   if (gr) return html`<section class="vm-7 t7 t7j"><${EtatMaj} z="j"/>${tete}${evo}<${Graphe10} S=${S} c=${c}/></section>`;
-  const carte = VOTE && html`<div class="v7">${vt === 'fin' ? html`<p class="v7t"><b>Merci, c’est noté${NB}!</b>Tu gardes l’affichage que tu as choisi.</p>` : html`<p class="v7t">${nv ? html`<b>Alors, lequel tu préfères${NB}?</b>Touche un jour pour ouvrir son détail.` : html`<b>Tu nous aides à choisir${NB}?</b>On hésite entre deux affichages pour les prochains jours. Regarde le nouveau, puis vote.`}</p>
-    <div class="v7b">${nv ? html`<button type="button" class="v7s" onClick=${() => { setNv(false); setVt('fin'); }}>L’actuel</button><button type="button" class="v7s v7n" onClick=${() => setVt('fin')}>Le nouveau</button><button type="button" class="v7r" onClick=${() => setNv(false)}>Revoir l’actuel</button>` : html`<button type="button" class="v7p" onClick=${() => setNv(true)}>Voir le nouveau</button>`}</div><button type="button" class="v7x" aria-label="Ne pas voter">✕</button>`}</div>`;
+  const carte = html`<${Vote7} nv=${nv} setNv=${setNv}/>`;
   if (nv) return html`<section class="vm-7 t7 t7j"><${EtatMaj} z="j"/>${tete}${carte}${evo}<${Comp7} D8=${D8} T=${T} L=${L} jour=${jour} id=${id}/>${LEG7f(gfs7(D8, L))}</section>`;
   return html`<section class="vm-7 t7 t7j"><${EtatMaj} z="j"/>${tete}${carte}${evo}
     <div class="t7jg">${W7.slice(0, 3).map(jour)}</div>
