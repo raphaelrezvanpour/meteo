@@ -1,37 +1,28 @@
-"""Texture des nuages de nuit du ciel « Nuageux » (Raph, 26/12) : bruit fractal périodique en largeur, éclairé par la lune (haut), bords argentés.
-  python outils/nuages_nuit.py   -> site/img/nuages-nuit.webp (1800 x 460, transparent, se répète en largeur)"""
-import numpy as np, os
+"""Nuages du ciel « Nuageux » la nuit (choix de Raph, 26/12 : style C, dessiné à plat comme les montagnes) : base plate, bosses rondes, trois plans.
+  python outils/nuages_nuit.py   -> site/img/nuages-nuit.webp (1800 x 460, transparent, se répète en largeur sans couture)"""
+import numpy as np, cv2, os
 from PIL import Image
-W, H = 1800, 460
-r = np.random.default_rng(23)
-def lisse(t): return t*t*t*(t*(t*6-15)+10)
-def bruit(nx, ny, X, Y):   # bruit de gradient, périodique en x (nx cases) ; X en largeurs, Y en hauteurs
-    a = r.random((ny+3, nx))*2*np.pi; gx, gy = np.cos(a), np.sin(a)
-    x, y = (X*nx) % nx, np.clip(Y, -.2, 1.2)*ny+ .3*ny; x0, y0 = np.floor(x).astype(int), np.floor(y).astype(int); fx, fy = x-x0, y-y0
-    g = lambda i, j: gx[(y0+j) % (ny+3), (x0+i) % nx]*(fx-i)+gy[(y0+j) % (ny+3), (x0+i) % nx]*(fy-j)
-    u, v = lisse(fx), lisse(fy)
-    return (g(0,0)*(1-u)+g(1,0)*u)*(1-v)+(g(0,1)*(1-u)+g(1,1)*u)*v
-def fbm(nx, ny, o, X, Y, p=.52):
-    s = 0; a = 1
-    for i in range(o): s = s+a*bruit(nx*2**i, ny*2**i, X, Y); a *= p
-    return s
-Y, X = np.mgrid[0:H, 0:W].astype(float); X /= W; Y /= H
-wx, wy = fbm(5, 2, 4, X, Y), fbm(5, 2, 4, X, Y)
-Xd, Yd = X+.018*wx, Y+.09*wy
-base = fbm(5, 4, 3, Xd, Yd)                       # grands bancs et trouées
-det = fbm(12, 8, 6, Xd, Yd, .52)                  # masses et volutes
-d = base*1.1+det*.85
-seuil = -.17+.62*np.clip((Y-.42)/.58, 0, 1)**1.3  # se défait vers le bas (la phrase)
-dens = np.clip((d-seuil)/.95, 0, 1)
-# lumière : épaisseur traversée vers la lune (haut, un peu à droite)
-omb = np.zeros_like(dens); n = 26
-for i in range(1, n+1):
-    k = i*2.4; omb += np.roll(np.pad(dens, ((int(k), 0), (0, 0)), mode='edge')[:H], -int(k*.45), 1)*np.exp(-i/16)
-lum = np.exp(-omb*.34)*.8+np.exp(-dens*6)*.42
-lum = np.clip(lum*(.55+.95*np.clip(det*1.1+.42, 0, 1)), 0, 1)
-A = 1-np.exp(-(dens*4.2)**1.35); A *= np.clip(Y/.02+.9, 0, 1)*np.clip((.82-Y)/.2, 0, 1)   # rien derrière la phrase
-c0, c1, c2 = [np.array(c, float) for c in ((22, 32, 66), (74, 92, 142), (190, 204, 238))]
-t = lum[..., None]; C = np.where(t < .5, c0+(c1-c0)*t*2, c1+(c2-c1)*(t-.5)*2)
-im = np.dstack([C, A*255]).clip(0, 255).astype('uint8')
+W, H = 1800, 460; Y = np.mgrid[0:H, 0:W][0]/H
+S = 2; rg = np.random.default_rng(11); C = np.zeros((H, W, 3)); A = np.zeros((H, W)); C[:] = (34, 48, 94)
+def nuage(m, x, y, l, h):
+    n = max(4, int(l/38)); 
+    t = np.zeros_like(m)
+    for j in range(n):
+        u = (j+.5)/n*2-1; r = h*(.42+.58*(1-abs(u)**1.6))*rg.uniform(.78, 1.12); 
+        for dx in (-W, 0, W): cv2.ellipse(t, (int((x+u*l*.42+dx)*S), int((y-r*.45)*S)), (int(r*1.05*S), int(r*S)), 0, 0, 360, 255, -1, cv2.LINE_AA)
+    t[int(y*S):] = 0
+    for dx in (-W, 0, W):
+        a, b, e = int((x-l/2+dx)*S), int((x+l/2+dx)*S), int(h*.2*S); yy = int(y*S)-e
+        cv2.rectangle(t, (a+e, yy-e), (b-e, yy+e), 255, -1); cv2.circle(t, (a+e, yy), e, 255, -1, cv2.LINE_AA); cv2.circle(t, (b-e, yy), e, 255, -1, cv2.LINE_AA)
+    np.maximum(m, t, out=m)
+for col, L in [((33, 47, 94), [(120, 120, 420, 60), (640, 70, 380, 52), (1130, 135, 460, 62), (1600, 80, 400, 54)]),
+               ((47, 64, 118), [(330, 205, 380, 58), (900, 160, 330, 50), (1400, 230, 420, 60), (1770, 185, 260, 42)]),
+               ((66, 85, 143), [(60, 265, 250, 40), (610, 270, 290, 44), (1120, 290, 230, 36), (1590, 300, 240, 36)])]:
+    m = np.zeros((H*S, W*S), 'uint8')
+    for q in L: nuage(m, *q)
+    m = cv2.resize(m, (W, H), interpolation=cv2.INTER_AREA)[..., None]/255.
+    g = np.array(col, float)*(1.1-.22*Y[..., None]/.65); C = C*(1-m)+g*m; A = np.maximum(A, m[..., 0]*.96)
+
+
 f = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'site', 'img', 'nuages-nuit.webp')
-Image.fromarray(im, 'RGBA').save(f, quality=62, alpha_quality=70, method=6); print(f, os.path.getsize(f)//1024, 'Ko, couverture', round(float((A > .4).mean()), 2))
+Image.fromarray(np.dstack([C, A*255]).clip(0, 255).astype('uint8'), 'RGBA').save(f, quality=80, alpha_quality=90, method=6); print(os.path.getsize(f)//1024, 'Ko')

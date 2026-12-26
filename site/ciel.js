@@ -214,11 +214,11 @@
   // places des cumulus (fractions de la largeur et de la hauteur du bandeau) : mobile, à droite de la température, sous l'étoile des favoris, au-dessus de la phrase ;
   // grand écran, entre la température et la carte. [x, y de la base, taille]
   var CU_M = [[.83, .47, .42], [.68, .39, .3], [.92, .33, .26]], CU_L = [[.33, .33, .55], [.25, .26, .38], [.4, .24, .32]];
-  // nuit nuageuse (35 à 70 % de nuages ; 26/12, Raph : « on voit surtout un ciel étoilé ») : texture de nuages éclairés par la lune (img/nuages-nuit.webp,
+  // nuit nuageuse (35 à 70 % de nuages ; 26/12, Raph : « on voit surtout un ciel étoilé ») : nuages dessinés à plat, comme les montagnes (img/nuages-nuit.webp,
   // outils/nuages_nuit.py, 1800 x 460, sans couture), qui défile lentement ; trouées où l'on voit les étoiles
   function bancsNuit(w) {
     var k = w > W ? 1 : .62, l = Math.round(1800 * k), ht = Math.round(460 * k);
-    return '<div aria-hidden="true" class="nn" style="--nl:' + l + 'px;position:absolute;left:0;top:0;width:calc(100% + ' + l + 'px);height:' + ht + 'px;background:url(\'img/nuages-nuit.webp\') repeat-x 0 0/' + l + 'px ' + ht + 'px;opacity:.9;pointer-events:none"></div>';
+    return '<div aria-hidden="true" class="nn" style="--nl:' + l + 'px;position:absolute;left:0;top:0;width:calc(100% + ' + l + 'px);height:' + ht + 'px;background:url(\'img/nuages-nuit.webp\') repeat-x 0 0/' + l + 'px ' + ht + 'px;opacity:1;pointer-events:none"></div>';
   }
   function cielBeau(kind, lum, w, h, gid, t) {
     var R = rng('beau' + kind), s = '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;display:block"><defs>', d = '', i;
