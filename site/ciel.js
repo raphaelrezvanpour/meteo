@@ -214,6 +214,22 @@
   // places des cumulus (fractions de la largeur et de la hauteur du bandeau) : mobile, à droite de la température, sous l'étoile des favoris, au-dessus de la phrase ;
   // grand écran, entre la température et la carte. [x, y de la base, taille]
   var CU_M = [[.83, .47, .42], [.68, .39, .3], [.92, .33, .26]], CU_L = [[.33, .33, .55], [.25, .26, .38], [.4, .24, .32]];
+  // nuit nuageuse (35 à 70 % de nuages ; 26/12, Raph : « on voit surtout un ciel étoilé ») : de vrais bancs de nuages, éclairés par la lune, qui dérivent dans
+  // tout le haut du ciel, avec des trouées où l'on voit les étoiles ; dessinés deux fois, décalés d'une largeur, pour tourner en boucle sans saut
+  function bancsNuit(R, w, h, gid) {
+    var n = Math.max(3, Math.round(w / 205)), pas = w / n, a = '', i, j;
+    for (i = 0; i < n; i++) {
+      var x = (i + R.u(.3, .7)) * pas, y = h * [.08, .3, .14, .4, .2][i % 5] + R.u(-10, 10), l = pas * R.u(.5, .7), k = w > W ? 1 : .72, b = '', c = '';
+      // corps d'une seule teinte (base plate), puis quelques bosses plus claires en haut, du côté de la lune
+      b += '<ellipse cx="' + f0(x) + '" cy="' + f0(y + 16 * k) + '" rx="' + f0(l * 1.12) + '" ry="' + f0(17 * k) + '"/>';
+      for (j = 0; j < 7; j++) { var u = (j + R.u(-.3, .3)) / 6 * 2 - 1, r = (20 + 26 * (1 - u * u)) * R.u(.75, 1.2) * k, yy = y + 8 * k - r * .45;
+        b += '<ellipse cx="' + f0(x + u * l * .85) + '" cy="' + f0(yy) + '" rx="' + f0(r * 1.35) + '" ry="' + f0(r) + '"/>';
+        if (j % 2) c += '<ellipse cx="' + f0(x + u * l * .85 - r * .2) + '" cy="' + f0(yy - r * .35) + '" rx="' + f0(r * .9) + '" ry="' + f0(r * .5) + '"/>'; }
+      b = '<g fill="#3A4A76">' + b + '</g><g fill="#5A6C9E" opacity=".6">' + c + '</g>';
+      [0, -w].forEach(function (dx) { a += '<g filter="url(#' + gid + 'bn)" opacity="' + f2(.84 + .08 * (i % 2)) + '"' + (dx ? ' transform="translate(' + dx + ' 0)"' : '') + '>' + b + '</g>'; });
+    }
+    return '<g class="nu-eclaircies"' + (w !== W ? ' style="--cw:' + w + 'px;animation-duration:' + Math.round(VIT.eclaircies * w / W) + 's"' : '') + '>' + a + '</g>';
+  }
   function cielBeau(kind, lum, w, h, gid, t) {
     var R = rng('beau' + kind), s = '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;display:block"><defs>', d = '', i;
     var hp = QSV.get('cielh'); t = hp != null && hp !== '' && !isNaN(+hp) ? Math.max(0, Math.min(1, +hp)) : (t == null || isNaN(t) ? .5 : Math.max(0, Math.min(1, t)));
@@ -236,12 +252,13 @@
     var vb = aube ? 1 : g / .85;
     s += stops(gid + 'tx', [[0, '#031033', .3], [.35, '#031033', .12], [.52, '#031033', f2(.06 + .16 * vb)], [.8, '#031033', f2(.06 + .22 * vb)], [.9, '#031033', 0]]);
     d += '<rect width="' + w + '" height="' + h + '" fill="url(#' + gid + 'c)"/>';
-    if (nuit) d += etoiles(R, w, h, Math.round(52 * w / W));
+    if (nuit) d += etoiles(R, w, h, Math.round((kind === 'eclaircies' ? 30 : 52) * w / W));
     else d += '<ellipse cx="' + f0(hx) + '" cy="' + f0(hy) + '" rx="' + f0(hr) + '" ry="' + f0(hr * .8) + '" fill="url(#' + gid + 'h)"/>';
     // cumulus : aucun par beau temps ; 2 par temps peu nuageux, 3 en éclaircies
-    var n = kind === 'passages' ? 2 : kind === 'eclaircies' ? 3 : 0, P = w > W ? CU_L : CU_M, k = w > W ? 1 : w / W, amas = '';
+    var bancs = nuit && kind === 'eclaircies', n = kind === 'passages' ? 2 : kind === 'eclaircies' && !bancs ? 3 : 0, P = w > W ? CU_L : CU_M, k = w > W ? 1 : w / W, amas = '';
     for (i = 0; i < n; i++) amas += cumulus(R, gid, P[i][0] * w, P[i][1] * h, P[i][2] * k * (nuit ? .9 : 1), i);
     var nu = amas ? '<g class="nu-flotte" opacity="' + (nuit ? .75 : .96) + '">' + amas + '</g>' : '';
+    if (bancs) { s += '<filter id="' + gid + 'bn" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="9"/></filter>'; d += bancsNuit(R, w, h, gid); }   // sous le voile : le texte reste lisible
     return s + '</defs>' + d + '<rect width="' + w + '" height="' + h + '" fill="url(#' + gid + 'tx)"/>' + nu + '</svg>';
   }
 
@@ -538,9 +555,10 @@
   function gout(xs) { return xs.map(function (x) { return '<path d="M' + x + ' 17.6l-1.2 3" stroke="#9CC8FF" stroke-width="1.9" stroke-linecap="round"/>'; }).join(''); }
   function floc(xs) { return xs.map(function (x) { return '<g stroke="#fff" stroke-width="1.3" stroke-linecap="round"><path d="M' + x + ' 17.3v3.6M' + +(x - 1.6).toFixed(1) + ' 18.2l3.2 1.8M' + +(x - 1.6).toFixed(1) + ' 20l3.2-1.8"/></g>'; }).join(''); }
   function nb(extra, astre) {
-    var lune = astre === 'lune' ? '<path d="M10.6 4.2A4.2 4.2 0 0 1 5 9.8a4.2 4.2 0 1 0 5.6-5.6z" fill="#F4ECD3"/>' : '';
+    // la nuit (26/12, Raph) : la lune était entièrement cachée derrière le nuage ; plus grande, en haut à gauche, et nuage un peu réduit devant elle
+    if (astre === 'lune') return svg24(52, '<path transform="translate(-.6 -2.2) scale(.64)" d="M19 14.8A7.6 7.6 0 0 1 9.2 5a7.6 7.6 0 1 0 9.8 9.8z" fill="#F4ECD3"/><g transform="translate(2.8 3.2) scale(.86)">' + NUAGE + '</g>' + (extra || ''));
     var sol = astre === 'soleil' ? '<circle cx="8" cy="8" r="3.6" fill="' + AM + '"/><g stroke="' + AM + '" stroke-width="1.5" stroke-linecap="round"><path d="M8 1.8v1.5M1.8 8h1.5M3.6 3.6l1 1M12.4 3.6l-1 1"/></g>' : '';
-    return svg24(52, sol + lune + NUAGE + (extra || ''));
+    return svg24(52, sol + NUAGE + (extra || ''));
   }
   function picto(kind, lum) {
     kind = okKind(kind); lum = okLum(lum);
