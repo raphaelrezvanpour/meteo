@@ -5844,13 +5844,13 @@ function Evol({ D8, c }) {
       <p class="ev-n">${run ? `Comparé à la prévision calculée avec le modèle de ${hr}${NB}h UTC.` : `Comparé à ce que tu as vu ici le ${p.j} ${p.d} à ${p.h}${NB}h, sur cet appareil.`} Seuls les écarts nets sont signalés.</p></div>`}
   </div>`; }
 /* ---------- prochains jours, version compacte : une ligne par jour, le détail s'ouvre au toucher (vote des habitués, demande de Raph du 26/12) ---------- */
-// colonnes (Raph, 26/12) : jour, picto, températures (mini, barre, maxi), pluie ou neige, rafales : la pluie sépare deux séries de chiffres qui se ressemblent
-function Comp7({ D8, T, jour, id }) { const [o, setO] = useState(-1), t9 = T.filter(x => x.t).map(x => x.t), lo = Math.min(...[...D8, ...t9].map(d => d.lo)), hi = Math.max(...[...D8, ...t9].map(d => d.hi)), Q = v => (v - lo) / Math.max(1, hi - lo) * 100;
+// colonnes (Raph, 26/12) : jour, picto, températures (mini, maxi), pluie ou neige, rafales : la pluie sépare deux séries de chiffres qui se ressemblent
+function Comp7({ D8, T, jour, id }) { const [o, setO] = useState(-1);
   const dm = paris(Date.now() + 864e5).k, we = p => /^(sam|dim)/i.test(p.j) ? ' we' : '', jr = p => html`<b>${p.k === dm ? 'Demain' : `${MAJ(p.j.slice(0, 3))}. ${p.d}`}</b>`;
   const eau = (R, N) => { const m = R + N, k = m >= 10 ? ' k3' : m >= 3 ? ' k2' : ''; return m < .2 ? html`<span class="c7p">Sec</span>` : N >= R ? html`<span class=${'c7p ne' + k}>${FLK7}${cu(m)}${NB}mm</span>` : html`<span class=${'c7p on' + k}>${cu(m)}${NB}mm</span>`; };
-  const temp = (a, b) => { const w = Math.max(9, Q(b) - Q(a)), x = Math.min(Q(a), 100 - w); return html`<span class="c7n">${fr(a)}°</span><span class="c7b" aria-hidden="true"><i style=${`left:${x.toFixed(0)}%;width:${w.toFixed(0)}%;background:linear-gradient(90deg,${ech7(ECF, a)},${ech7(ECF, b)})`}/></span><b class="c7x">${fr(b)}°</b>`; };
+  const temp = (a, b) => html`<span class="c7n">${fr(a)}°</span><b class="c7x">${fr(b)}°</b>`;
   const ligne = (p, f, im, a, b, R, N, g) => html`<span class="c7d">${jr(p)}<small><i style=${`background:${f[0]}`}/>${MAJ(f[1])}</small></span><${Ic} n=${im} s=${36}/>${temp(a, b)}${eau(R, N)}<span class=${'c7g' + (g >= 70 ? ' g2' : g >= 50 ? ' g1' : '')}>${g ?? '–'}</span>`;
-  return html`<div class="c7"><div class="c7l c7h" aria-hidden="true"><span/><span/><span>Min.</span><span/><span>Max.</span><span>Pluie,<br/>neige</span><span>Rafales<br/>km/h</span><span/></div>
+  return html`<div class="c7"><div class="c7l c7h" aria-hidden="true"><span/><span/><span>Min.</span><span>Max.</span><span>Pluie,<br/>neige</span><span>Rafales<br/>km/h</span><span/></div>
     ${D8.map((d, i) => { const on = o === i; return html`<div class=${'c7j' + (on ? ' on' : '') + we(d.p)}><button type="button" class="c7l" aria-expanded=${on} aria-controls=${id + 'c' + i} onClick=${() => setO(on ? -1 : i)}>${ligne(d.p, FIA(d), d.im, d.lo, d.hi, d.rn || 0, d.sn || 0, d.g)}<span class="c7v">${CHV}</span></button>
       ${on && html`<div class="c7o" id=${id + 'c' + i}>${jour(d, i)}</div>`}</div>`; })}
     ${T.map(({ p, t }) => t && html`<div class=${'c7j' + we(p)}><div class="c7l">${ligne(p, ['#D9653B', 'tendance'], t.im, t.lo, t.hi, t.ne ? 0 : t.R || 0, t.ne ? t.R || 0 : 0)}<span/></div></div>`)}</div>`; }

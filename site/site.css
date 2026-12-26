@@ -3046,20 +3046,19 @@ body.mv-o{overflow:hidden}
 
 /* prochains jours : version compacte (c7) et carte de vote (v7) */
 .c7{border:1px solid #E6E2DA;border-radius:14px;background:#fff;overflow:hidden}
-.c7l{display:grid;grid-template-columns:minmax(68px,.6fr) 36px 29px minmax(20px,1.6fr) 32px minmax(60px,.7fr) 34px 13px;align-items:center;gap:0 2px;width:100%;padding:6px 10px;border:0;background:none;font:inherit;color:#13224A;text-align:center;box-sizing:border-box;min-height:56px}
+.c7l{display:grid;grid-template-columns:minmax(70px,1.2fr) 38px minmax(30px,.7fr) minmax(33px,.7fr) minmax(62px,1.1fr) minmax(34px,.7fr) 13px;align-items:center;gap:0 2px;width:100%;padding:6px 10px;border:0;background:none;font:inherit;color:#13224A;text-align:center;box-sizing:border-box;min-height:56px}
 button.c7l{cursor:pointer}button.c7l:hover{background:#FAF8F4}button.c7l:focus-visible{outline:3px solid #3A86E4;outline-offset:-3px}
-.c7h{min-height:0;padding-top:8px;padding-bottom:6px;border-bottom:1px solid #ECE8E0;font-size:11.5px;line-height:1.2;color:#6B7385}.c7h>:nth-child(7){margin:0 -4px;font-size:11px;letter-spacing:-.02em}
+.c7h{min-height:0;padding-top:8px;padding-bottom:6px;border-bottom:1px solid #ECE8E0;font-size:11.5px;line-height:1.2;color:#6B7385}.c7h>:nth-child(6){margin:0 -4px;font-size:11px;letter-spacing:-.02em}
 .c7j+.c7j{border-top:1px solid #ECE8E0}.c7j.we>.c7l{background:#FBF7EE}.c7j.on>.c7l{background:#F3F0EA}
 .c7d{text-align:left;line-height:1.25}.c7d b{font-size:15.5px;font-weight:700;white-space:nowrap}.c7d small{display:flex;align-items:center;gap:5px;font-size:11.5px;color:#6B7385;white-space:nowrap}.c7d small i{width:7px;height:7px;border-radius:50%;flex:none}
-.c7n{font-size:15.5px;color:#5D6578}.c7x{font-size:17px;font-weight:800}.c7b{position:relative;height:8px;border-radius:4px;background:#ECE8E0}.c7b i{position:absolute;top:0;height:8px;border-radius:4px}
+.c7n{font-size:15.5px;color:#5D6578}.c7x{font-size:17px;font-weight:800}
 .c7p{justify-self:center;font-size:13px;line-height:1.2;letter-spacing:-.01em;color:#6B7385;white-space:nowrap}.c7p.on,.c7p.ne{padding:3px 5px;border-radius:7px;font-weight:700}.c7p .t7fk{position:static;display:inline-block;margin:0 2px 0 0}
 .c7p.on{color:#1F5FC4;background:#EDF4FE}.c7p.on.k2{background:#DBE8FC}.c7p.on.k3{background:#BFD7FA;color:#164A9C}.c7p.ne{color:#6A4BD8;background:#F3EFFF}.c7p.ne.k2{background:#E8E0FF}.c7p.ne.k3{background:#D9CCFF;color:#4A2FB0}
 .c7g{font-size:13.5px;color:#4A5468}.c7g{justify-self:center}.c7g.g1,.c7g.g2{color:#8F4300;background:#FFE0BD;border-radius:7px;padding:3px 5px;font-weight:700}.c7g.g2{color:#A3190D;background:#FBCFC9}
 .c7v{display:flex;color:#5D6578}.c7v svg{transition:transform .2s;margin:0 -2px}.c7j.on .c7v svg{transform:rotate(180deg)}
 .c7o .t7d{margin:0;border:0;border-radius:0}.c7o .t7jd{display:none}.c7o .t7jh{padding-top:2px;grid-template-columns:minmax(0,1fr) auto;align-items:start}.c7o .t7jx{grid-column:1;grid-row:1;margin:4px 0 0}.c7o .t7jsc{grid-column:2;grid-row:1;align-self:start}
-@media(max-width:374px){.c7l{grid-template-columns:minmax(68px,1.1fr) 36px 30px 32px minmax(62px,1fr) 34px 13px}.c7b,.c7h>:nth-child(4){display:none}}
 @media(max-width:345px){.c7l{grid-template-columns:minmax(66px,1fr) 30px 28px 30px 60px 30px 12px;gap:0 1px;padding-left:7px;padding-right:7px}.c7n,.c7x{font-size:15px;letter-spacing:-.03em}}
-@media(min-width:700px){.c7l{grid-template-columns:110px 48px 44px minmax(80px,1fr) 48px 110px 70px 18px;gap:0 14px;padding-left:18px;padding-right:18px}.c7h>:nth-child(7){margin:0}}
+@media(min-width:700px){.c7l{grid-template-columns:minmax(110px,1.4fr) 56px minmax(60px,.8fr) minmax(60px,.8fr) minmax(110px,1.2fr) minmax(70px,1fr) 18px;gap:0 10px;padding-left:18px;padding-right:18px}.c7h>:nth-child(6){margin:0}}
 @media(prefers-reduced-motion:reduce){.c7v svg{transition:none}}
 .v7{position:relative;margin:4px 0 12px;padding:13px 14px;border-radius:14px;background:#EAF1FD;border:1px solid #C9DCF8;color:#13224A}.v7t{margin:0;padding-right:28px;font-size:14px;line-height:1.4}.v7t b{display:block;font-size:16px;margin-bottom:2px}
 .v7b{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.v7b button{min-height:42px;padding:0 15px;border-radius:999px;font:inherit;font-size:14.5px;font-weight:700;cursor:pointer}.v7p{border:1px solid #13224A;background:#13224A;color:#fff}.v7s{border:1px solid #13224A;background:#fff;color:#13224A}.v7b .v7r{border:0;background:none;padding:0 4px;font-weight:600;text-decoration:underline;color:#13224A}
