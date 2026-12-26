@@ -1,0 +1,31 @@
+[   0.1 s] USGS 30 jours (M4,5+) : 485
+[   1.3 s] RéNaSS 30 jours : 496
+[   1.7 s] EMSC 30 jours (France et voisins, M2+) : 117
+[   1.9 s] EMSC 30 jours (Antilles) : 7
+[   2.0 s] EMSC 30 jours (La Réunion) : 1
+[   2.8 s] habitude : {'fait': '2026-12-11T23:33+00:00', 'm45_jour': 19.3, 'm6_an': 148.6, 'm7_an': 14.9, 'fr_m2_semaine': 4.6, 'fr_m3_an': 22.3, 'fr_src': 'RéNaSS'}
+[   2.8 s] année : {'jour': '2026-12-26', 'm6': 137, 'm7': 15, 'fr3': 13}
+[   3.6 s]   GVP champs des éruptions : ['Activity_ID', 'ContinuingEruption', 'EndDate', 'EndDateDay', 'EndDateMonth', 'EndDateYear', 'ExplosivityIndexMax', 'LatitudeDecimal', 'LongitudeDecimal', 'StartDate', 'StartDateDay', 'StartDateMonth', 'StartDateYear', 'VolcanoName', 'VolcanoNumber']
+[   3.7 s]   GVP éruptions : 2249 ; ContinuingEruption : {'True': 37, 'False': 2212}
+[   3.9 s]   GVP RSS : 14 éléments, 14 volcans reconnus, 0 nouveaux
+[   3.9 s] volcans (GVP) : 6
+[   5.0 s]   carte monde.webp 1860×765
+[   6.0 s]   carte monde_hd.webp 2800×1151
+[   6.9 s]   carte france.webp 1200×1151
+[  10.1 s]   carte france_hd.webp 2200×2110
+[  10.7 s]   carte antilles.webp 900×1348
+[  10.9 s]   carte reunion.webp 800×858
+[  11.1 s] EMSC 30 jours (Europe francophone, M2+) : 124
+[  11.2 s] EMSC 30 jours (Maroc, Algérie, Tunisie, M2.0+) : 100
+[  11.3 s] EMSC 30 jours (Antilles et Haïti, M2.0+) : 176
+[  11.5 s] EMSC 30 jours (La Réunion, Maurice, Mayotte, Comores, Madagascar, M2.0+) : 1
+[  11.6 s] EMSC 30 jours (Québec et est du Canada, M2.0+) : 3
+[  11.7 s] EMSC 30 jours (Afrique de l’Ouest et centrale, M3.0+) : 1
+[  11.9 s] EMSC 30 jours (Nouvelle-Calédonie, Vanuatu, Wallis-et-Futuna, M3.5+) : 47
+[  12.1 s] EMSC 30 jours (Polynésie française, M3.0+) : 0
+[  12.5 s] liste de la carte : 918 séismes (monde M4,5+ : 485 )
+[  12.8 s] USGS séismes M6+ de l’année : 137
+[  12.8 s] année : 137 séismes M6+ ; 146.8 d’habitude à cette date ; rang [19, 26]
+[  13.4 s] notables : 1697 cases
+[  13.5 s] detail.json : 105 ko ; état des sources : {'usgs': 'ok', 'renass': 'ok', 'emsc': 'ok', 'gvp': 'ok'}
+[  13.5 s] jour.json écrit ; titre : Le plus fort séisme du jour : magnitude 5,5 au large de l’Indonésie ; avertissements : []
