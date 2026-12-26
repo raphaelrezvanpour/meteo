@@ -3,10 +3,10 @@
 (function () {
   'use strict';
   var W = 390, MH = 84, PMH = 100, AM = '#F2A21C';
-  var KINDS = ['soleil', 'passages', 'eclaircies', 'averses', 'averses_neige', 'couvert', 'brouillard', 'pluie', 'orage', 'neige', 'mele'];
+  var KINDS = ['soleil', 'passages', 'voile', 'eclaircies', 'tres', 'averses', 'averses_neige', 'couvert', 'brouillard', 'pluie', 'orage', 'neige', 'mele'];
 
   // couverture nuageuse (0 = ciel bleu, 1 = tout gris)
-  var CL = { soleil: 0, passages: .17, eclaircies: .35, averses: .45, averses_neige: .45, couvert: .95, brouillard: .8, pluie: .85, orage: 1, neige: .85, mele: .9 };
+  var CL = { soleil: 0, passages: .17, voile: .25, eclaircies: .35, tres: .6, averses: .45, averses_neige: .45, couvert: .95, brouillard: .8, pluie: .85, orage: 1, neige: .85, mele: .9 };
   // secondes pour un tour de nuages
   var VIT = { soleil: 150, passages: 140, eclaircies: 130, averses: 95, averses_neige: 110, couvert: 210, brouillard: 260, pluie: 170, orage: 80, neige: 190, mele: 160 };
   // inclinaison (dx par dy), durée d'un cycle (s)
@@ -22,6 +22,9 @@
     // passages nuageux : ciel du beau temps, quelques petits nuages
     passages: pal(['#1A5CB2', '#4489D6', '#ACCDF0'], '#8FB0D7', '#5079AF', '#3B6596', '#FFFFFF', '#DAE9F7', ['#FFFFFF', '#F1F6FB', '#E1EAF4'], 7, [14, 28]),
     eclaircies: pal(['#2462B8', '#5A93D8', '#B2D0F0'], '#93B1D6', '#5A80B0', '#456B98', '#FFFFFF', '#DDEAF7', ['#FFFFFF', '#EEF3F9', '#D9E2EC'], 13, [18, 36]),
+    // soleil (ou ciel) voilé : bleu lavé ; très nuageux : bleu terne, entre les éclaircies et le couvert
+    voile: pal(['#3A74BC', '#6BA0D8', '#CBE2F5'], '#93B1D6', '#5A80B0', '#456B98', '#FFFFFF', '#DDEAF7', ['#FFFFFF', '#EEF3F9', '#D9E2EC'], 10, [18, 36]),
+    tres: pal(['#2F5C96', '#5A8AC0', '#C4D9EC'], '#869FBF', '#54749C', '#3F5C82', '#F4F7FA', '#D3DEEA', ['#DDE5EE', '#C4D0DE', '#A9B8CA'], 24, [22, 44]),
     couvert: pal(['#5C6775', '#7F8996', '#ABB3BE'], '#6F7A88', '#4F5A68', '#3C4654', '#E4E8ED', '#C7CDD4', ['#7C8796', '#959FAC', '#ACB4BF'], 34, [26, 52]),
     brouillard: pal(['#929BA6', '#B6BDC5', '#D5D9DE'], '#B9BFC7', '#A4ABB4', '#929AA4', '#EEF0F3', '#EEF1F4', ['#C2C8CF', '#CDD2D8', '#D8DCE0'], 10, [30, 56]),
     averses: pal(['#1456AE', '#3A80D4', '#A6CBF0'], '#8CAED7', '#4D79AE', '#386294', '#EEF3F8', '#C9D6E4', ['#FFFFFF', '#E9EEF5', '#8E9DB2'], 12, [24, 44]),
@@ -193,64 +196,65 @@
 
   // ---------- ciel du beau temps (choix de Raph, 16/12) : soleil, peu nuageux et éclaircies ----------
   // Azur réaliste (zénith profond, horizon lumineux derrière les massifs, halo du soleil) ; en fin d'après-midi, l'horizon se dore (le haut, derrière le texte, reste azur) ;
-  // par temps peu nuageux ou éclaircies seulement : quelques cumulus (base plate, dessous ombré) placés haut, dans la zone libre à droite de la température,
-  // jamais sur les massifs ni derrière le texte, qui flottent doucement sur place (pas de traversée de l'écran). Coucher et nuit claire de la même famille.
+  // les autres temps secs (peu nuageux, voilé, éclaircies, très nuageux) : nuages à plat ; le couvert garde son ciel d'origine (choix de Raph, 26/12), voir bancs(). Coucher et nuit de la même famille.
   // Essai : ?cielh=0..1 force la course du soleil (0 lever, 1 coucher) ; ?ciel=soleil-jour|passages-aube|… (DBG d'app.js) force le temps et le moment.
   var QSV = (function () { try { return new URLSearchParams(location.search); } catch (e) { return { get: function () { return null; } }; } })();
-  var BEAU = { soleil: 1, passages: 1, eclaircies: 1 };
+  var BEAU = { soleil: 1, passages: 1, voile: 1, eclaircies: 1, tres: 1 };
   // voile local derrière la phrase, par temps clair et gris (voir plus haut) : intensité par temps
   var VTX = { neige: .3, brouillard: .22, couvert: .18, pluie: .2, mele: .16, averses: .06, averses_neige: .06 };
   function beauOn(kind) { return !!BEAU[kind]; }
   function stops(id, arr) { return '<linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1">' + arr.map(function (s) { return '<stop offset="' + s[0] + '" stop-color="' + s[1] + '"' + (s[2] != null ? ' stop-opacity="' + s[2] + '"' : '') + '/>'; }).join('') + '</linearGradient>'; }
   function halo(id, col, op) { return '<radialGradient id="' + id + '"><stop offset="0" stop-color="' + col + '" stop-opacity="' + op + '"/><stop offset=".18" stop-color="' + col + '" stop-opacity="' + f2(op * .55) + '"/><stop offset=".45" stop-color="' + col + '" stop-opacity="' + f2(op * .18) + '"/><stop offset="1" stop-color="' + col + '" stop-opacity="0"/></radialGradient>'; }
   function etoiles(R, w, h, n) { var s = '', i; for (i = 0; i < n; i++) s += '<circle' + (i % 3 ? '' : ' class="sc"') + ' cx="' + f0(R.u(0, w)) + '" cy="' + f0(R.u(0, h * .62)) + '" r="' + R.c([.5, .7, .9, 1.1]) + '" fill="#fff" opacity="' + f2(R.u(.45, .95)) + '"/>'; return s; }
-  // un cumulus : dôme de bulles, base plate, dessus éclairé et dessous ombré (dégradé), bord net ; s = taille (1 ≈ 116 px de large)
-  function cumulus(R, gid, x, y, s, k) {
-    var id = gid + 'cu' + k, b = '', n = 5 + Math.floor(R() * 3), i;
-    for (i = 0; i < n; i++) { var u = i / (n - 1), cx = x + (u - .5) * 92 * s, r = (16 + 20 * Math.sin(Math.PI * u) + R.u(-3, 4)) * s; b += '<circle cx="' + f1(cx) + '" cy="' + f1(y - r * .55) + '" r="' + f1(r) + '"/>'; }
-    b += '<rect x="' + f1(x - 58 * s) + '" y="' + f1(y - 14 * s) + '" width="' + f1(116 * s) + '" height="' + f1(14 * s) + '" rx="' + f1(7 * s) + '"/>';
-    return '<clipPath id="' + id + 'k"><rect x="' + f1(x - 80 * s) + '" y="' + f1(y - 90 * s) + '" width="' + f1(160 * s) + '" height="' + f1(90 * s) + '"/></clipPath><g clip-path="url(#' + id + 'k)" fill="url(#' + gid + 'cg)">' + b + '</g>';
+  // nuages dessinés à plat, comme les montagnes (26/12, choix de Raph, style C) : une image par temps et par moment (outils/nuages_ciel.py, 1800 x 460, sans couture),
+  // qui défile lentement. or = part de doré en fin d'après-midi : les nuages du couchant se fondent par-dessus ceux du jour.
+  // Le jour, les nuages clairs s'estompent derrière la température et le libellé (à gauche), pour que le texte blanc reste lisible.
+  var DUREE = { passages: 260, voile: 340, eclaircies: 240, tres: 220 };
+  function bancs(kind, lum, w, or) {
+    var k = w > W ? 1 : .62, l = Math.round(1800 * k), ht = Math.round(460 * k), mk = lum === 'nuit' ? '' : w > W ? 'linear-gradient(90deg,rgba(0,0,0,.28),rgba(0,0,0,.28) 340px,#000 580px)' : 'linear-gradient(90deg,rgba(0,0,0,.32),rgba(0,0,0,.32) 62%,#000 92%)';
+    function b(m, op) { return '<div class="nn" style="--nl:' + l + 'px;animation-duration:' + DUREE[kind] + 's;position:absolute;left:0;top:0;width:calc(100% + ' + l + 'px);height:' + ht + 'px;background:url(\'img/nuages-' + kind + '-' + m + '.webp\') repeat-x 0 0/' + l + 'px ' + ht + 'px;opacity:' + op + '"></div>'; }
+    // enveloppe : .vm-fond>* (fondu d'arrivée, site.css) remplace l'animation des enfants directs
+    return '<div aria-hidden="true" style="position:absolute;inset:0;overflow:hidden;pointer-events:none' + (mk ? ';-webkit-mask-image:' + mk + ';mask-image:' + mk : '') + '">' + b(lum, 1) + (or > .02 ? b('aube', f2(or * .75)) : '') + '</div>' +
+      (lum === 'nuit' ? '' : '<div aria-hidden="true" style="position:absolute;left:0;right:0;top:0;height:84px;background:linear-gradient(rgba(3,16,51,.42),rgba(3,16,51,.36) 45%,rgba(3,16,51,0));pointer-events:none"></div>');   // menu lisible par-dessus les nuages clairs
   }
-  // places des cumulus (fractions de la largeur et de la hauteur du bandeau) : mobile, à droite de la température, sous l'étoile des favoris, au-dessus de la phrase ;
-  // grand écran, entre la température et la carte. [x, y de la base, taille]
-  var CU_M = [[.83, .47, .42], [.68, .39, .3], [.92, .33, .26]], CU_L = [[.33, .33, .55], [.25, .26, .38], [.4, .24, .32]];
-  // nuit nuageuse (35 à 70 % de nuages ; 26/12, Raph : « on voit surtout un ciel étoilé ») : nuages dessinés à plat, comme les montagnes (img/nuages-nuit.webp,
-  // outils/nuages_nuit.py, 1800 x 460, sans couture), qui défile lentement ; trouées où l'on voit les étoiles
-  function bancsNuit(w) {
-    var k = w > W ? 1 : .62, l = Math.round(1800 * k), ht = Math.round(460 * k);
-    return '<div aria-hidden="true" style="position:absolute;inset:0;overflow:hidden;pointer-events:none"><div class="nn" style="--nl:' + l + 'px;position:absolute;left:0;top:0;width:calc(100% + ' + l + 'px);height:' + ht + 'px;background:url(\'img/nuages-nuit.webp\') repeat-x 0 0/' + l + 'px ' + ht + 'px;opacity:1;pointer-events:none"></div></div>';   // enveloppe : .vm-fond>* (fondu d'arrivée, site.css) remplace l'animation des enfants directs
-  }
+  // couleurs du ciel propres aux temps ternes ou voilés (nuit, jour) ; les autres gardent l'azur
+  var CP = {
+    nuit: { voile: ['#0A1230', '#1A2A58', '#2C427B', '#3C5890'], tres: ['#0A1128', '#172345', '#283B69', '#364F80'] },
+    jour: { voile: ['#2C64AC', '#3F78BC', '#5A8EC8', '#B4D4F0', '#DCEBF8'], tres: ['#264F84', '#386AA3', '#507FB4', '#ACC9E4', '#D3E3F1'] }
+  };
+  var ETO = { soleil: 52, passages: 52, eclaircies: 30, voile: 18, tres: 12 };
   function cielBeau(kind, lum, w, h, gid, t) {
+    lum = cielLum(kind, lum);
     var R = rng('beau' + kind), s = '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;display:block"><defs>', d = '', i;
     var hp = QSV.get('cielh'); t = hp != null && hp !== '' && !isNaN(+hp) ? Math.max(0, Math.min(1, +hp)) : (t == null || isNaN(t) ? .5 : Math.max(0, Math.min(1, t)));
     var nuit = lum === 'nuit', aube = lum === 'aube';
     // doré de fin d'après-midi : de 0 à 1 entre 72 % et 94 % de la journée, plafonné (seul le bas du ciel se teinte, sous la phrase)
     var g = !nuit && !aube ? Math.max(0, Math.min(1, (t - .72) / .22)) * .85 : 0, m = function (a, b) { return mix(a, b, g); };
-    var C;
-    if (nuit) C = [[0, '#030A22'], [.5, '#0A1B47'], [.82, '#18326E'], [1, '#2B4A86']];
-    else if (aube) C = [[0, '#1B2A6A'], [.4, '#40418A'], [.7, '#7E4A86'], [.86, '#E3866E'], [1, '#FFC98A']];
+    var C, q = CP[lum] && CP[lum][kind], gris = kind === 'tres' ? .35 : kind === 'voile' ? .15 : 0;
+    if (nuit && q) C = [[0, q[0]], [.5, q[1]], [.82, q[2]], [1, q[3]]];
+    else if (q) C = [[0, q[0]], [.45, q[1]], [.74, m(q[2], '#6F86B8')], [.84, m(mix(q[2], q[3], .5), '#DC9F86')], [.92, m(q[3], '#EDB585')], [1, m(q[4], '#F7CF9A')]];
+    else if (nuit) C = [[0, '#030A22'], [.5, '#0A1B47'], [.82, '#18326E'], [1, '#2B4A86']];
+    else if (aube) C = [[0, '#1B2A6A'], [.4, '#40418A'], [.7, '#7E4A86'], [.86, '#E3866E'], [1, '#FFC98A']].map(function (x) { return [x[0], gris ? mix(x[1], '#77708C', gris) : x[1]]; });
     else C = [[0, '#0A46A6'], [.45, m('#1866CE', '#1A5FC0')], [.74, m('#2C7DDA', '#4F70B8')], [.84, m('#62A6EA', '#E59A78')], [.92, m('#A4D0F4', '#F8B978')], [1, m('#CFE9FC', '#FFD592')]];
     s += stops(gid + 'c', C);
     // halo : en haut à droite le jour (la lumière vient de là), bas sur l'horizon à l'aube et au coucher ; il descend vers l'horizon avec le doré
     var hx = w * .9, hy = h * .02, hc = '#FFF4D6', ho = .7, hr = w * .95;
     if (aube) { hx = w * .74; hy = h * .86; hc = '#FFD08A'; ho = .75; hr = w * .95; }
     else if (g > 0) { hx = w * (.9 - .12 * g); hy = h * (.02 + 1.06 * g); hc = mix('#FFF4D6', '#FFC27A', g); ho = .7; hr = w * (.95 - .4 * g); }   // le soleil descend : halo plus petit, posé sur l'horizon, sous la phrase
-    if (!nuit) s += halo(gid + 'h', hc, f2(ho));
-    s += stops(gid + 'cg', nuit ? [[0, '#3A4E80'], [1, '#1E2C52']] : aube ? [[0, '#FFE3CF'], [.6, '#E9A9A0'], [1, '#9F6F93']] : [[0, '#FFFFFF'], [.55, m('#F4F8FD', '#FFF1E2')], [1, m('#C9D9EC', '#D9C3B4')]]);
+    var gd = w > W, vx = w * (gd ? .38 : .72), vy = h * (gd ? .2 : .17), vo = kind === 'voile' && !aube && !g;   // ciel voilé : la lune ou le soleil se devine derrière les voiles
+    if (nuit) { hx = w * (gd ? .4 : .8); hy = h * .16; hc = '#A9BCEB'; ho = kind === 'soleil' ? 0 : kind === 'tres' ? .3 : .5; hr = gd ? 460 : 230; }
+    else if (kind === 'tres') ho *= .6;
+    if (vo) { hx = vx; hy = vy; hc = nuit ? '#E2E6F2' : '#FFF4D6'; ho = nuit ? .55 : .9; hr = gd ? 460 : 250; }
+    if (ho) s += halo(gid + 'h', hc, f2(ho));
     // voile léger en haut et derrière le texte seulement (lisibilité), rien sur le bas du ciel
     // en fin d'après-midi et au coucher, l'horizon s'éclaircit : le voile se renforce un peu derrière la phrase et la ligne du vent (jaune ≥ 3:1, blanc ≥ 4,5:1)
     var vb = aube ? 1 : g / .85;
     s += stops(gid + 'tx', [[0, '#031033', .3], [.35, '#031033', .12], [.52, '#031033', f2(.06 + .16 * vb)], [.8, '#031033', f2(.06 + .22 * vb)], [.9, '#031033', 0]]);
     d += '<rect width="' + w + '" height="' + h + '" fill="url(#' + gid + 'c)"/>';
-    if (nuit) d += etoiles(R, w, h, Math.round((kind === 'eclaircies' ? 30 : 52) * w / W));
-    else d += '<ellipse cx="' + f0(hx) + '" cy="' + f0(hy) + '" rx="' + f0(hr) + '" ry="' + f0(hr * .8) + '" fill="url(#' + gid + 'h)"/>';
-    // cumulus : aucun par beau temps ; 2 par temps peu nuageux, 3 en éclaircies
-    var bancs = nuit && kind === 'eclaircies', n = kind === 'passages' ? 2 : kind === 'eclaircies' && !bancs ? 3 : 0, P = w > W ? CU_L : CU_M, k = w > W ? 1 : w / W, amas = '';
-    for (i = 0; i < n; i++) amas += cumulus(R, gid, P[i][0] * w, P[i][1] * h, P[i][2] * k * (nuit ? .9 : 1), i);
-    var nu = amas ? '<g class="nu-flotte" opacity="' + (nuit ? .75 : .96) + '">' + amas + '</g>' : '';
-    if (bancs) {   // lueur de la lune derrière les nuages
-      s += halo(gid + 'h', '#A9BCEB', '.5'); d += '<ellipse cx="' + f0(w * (w > W ? .4 : .8)) + '" cy="' + f0(h * .16) + '" rx="' + f0(w > W ? 460 : 230) + '" ry="' + f0(w > W ? 330 : 200) + '" fill="url(#' + gid + 'h)"/>'; }
-    return s + '</defs>' + d + '<rect width="' + w + '" height="' + h + '" fill="url(#' + gid + 'tx)"/>' + nu + '</svg>' + (bancs ? bancsNuit(w) : '');
+    if (nuit) d += etoiles(R, w, h, Math.round(ETO[kind] * w / W));
+    if (ho) d += '<ellipse cx="' + f0(hx) + '" cy="' + f0(hy) + '" rx="' + f0(hr) + '" ry="' + f0(hr * (nuit ? .72 : .8)) + '" fill="url(#' + gid + 'h)"/>';
+    if (vo) { s += '<filter id="' + gid + 'fl" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3"/></filter>'; d += '<circle cx="' + f0(vx) + '" cy="' + f0(vy) + '" r="' + (gd ? 24 : 17) + '" fill="' + (nuit ? '#EFEAD8' : '#FFF6D8') + '" opacity=".88" filter="url(#' + gid + 'fl)"/>'; }
+    return s + '</defs>' + d + '<rect width="' + w + '" height="' + h + '" fill="url(#' + gid + 'tx)"/></svg>' + (DUREE[kind] ? bancs(kind, lum, w, g) : '');
   }
 
   // ---------- les massifs, bande fixe en bas (voile fondu dans leurs couleurs) ----------
@@ -562,6 +566,10 @@
       case 'passages': // soleil (ou lune) bien visible, petit nuage devant
         return svg24(52, (lum === 'nuit' ? '<path d="M15.6 12.4A6.4 6.4 0 0 1 7.6 4.4a6.4 6.4 0 1 0 8 8z" fill="#F4ECD3"/>' : '<circle cx="10" cy="9.6" r="4.2" fill="' + AM + '"/><g stroke="' + AM + '" stroke-width="1.6" stroke-linecap="round"><path d="M10 2.4v1.7M10 15.1v1.7M2.8 9.6h1.7M15.5 9.6h1.7M4.9 4.5l1.2 1.2M13.9 4.5l-1.2 1.2M4.9 14.7l1.2-1.2"/></g>') + '<path transform="translate(10.2 9.8) scale(.62)" d="M6.6 15.2a4 4 0 0 1-.3-8 5.4 5.4 0 0 1 10.2 1.4 3.3 3.3 0 0 1 .6 6.6z" fill="#F4F7FB"/>');
       case 'eclaircies': return nb('', astre);
+      case 'tres': return svg24(52, (lum === 'nuit' ? '<path transform="translate(-1 -2.6) scale(.56)" d="M19 14.8A7.6 7.6 0 0 1 9.2 5a7.6 7.6 0 1 0 9.8 9.8z" fill="#F4ECD3"/>' : '<circle cx="6.6" cy="6" r="3.2" fill="' + AM + '"/>') +   // deux nuages, l'astre dépasse à peine
+        '<path transform="translate(1.4 1)" d="M9 11.5a3.4 3.4 0 0 1 .2-6.8 4.6 4.6 0 0 1 8.6 1.2 2.8 2.8 0 0 1 .5 5.6z" fill="#C9D2DE"/><path transform="translate(1 1.4)" d="M5.6 18.2a4 4 0 0 1-.3-8 5.4 5.4 0 0 1 10.2 1.4 3.3 3.3 0 0 1 .6 6.6z" fill="#F4F7FB"/>');
+      case 'voile': return svg24(52, (lum === 'nuit' ? '<path transform="translate(1.6 -2)" d="M19 14.8A7.6 7.6 0 0 1 9.2 5a7.6 7.6 0 1 0 9.8 9.8z" fill="#F4ECD3" opacity=".9"/>' : '<circle cx="12" cy="9.5" r="5" fill="' + AM + '"/><g stroke="' + AM + '" stroke-width="1.7" stroke-linecap="round"><path d="M12 1.2v1.6M3.6 9.5H5M19 9.5h1.4M6 3.5l1.1 1.1M18 3.5l-1.1 1.1"/></g>') +   // l'astre derrière trois voiles
+        '<g stroke="#F4F7FB" stroke-width="1.9" stroke-linecap="round"><path d="M4 13h16M6.5 16.6h13M4.5 20.2h11"/></g>');
       case 'averses': return nb(gout([9.6, 14.2]), astre);
       case 'averses_neige': return nb(floc([10, 15]), astre);
       case 'pluie': return svg24(50, NUAGE + '<path d="M8.6 17.6l-1.2 3M12.8 17.6l-1.2 3M17 17.6l-1.2 3" stroke="#9CC8FF" stroke-width="1.9" stroke-linecap="round"/>');
@@ -622,7 +630,6 @@
     var k, o = '', nu = [], pf = [];
     for (k in VIT) { o += '.nu-' + k + '{animation:cv-nu ' + VIT[k] + 's linear infinite}'; nu.push('.nu-' + k); }
     o += '@keyframes cv-nu{from{transform:translateX(0)}to{transform:translateX(var(--cw,390px))}}';
-    o += '.nu-flotte{animation:cv-flotte 38s ease-in-out infinite alternate}@keyframes cv-flotte{from{transform:translateX(-7px)}to{transform:translateX(9px)}}'; nu.push('.nu-flotte');
     // pluie / neige : le déplacement d'un cycle = exactement le décalage entre deux rangées (sinon saut)
     for (k in VENT) {
       var dx = (60 * VENT[k][0]).toFixed(1), d = VENT[k][1], df = (k === 'neige' || k === 'averses_neige') ? d : 3.4;
@@ -672,10 +679,11 @@
   function kindOf(icon, cc) {
     switch (icon) {
       case 'soleil': case 'nuit': return 'soleil';
-      case 'passages': case 'nuitpassages': case 'voile': case 'nuitvoile': return 'passages';
+      case 'passages': case 'nuitpassages': return 'passages';
+      case 'voile': case 'nuitvoile': return 'voile';
       case 'eclaircies': return 'eclaircies';
       case 'nuitnuages': return 'eclaircies';
-      case 'tresnuageux': case 'nuittresnuageux': return 'couvert';
+      case 'tresnuageux': case 'nuittresnuageux': return 'tres';
       case 'nuages': return 'couvert';
       case 'pluie1': case 'pluie2': case 'pluie3': case 'bruine': case 'verglas': case 'bruinev': case 'gresil': return 'pluie';
       case 'averse': case 'nuitpluie': return 'averses';
