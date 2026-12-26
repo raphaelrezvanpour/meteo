@@ -1,0 +1,13 @@
+[   0.2 s] GFS-Wave : run 2026-12-26 06Z
+[  16.2 s]   41 échéances sur 41
+[  16.5 s] maintenant ≈ échéance 2 (26/12 12Z)
+[  17.4 s] côtes : belgique 1.7→3.1 m, manche 3.2→5.9 m, bretagne 3.4→7.2 m, gascogne 2.1→6.4 m, basque 2.1→6.3 m, lion 1.0→3.4 m, azur 1.1→3.5 m, corse 1.5→4.8 m, maghreb 1.9→4.7 m, maroc 1.4→2.6 m, senegal 1.6→1.9 m, guinee 0.7→1.4 m, gabon 1.4→1.5 m, quebec 3.8→5.5 m, guadeloupe 2.6→3.0 m, martinique 2.1→2.6 m, haiti 2.3→2.5 m, guyane 1.5→2.4 m, reunion 1.2→2.4 m, maurice 1.1→2.1 m, mayotte 1.3→1.5 m, caledonie 2.0→2.4 m, tahiti 1.9→1.9 m
+[  17.6 s] tempêtes : 10.5 m au large de l’Islande (lundi matin); 9.1 m en plein Atlantique (cette nuit); 8.9 m au large de l’Irlande (mercredi matin); 8.6 m au sud du Groenland (ce soir); 7.6 m au large des États-Unis (mardi matin); 7.5 m en mer de Norvège (lundi matin)
+[  17.7 s] spots : 117 sur 117
+[  95.1 s] carte atlmed 1600×1174, animation 39 images
+[ 107.0 s] carte indien 1200×1219, animation 20 images
+[ 117.7 s] carte pacifique 1500×892, animation 20 images
+[ 117.7 s] cartes : 4805 Ko au total
+[ 117.7 s] jour.json : 98 Ko · spots.json : 132 Ko · erreurs : aucune
+[ 117.7 s] une : Grosse mer en Bretagne : jusqu’à 7,2 m jeudi matin
+[ 117.7 s] fini
