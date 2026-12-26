@@ -1670,23 +1670,18 @@ body .navd .nd-p .nd-lg a{display:inline;white-space:nowrap;height:auto;padding:
 .t7maj .mj2{font-size:12px;color:#5D6578;white-space:nowrap}
 @media(max-width:600px){.t7tete{grid-template-columns:minmax(0,1fr) auto;column-gap:10px}.t7tete h2{grid-column:1;grid-row:1}.t7maj{grid-column:1;grid-row:2;line-height:1.2}.t7maj .mj2{font-size:11px}.t7tete>.t7gb,.t7tete>.fl-bt{grid-column:2;grid-row:1/3}}
 /* ce qui a changé dans la prévision (Evol, aperçu ?evol) : une ligne repliée sous le titre, dans le ton des cartes des jours */
-.ev{margin:10px 0 0;border:1px solid #E6E2DA;border-radius:11px;background:#FBF8F2;color:#13224A;overflow:hidden}
-.ev-b{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:9px 12px;border:0;background:none;font:inherit;font-size:13.5px;line-height:1.35;color:inherit;text-align:left;cursor:pointer}
-.ev-b:hover{background:#F5F1E8}.ev-b:focus-visible{outline:3px solid #3A86E4;outline-offset:-3px;border-radius:11px}
-.ev-t b{font-weight:700}.ev-m{font-weight:500;color:#5D6578}
-.ev-pt{display:inline-block;width:7px;height:7px;border-radius:50%;background:#E0811F;margin-right:7px;vertical-align:1px}
-.ev-v{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:700;color:#3E4B5A}.ev-v svg{transition:transform .25s}.ev.ouv .ev-v svg{transform:rotate(180deg)}
-.ev-l{border-top:1px solid #EEE9E0;background:#fff}
-.ev-r{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:baseline;gap:4px 10px;padding:8px 12px;border-bottom:1px solid #F1EDE5}
-.ev-j{font-size:13.5px;font-weight:800;white-space:nowrap}.ev-x{display:flex;flex-direction:column;gap:5px}
-.ev-c{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:13.5px}.ev-val{color:#3E4B5A}
-.ev-pl{display:inline-flex;align-items:center;gap:3px;padding:1px 8px 1px 6px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
-.evt-p{background:#E7F0FD;color:#1F6FD1}.evt-s{background:#F3EDDF;color:#86662A}.evt-c{background:#FFF0DF;color:#C0600F}.evt-f{background:#E3F3F5;color:#17788C}.evt-n{background:#EFEAFD;color:#6B4FD6}.evt-v{background:#ECEFF4;color:#3E4B5A}
-p.ev-n{margin:0;padding:8px 12px 9px;font-size:11.5px;color:#5D6578;background:#fff}
-.ev0{display:block;padding:9px 12px;font-size:13.5px;color:#3E4757;background:#F7F5F0}.ev0 .ev-pt{background:#2FA866}
-.vd-b7 .ev-b,.vd-b7 .ev-c,.vd-b7 .ev-j,.vd-b7 .ev0{font-size:14px}
-@media(max-width:600px){.ev-r{grid-template-columns:minmax(0,1fr);gap:3px}.ev-b{align-items:flex-start}.ev-v{padding-top:1px}}
-@media (prefers-reduced-motion:reduce){.ev-v svg{transition:none}}
+/* « Depuis ta visite » (27/12, design de Raph) */
+.ev{margin:10px 0 14px;border:1px solid #F8E3A9;border-radius:18px;background:#FFF7E0;color:#13224A;overflow:hidden}
+.ev-b{display:grid;grid-template-columns:36px minmax(0,1fr) 20px;align-items:center;gap:0 11px;width:100%;min-height:68px;padding:13px 16px 13px 14px;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.ev-b:focus-visible,.ev-r:focus-visible{outline:3px solid #3A86E4;outline-offset:-3px;border-radius:14px}
+.ev-i{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#FFEBB3;color:#8A4B0B}.ev-s{color:#13224A}
+.ev-h{display:block;font-size:13px;line-height:1.35;color:#5D6B86}.ev-h b{font-size:15px;font-weight:700;color:#13224A}.ev-p{display:block;margin-top:1px;font-size:14px;line-height:1.4}.ev-p b{font-weight:700}
+.ev-l{padding:0 16px 14px}.ev-r{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:60px;padding:11px 0;border:0;border-top:1px solid #EFE3C4;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.ev-j{display:block;font-size:14.5px;line-height:1.35}.ev-r small{display:block;margin-top:1px;font-size:13px;line-height:1.35;color:#5D6B86}
+.ev-v{flex:none;display:flex;align-items:baseline;gap:13px;font-size:14.5px;white-space:nowrap}.ev-v s{color:#5D6B86}.ev-v b{font-weight:700}
+.ev-n{margin:0;padding:3px 0 0;font-size:12.5px;color:#5D6B86}
+@media(hover:hover){.ev-b:hover{background:#FFF3D3}.ev-r:hover .ev-j{text-decoration:underline}}
+.t7vu{animation:t7vu 1.6s ease-out}@keyframes t7vu{0%,55%{box-shadow:0 0 0 3px #FFC85A}100%{box-shadow:0 0 0 3px rgba(255,200,90,0)}}
 .t7gb{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px 0 10px;border-radius:999px;border:1px solid #DCD6CB;background:#fff;font:inherit;font-size:13px;font-weight:700;color:#13224A;cursor:pointer}
 .t7gb:hover{background:#F7F5F0}.t7gb:focus-visible{outline:3px solid #3A86E4;outline-offset:2px}.t7gb.on{background:#13224A;border-color:#13224A;color:#fff}.t7gb svg{flex:none}
 /* le graphique des prochains jours : cases à cocher, panneaux superposés (axe des valeurs fixe à gauche, le temps défile) */
@@ -3012,7 +3007,7 @@ body.mv-o{overflow:hidden}
 .vm-lieu .ln-h1{flex:0 1 auto;min-width:0;margin:0;position:relative;font-size:inherit;line-height:1.2}
 .vm-lieu .ln{display:block!important;max-width:100%!important;min-width:0!important;height:auto!important;min-height:36px;margin:0!important;padding:0 1px 0 0!important;font-size:var(--nv,20px)!important;line-height:1.2;overflow:hidden!important}
 .vm-lieu .ln strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-bottom:.08em}
-.vm-lieu .lieu>.mu{flex:none;margin:0 0 0 9px}.vm-lieu .star{flex:none;display:grid;place-items:center;width:40px;height:40px;margin:0 -8px 0 auto!important;padding:0}
+.vm-lieu .lieu>.mu{flex:none;margin:0 0 0 9px;padding:4px 9px;border-radius:999px;font-size:12.5px;background:rgba(6,12,34,.34);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}.vm-lieu .star{flex:none;display:grid;place-items:center;width:40px;height:40px;margin:0 -8px 0 auto!important;padding:0}
 .vd-ciel .vm-lieu .star{margin:0 0 0 2px!important}
 
 /* 26/12 (Raph) : heure par heure un peu plus grand, rafales seules, flèches de défilement plates (grisées quand on est au bout), légende courte */
@@ -3027,14 +3022,27 @@ body.mv-o{overflow:hidden}
 /* min. et max. du jour, à droite de « Relevé à » */
 .vm-rl{display:flex;align-items:flex-start;gap:4px 16px}.vm-rl .vm-rel{min-width:0}.vm-jmm{margin:6px 0 0 auto;flex:none;font-size:12.5px;line-height:1.2;color:#E2E8F2;white-space:nowrap}.vm-jmm b{color:#fff;font-size:14px;font-weight:700}.vm-jmm span{margin-left:10px}
 .vd-ciel .vm-jmm{margin-left:8px;font-size:14px}.vd-ciel .vm-jmm b{font-size:16px}.vd-ciel .vm-rl+.vm-h1{margin-top:36px}
-/* trois repères sous le ciel (26/12, Raph) : vent et rafales, prochaine pluie, demain ; trois colonnes égales, centrées */
-.vm-bas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:15px 8px 0}
-.vm-bas p{display:block;min-width:0;margin:0;padding:0 4px!important;text-align:center;color:#13224A}.vm-bas p+p{border-left:1px solid #DFE3EA}
-.vm-bas .vb-t{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12.5px;line-height:1.3;color:#5D6578;white-space:nowrap}.vm-bas svg{flex:none;width:18px;height:18px;color:#2563D9}
-.vm-bas b{display:block;margin-top:3px;font-size:16px;line-height:1.3;font-weight:700;letter-spacing:-.01em;color:#13224A;white-space:nowrap}
-.vm-bas small{display:block;margin-top:1px;font-size:12px;line-height:1.3;font-weight:400;color:#5D6578;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:374px){.vm-bas{padding:14px 4px 0}.vm-bas p{padding:0 2px!important}.vm-bas b{font-size:15px}.vm-bas small{font-size:11.5px}}
-@media(max-width:340px){.vm-bas b{font-size:14px}.vm-bas .vb-t{gap:4px;font-size:12px}.vm-bas small{font-size:11px}}
+/* trois repères sous le ciel (27/12, Raph) : vent et rafales, pluie ou accalmie, demain ; trois boutons de même largeur, séparateurs fins */
+.vm-bas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:10px 8px 0}
+.vb{position:relative;display:block;min-width:0;min-height:44px;margin:0;padding:6px 3px;border:0;border-radius:12px;background:none;font:inherit;text-align:center;color:#13224A;cursor:pointer}
+.vb+.vb::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:1px;background:#DFE3EA}.vb:active{background:#EEF2F8}.vb:focus-visible{outline:3px solid #3A86E4;outline-offset:-3px}
+@media(hover:hover){.vb:hover{background:#F1F4F9}}
+.vb-t{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12.5px;line-height:1.3;color:#5D6578;white-space:nowrap}.vb svg{flex:none;width:18px;height:18px;color:#2563D9}
+.vb b{display:block;margin-top:3px;font-size:16px;line-height:1.3;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+.vb small{display:block;margin-top:1px;font-size:12px;line-height:1.3;color:#5D6578;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:374px){.vm-bas{padding:9px 4px 0}.vb{padding:6px 2px}.vb b{font-size:15px}.vb small{font-size:11.5px}}
+@media(max-width:340px){.vb b{font-size:14px}.vb-t{gap:4px;font-size:12px}.vb small{font-size:11px}}
+/* ordinateur : les mêmes repères, posés sur le ciel */
+.vb-l{max-width:520px;margin:28px 0 0 -12px;padding:0}.vb-l .vb{color:#fff;text-shadow:none;padding:8px 12px;text-align:left}.vb-l .vb-t{justify-content:flex-start;font-size:13.5px;color:#DCE5F3}.vb-l .vb svg{color:#DCE5F3;filter:none}.vb-l .vb b{font-size:19px}.vb-l .vb small{font-size:13.5px;color:#DCE5F3}
+.vb-l .vb+.vb::before{background:rgba(227,234,245,.3)}.vb-l .vb:hover,.vb-l .vb:active{background:rgba(255,255,255,.1)}
+.vm-phm.vm-vu{animation:vmvu 1.4s ease-out}@keyframes vmvu{0%,60%{box-shadow:0 0 0 3px #FFC85A}100%{box-shadow:0 0 0 3px rgba(255,200,90,0)}}
+.vm-vise{position:absolute;top:30px;bottom:0;border-radius:10px;background:rgba(58,134,228,.14);box-shadow:inset 0 0 0 1.5px rgba(58,134,228,.5);pointer-events:none;animation:vmvise 2.6s ease-out both}@keyframes vmvise{0%{opacity:0}12%,75%{opacity:1}100%{opacity:0}}
+.vm-hh,.vm-7 .t7d,.vm-7 .c7j{scroll-margin-top:76px}
+/* feuille Vent */
+.vd-r{margin:4px 0 12px;font-size:15px}.vd-t{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}.vd-t th{padding:6px 4px;font-size:12.5px;font-weight:500;color:#5D6578;text-align:left;border-bottom:1px solid #E3E7EF}.vd-t td{padding:9px 4px;border-bottom:1px solid #EEF1F6}
+.vd-t th:nth-child(n+3),.vd-t td:nth-child(n+3){text-align:right}.vd-t td:last-child{font-weight:700}.vd-t td.g1{color:#B4540A}.vd-t td.g2{color:#C22B1E}.vd-t tr.j td{border-top:2px solid #C9D3E6}.vd-t small{color:#5D6578}.vd-t svg{vertical-align:-2px;color:#5579AD}.vd-n{margin:10px 0 0;font-size:12.5px;color:#5D6578}
+/* résumé : une ligne blanche, une ligne jaune (trois lignes au plus sur un téléphone) */
+.vm-h2l>span{display:block;text-wrap:balance}.cielm .vm-h2l{font-size:clamp(20px,6.1vw,25px);line-height:1.18}.vd-ciel .vm-h2l{font-size:38px;line-height:1.14}
 @media(max-width:359px){.vm-hh .vm-sh{flex-wrap:nowrap}.vm-hh .vm-shr{gap:7px}.vm-hh .vm-fl,.vm-hh .vm-fl.vm-flm{width:29px;height:29px}.vm-hh .vm-sht h2{font-size:17px}}
 /* téléphone : 8 heures entières visibles (Raph, 26/12) */
 @media(max-width:900px){.vm-hh .vm-scr{--fd:16px}.vm-hh .vm-hr{font-size:12px;letter-spacing:-.01em}.vm-hh .vm-hr.on{font-size:11.5px;letter-spacing:-.02em}.vm-hh .vm-ic{height:33px}

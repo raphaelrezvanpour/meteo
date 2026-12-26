@@ -39,7 +39,7 @@ for (const [quand, attKN, attJq] of [['2026-12-18T16:05:00Z', '17 h', 'jusqu’�
   eq(k0, 0, `${quand} : la série commence à l'heure en cours`);
   // frise des cartes : même instant qu'avant (quart d'heure suivant), jours : même origine qu'avant (heure ronde la plus proche)
   const avT0 = run + Math.round((Math.round(MAINT / H) * H - run) / H) * H, avTNOW = Math.min(.75, Math.max(-.75, Math.ceil((MAINT - avT0) / 9e5 - .02) / 4));
-  eq(A.T0 + A.TNOW() * H, avT0 + avTNOW * H, `${quand} : la carte démarre au même instant qu'avant`); eq(A.J0(), avT0, `${quand} : origine des jours inchangée`);
+  eq(A.T0 + A.TNOW() * H, avT0 + avTNOW * H, `${quand} : la carte démarre au même instant qu'avant`); eq(A.J0(), Math.floor(MAINT / H) * H, `${quand} : les jours partent de l'heure en cours (27/12 : de 23 h 30 à minuit, demain sautait un jour)`);
   // colonnes : heures MH() à partir de k0, intervalles bout à bout (aucune heure sautée ni comptée deux fois)
   const ks = A.MH().filter(k => k >= k0); let trou = 0; for (let i = 1; i < ks.length && ks[i] < 99; i++) if (ks[i] !== ks[i - 1] + 1) trou++; eq(trou, 0, `${quand} : colonnes horaires sans trou`);
 }
@@ -66,7 +66,7 @@ if (fs.existsSync(F)) {
       vrai(typeof A.phrase(S, c, k0) === 'string', `${nom} : phrase du haut calculée`);
       if (id === 'grenoble') console.log(`  ${nom} : Maint. ${hp(A.ms(k0))}–${hp(A.ms(k0) + H)} pluie ${S.r[k0]} mm, temp. ${Vm.tt[k0].toFixed(2)} (${S.tt[k0].toFixed(2)} → ${S.tt[k0 + 1].toFixed(2)}), puis ${ks.slice(1, 4).map(k => hp(A.ms(k)) + ' ' + S.r[k] + ' mm').join(', ')}`);
       // jours : mêmes dates qu'avant (origine = heure ronde la plus proche)
-      eq(S.week[0].p.k, A.paris(Math.round(t / H) * H + 864e5).k, `${nom} : premier des prochains jours inchangé`);
+      eq(S.week[0].p.k, A.paris(t + 864e5).k, `${nom} : premier des prochains jours = demain`);
     }
   }
 } else console.log('(pas de previsions.json : essais synthétiques seuls)');
