@@ -1,0 +1,41 @@
+[    0 s] contours : 96 départements, 75 pays (Europe), 177 pays (monde)
+[    0 s] geo_fr.json : 96 contours, 139 Ko
+[    0 s] geo_europe.json : 69 contours, 132 Ko
+[    0 s] geo_monde.json : 177 contours, 141 Ko
+[    0 s] grille France, Belgique, Luxembourg, Suisse : 463 points
+[    0 s] état FWI au 2026-12-25 ; Open-Meteo : 2 jours passés + 8 à venir
+[    1 s] Open-Meteo : lot 1/11 (45 points)
+[    7 s] Open-Meteo : lot 2/11 (45 points)
+[   14 s] Open-Meteo : lot 3/11 (45 points)
+[   20 s] Open-Meteo : lot 4/11 (45 points)
+[   26 s] Open-Meteo : lot 5/11 (45 points)
+[   32 s] Open-Meteo : lot 6/11 (45 points)
+[   39 s] Open-Meteo : lot 7/11 (45 points)
+[   45 s] Open-Meteo : lot 8/11 (45 points)
+[   52 s] Open-Meteo : lot 9/11 (45 points)
+[   58 s] Open-Meteo : lot 10/11 (45 points)
+[   64 s] Open-Meteo : lot 11/11 (13 points)
+[   65 s] danger : aujourd’hui modéré au plus fort ( Pyrénées-Orientales ) ; dans 3 jours : modéré
+[  198 s] réseau 1 https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-20-viirs-c2/csv/J1_VIIRS_C2_Global_24h.cs HTTPSConnectionPool(host='firms.modaps.eosdis.nasa.gov', port=443): Max retries exceeded with url: /data/active_fire/noaa-20-viirs-c2/csv/J1_VIIRS_C2_Global_24h.csv (Caused by NewConnectionError("HTTPSConnection(host='firms.modaps.eosdis.nasa.gov', port=443): Failed to establish a new connection: [Errno 101] Network is unreachable"))
+[  342 s] réseau 2 https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-20-viirs-c2/csv/J1_VIIRS_C2_Global_24h.cs HTTPSConnectionPool(host='firms.modaps.eosdis.nasa.gov', port=443): Max retries exceeded with url: /data/active_fire/noaa-20-viirs-c2/csv/J1_VIIRS_C2_Global_24h.csv (Caused by NewConnectionError("HTTPSConnection(host='firms.modaps.eosdis.nasa.gov', port=443): Failed to establish a new connection: [Errno 101] Network is unreachable"))
+[  493 s] réseau 3 https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-20-viirs-c2/csv/J1_VIIRS_C2_Global_24h.cs HTTPSConnectionPool(host='firms.modaps.eosdis.nasa.gov', port=443): Max retries exceeded with url: /data/active_fire/noaa-20-viirs-c2/csv/J1_VIIRS_C2_Global_24h.csv (Caused by NewConnectionError("HTTPSConnection(host='firms.modaps.eosdis.nasa.gov', port=443): Failed to establish a new connection: [Errno 101] Network is unreachable"))
+[  517 s] FIRMS : rien pour J1_VIIRS_C2_Global_24h.csv None
+[  653 s] réseau 1 https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-21-viirs-c2/csv/J2_VIIRS_C2_Global_24h.cs HTTPSConnectionPool(host='firms.modaps.eosdis.nasa.gov', port=443): Max retries exceeded with url: /data/active_fire/noaa-21-viirs-c2/csv/J2_VIIRS_C2_Global_24h.csv (Caused by NewConnectionError("HTTPSConnection(host='firms.modaps.eosdis.nasa.gov', port=443): Failed to establish a new connection: [Errno 101] Network is unreachable"))
+[  796 s] réseau 2 https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-21-viirs-c2/csv/J2_VIIRS_C2_Global_24h.cs HTTPSConnectionPool(host='firms.modaps.eosdis.nasa.gov', port=443): Max retries exceeded with url: /data/active_fire/noaa-21-viirs-c2/csv/J2_VIIRS_C2_Global_24h.csv (Caused by NewConnectionError("HTTPSConnection(host='firms.modaps.eosdis.nasa.gov', port=443): Failed to establish a new connection: [Errno 101] Network is unreachable"))
+[  948 s] réseau 3 https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-21-viirs-c2/csv/J2_VIIRS_C2_Global_24h.cs HTTPSConnectionPool(host='firms.modaps.eosdis.nasa.gov', port=443): Max retries exceeded with url: /data/active_fire/noaa-21-viirs-c2/csv/J2_VIIRS_C2_Global_24h.csv (Caused by NewConnectionError("HTTPSConnection(host='firms.modaps.eosdis.nasa.gov', port=443): Failed to establish a new connection: [Errno 101] Network is unreachable"))
+[  972 s] FIRMS : rien pour J2_VIIRS_C2_Global_24h.csv None
+[ 1108 s] réseau 1 https://firms.modaps.eosdis.nasa.gov/data/active_fire/suomi-npp-viirs-c2/csv/SUOMI_VIIRS_C2_Global_2 HTTPSConnectionPool(host='firms.modaps.eosdis.nasa.gov', port=443): Max retries exceeded with url: /data/active_fire/suomi-npp-viirs-c2/csv/SUOMI_VIIRS_C2_Global_24h.csv (Caused by NewConnectionError("HTTPSConnection(host='firms.modaps.eosdis.nasa.gov', port=443): Failed to establish a new connection: [Errno 101] Network is unreachable"))
+[ 1251 s] réseau 2 https://firms.modaps.eosdis.nasa.gov/data/active_fire/suomi-npp-viirs-c2/csv/SUOMI_VIIRS_C2_Global_2 HTTPSConnectionPool(host='firms.modaps.eosdis.nasa.gov', port=443): Max retries exceeded with url: /data/active_fire/suomi-npp-viirs-c2/csv/SUOMI_VIIRS_C2_Global_24h.csv (Caused by NewConnectionError("HTTPSConnection(host='firms.modaps.eosdis.nasa.gov', port=443): Failed to establish a new connection: [Errno 101] Network is unreachable"))
+[ 1402 s] réseau 3 https://firms.modaps.eosdis.nasa.gov/data/active_fire/suomi-npp-viirs-c2/csv/SUOMI_VIIRS_C2_Global_2 HTTPSConnectionPool(host='firms.modaps.eosdis.nasa.gov', port=443): Max retries exceeded with url: /data/active_fire/suomi-npp-viirs-c2/csv/SUOMI_VIIRS_C2_Global_24h.csv (Caused by NewConnectionError("HTTPSConnection(host='firms.modaps.eosdis.nasa.gov', port=443): Failed to establish a new connection: [Errno 101] Network is unreachable"))
+[ 1426 s] FIRMS : rien pour SUOMI_VIIRS_C2_Global_24h.csv None
+[ 1426 s] FEUX ACTIFS : échec FIRMS : aucune détection récupérée
+Traceback (most recent call last):
+  File "/home/runner/work/meteo/meteo/outils/feux.py", line 755, in main
+    la, lo, frp, quand = firms(rapport)
+                         ^^^^^^^^^^^^^^
+  File "/home/runner/work/meteo/meteo/outils/feux.py", line 339, in firms
+    if not L: raise RuntimeError('FIRMS : aucune détection récupérée')
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: FIRMS : aucune détection récupérée
+[ 1460 s] EFFIS, champs : ['agriareas', 'area_ha', 'artifsurf', 'broadlea', 'centroid', 'commune', 'conifer', 'country', 'countryful', 'firedate', 'id', 'lastfiredate', 'lastupdate', 'mixed', 'noneu', 'otherlc', 'othernatlc', 'percna2k', 'province', 'scleroph', 'transit']
+[ 1460 s] jour.json écrit : 30 Ko
