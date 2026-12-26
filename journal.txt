@@ -1,0 +1,20 @@
+[   0.2 s] Kp 1 min : tranche commencée, on garde 1.33 (fin de la tranche précédente) au lieu de 0.33
+[   0.2 s] Kp : maintenant 1.33 | observés 59 | prévus 17
+[   0.2 s] plasma : https://services.swpc.noaa.gov/products/solar-wind/plasma-1-day.json : HTTP 404
+[   0.3 s] mag : https://services.swpc.noaa.gov/products/solar-wind/mag-1-day.json : HTTP 404
+[   0.6 s] vent solaire : 455.0 km/s, Bz -0.6
+[   0.7 s] éruptions M/X sur 7 jours : 0
+[  18.7 s] CME : https://kauai.ccmc.gsfc.nasa.gov/DONKI/WS/get/CME?startDate=2026-12-19&endDate=2026-12-26 : ConnectionError(MaxRetryError('HTTPSConnectionPool(host=\'kauai.ccmc
+[  19.7 s] CME sur 7 jours : 42 | vers la Terre : 2
+[  21.4 s]   carte nord.webp 760×760 34 Ko
+[  27.5 s]   carte nord_hd.webp 2800×2800 168 Ko
+[  27.9 s]   carte nord_2026122611.webp 760×760 28 Ko
+[  28.3 s]   carte sud.webp 760×760 16 Ko
+[  34.3 s]   carte sud_hd.webp 2800×2800 78 Ko
+[  34.7 s]   carte sud_2026122611.webp 760×760 14 Ko
+[  34.7 s] bord de l’ovale au-dessus de l’Europe : None
+[  35.0 s] ce soir : [('nord', 'nulle', 84.0), ('bretagne', 'nulle', 95.0), ('centre', 'nulle', 88.0), ('sud', 'nulle', 54.0)]
+[  35.0 s] historique Kp : cache du 2026-12-25T22:56Z
+[  35.0 s] historique : 45 jours de tempête en 2026 | rang 59
+[  35.1 s] une : Tempête magnétique faible attendue samedi 26 décembre | Kp 24 h 3.67 | Amérique Québec | Europe None
+[  35.1 s] jour.json écrit : « Tempête magnétique faible attendue samedi 26 décembre » ; dossier 683 Ko ; sources : {'kp': 'ok', 'kp_1min': 'ok', 'vent_solaire': 'ok', 'echelles': 'ok', 'alertes': 'ok', 'eruptions': 'ok', 'cme': 'ok', 'ovation': 'ok', 'nuages': 'ok', 'historique_kp': 'ok', 'cycle_solaire': 'ok'}
