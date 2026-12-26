@@ -1938,6 +1938,7 @@ function commune(o) { if (Array.isArray(o)) o = lieu(o, 'c'); const v0 = enVille
       if (k === 'rp' && D.jours.tp && D.jours.tp.length === D.villes.length) { const r = Array.from({ length: np }, (_, h) => DEC2.rp(b(p + h))), t = D.jours.tp[D.jours.tp.length - 1];
         if (t && r.slice(0, -1).every(v => v != null)) { const u = [t[0]]; for (let h = 1; h < np; h++) u.push(u[h - 1] + r[h - 1]); D.jours.tp[D.jours.tp.length - 1] = u; } }
       p += np; } }
+    if (D.communes.tj) q.tj = [b(p), b(p + 1)].map(x => x == null || x >= 255 ? null : DEC.t(x));   // extrêmes du jour déjà passés (jour_passe.py)
     const v = { n: f.n, id: o.id, i: D.villes.length - 1, lo: f.lo, la: f.la, x: (f.lo + 12.6) * 64 / 1440, y: (Y1 - my(f.la)) * 64 / 900, cp: f.dep, com: { k: f.k, n: f.n, id: f.id, dep: f.dep, la: f.la, lo: f.lo, ty: f.ty, z: f.z, ...(f.h ? { h: 1, par: f.par, src: f.src, hd: f.hd } : {}) } }; V.push(v); return v; }); }
 const DEJA = () => { try { return JSON.parse(localStorage.getItem('embellie-communes')) || {}; } catch { return {}; } }, retiens = v => { if (!v.com) return; const o = DEJA(); o[v.id] = v.com; try { localStorage.setItem('embellie-communes', JSON.stringify(o)); } catch {} };
 
@@ -2407,11 +2408,15 @@ const tNow = S => { const x = (Date.now() - ms(0)) / 36e5, k = cl(Math.floor(x),
 const KN = () => T0 == null ? 0 : cl(Math.floor((Date.now() - ms(0)) / 36e5), 0, N - 1);
 // vue de S pour la colonne « Maint. » (heure k0 = KN()) : pluie, rafales, picto, risque, nuages restent ceux de l'heure k0 ; température, ressenti, vent moyen
 // et humidité sont ceux du moment, interpolés entre ms(k0) et ms(k0 + 1) (comme tNow) ; direction du vent : celle de l'heure ronde la plus proche. Copie : seule la case k0 change.
-// température la plus basse et la plus haute de la journée (heure de Paris, de minuit à minuit), en haut à droite du ciel (Raph, 26/12) : heures passées de la
-// série AROME, heures à venir (recalées sur les relevés), et la température affichée en ce moment, pour que Min. et Max. ne la contredisent jamais
-// S0.tj : [min, max] des heures d'aujourd'hui que la série n'a plus (gardées par la collecte d'une publication à l'autre) ; tant qu'il manque, rien n'est affiché
-const mmJour = (c, S0, S, k0) => { if (!S0.tj) return null; const q = D.villes[c.i], j = P(k0).k, L = [S.tt[k0]]; for (let k = k0 + 1; k < N && P(k).k === j; k++) if (S0.tt[k] != null) L.push(S0.tt[k]);
-  for (let k = k0 - 1; k >= 1 - OFF && P(k).k === j; k--) { const v = k >= 0 ? S0.tt[k] : q.t[OFF - 1 + k]; if (v != null) L.push(v); }
+// Min. et Max. de la journée (de minuit à minuit, heure de Paris), à droite de « Relevé à » (Raph, 26/12). Heures passées : mesurées, quand la station sur place
+// (celle de l'en-tête) les donne (stmod.json, jm) ; sinon celles de nos prévisions, que la collecte garde d'une publication à l'autre (jour_passe.py : q.tj, date
+// communes.tj) avec celles de la série. Heures à venir : la prévision recalée. Et toujours la température affichée en ce moment, pour ne jamais la contredire.
+// S'il manque des heures depuis minuit : null, rien n'est affiché (jamais un « Max. » du soir sans l'après-midi).
+const mmJour = (c, S0, S, k0) => { const q = D.villes[c.i], j = P(k0).k, auj = isoP(Date.now()), L = [S.tt[k0]], m = (v => v && v[4])(S0.rec && S0.rec.o.s ? smDe(S0.rec.o.s) : null), st = m && SM.jm === auj ? m : null;
+  for (let k = k0 + 1; k < N && P(k).k === j; k++) L.push(S0.tt[k]);
+  const t0 = st ? Date.parse(st[2]) : -1; if (st) L.push(st[0], st[1]);
+  let k = k0 - 1; for (; k >= 1 - OFF && P(k).k === j && ms(k) > t0; k--) L.push(k >= 0 ? S0.tt[k] : q.t[OFF - 1 + k]);
+  if (!st && k < 1 - OFF && P(k).k === j) { if (!(D.communes && D.communes.tj === auj && q.tj && q.tj[0] != null && q.tj[1] != null)) return null; L.push(q.tj[0], q.tj[1]); }
   if (S0.rec && S0.rec.o.m <= 45) L.push(S0.rec.o.tr ? tNow(S0) : S0.rec.o.t); const V = L.filter(v => v != null && isFinite(v)); return V.length ? [Math.round(Math.min(...V)), Math.round(Math.max(...V))] : null; };
 const vueMaint = (S, k0) => { const f = (Date.now() - ms(k0)) / 36e5; if (!(f > 0) || k0 + 1 >= N) return S;
   const x = Math.min(1, f), V = { ...S }, I = (n, r) => { const a = S[n]; if (!a || a[k0] == null || a[k0 + 1] == null) return; const b = a.slice(), v = a[k0] + (a[k0 + 1] - a[k0]) * x; b[k0] = r ? Math.round(v) : v; V[n] = b; };
@@ -2437,7 +2442,7 @@ const recal = c => { if (!OBS || !SM) return null; const z = zde(c), now = MAINT
   if (L.length >= 3) { const t = [...L].sort((a, b) => a.e - b.e), W = sum(L.map(x => x.w)); let q = 0, med = t[0].e; for (const x of t) { q += x.w; if (q >= W / 2) { med = x.e; break; } } L = L.filter(x => Math.abs(x.e - med) <= 3); }
   const W = sum(L.map(x => x.w)), b = L.reduce((a, x) => x.w > a.w ? x : a), m = Math.max(0, Math.round(b.ag / 6e4));   // b : la station qui compte le plus (nommée sur la page)
   // l'écart mesuré vieillit comme la correction des heures suivantes (÷e toutes les 5 h) : un relevé de 2 h n'en garde que ~73 % (après 30 min de grâce)
-  return { m, q: b.s[5], t: b.s[4], d: sum(L.map(x => x.w * x.e * Math.exp(-Math.max(0, x.ag - 18e5) / 18e6))) / W, tr: 1, k: L.length, sp, L: L.map(x => ({ n: lieuSt(joli(x.s[0])), z: x.s[3], m: Math.max(0, Math.round(x.ag / 6e4)) })), z: b.s[3], n: lieuSt(joli(b.s[0])), il: m < 60 ? `${m}${NB}min` : `${Math.floor(m / 60)}${NB}h${m % 60 ? NB + String(m % 60).padStart(2, '0') : ''}` }; };
+  return { m, q: b.s[5], t: b.s[4], d: sum(L.map(x => x.w * x.e * Math.exp(-Math.max(0, x.ag - 18e5) / 18e6))) / W, tr: 1, k: L.length, sp, s: sp ? b.s : null, L: L.map(x => ({ n: lieuSt(joli(x.s[0])), z: x.s[3], m: Math.max(0, Math.round(x.ag / 6e4)) })), z: b.s[3], n: lieuSt(joli(b.s[0])), il: m < 60 ? `${m}${NB}min` : `${Math.floor(m / 60)}${NB}h${m % 60 ? NB + String(m % 60).padStart(2, '0') : ''}` }; };
 /* lever et coucher du soleil (calcul astronomique simple, à la minute près) */
 const HMN = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }), hmn = ms => HMN.format(ms).replace(':00', NB + 'h').replace(':', NB + 'h' + NB);
 const soleil = (c, dj = 0) => { const d = new Date(Date.now() + dj * 864e5), j0 = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()), n = Math.round((j0 - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5), g = 2 * Math.PI / 365 * (n - 1),

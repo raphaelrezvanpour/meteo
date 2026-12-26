@@ -5,6 +5,7 @@ import numpy as np, requests, eccodes as ec
 from scipy.ndimage import map_coordinates, gaussian_filter, distance_transform_edt
 from PIL import Image
 import cv2
+import jour_passe
 
 BASE = ['https://files.data.gouv.fr/meteofrance-pnt/pnt', 'https://meteofrance-pnt.s3.rbx.io.cloud.ovh.net/pnt']
 OUT, TMP = 'sortie', 'grib'; os.makedirs(OUT, exist_ok=True); os.makedirs(TMP, exist_ok=True)
@@ -543,6 +544,7 @@ def four_villes(nV):
         return o
     except Exception as e: print('fourchettes des villes indisponibles :', repr(e)[:150], flush=True); return None
 RELIEF = None
+TJ = (None, None)   # Min. et Max. du jour : (date, extrêmes des heures d'aujourd'hui antérieures à cette prévision), voir jour_passe.py
 def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
     t0 = time.time(); nC = len(CO)
     for dos, a, b, L in [('c', nV, nV + nC, CO), ('s', nV + nC, nV + nC + len(SO), SO)]:
@@ -624,7 +626,8 @@ def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
         if TT is not None and dos == 's': TT['t'] = TT['t'] + .0065 * (zm - ze); TT['o'] = np.where(TT['o'] > -39.9, TT['o'] + .0065 * (zm - ze), -40.)
         if os.environ.get('PLUIE_METHODE', '').strip().lower() not in ('ancienne', 'old', '0'):   # garde-fous à l'altitude du lieu (modeles.part_neige) : pas de pluie à -5 °C, pas de neige à +8 °C
             H['n'] = np.where(H['t'] <= -5, H['r'], np.where(H['t'] >= 8, 0., H['n']))
-        X = np.hstack([octet(k, H[k]) for k in CC] + ([octet(k, J[k]) for k in JC] if J else []) + ([octet({'t': 'tt', 'o': 'tt', 'p': 'tq', 'q': 'tq', 's': 'ts'}[k], TT[k]) for k in TC] if TT else []) + [octet2(k, H2[k]) for k in CC2] + ([octet2(k, J2[k]) for k in JC2] if J2 else [])); dep = np.array([c[2] if dos == 'c' else c[5] for c in L]); n = 0
+        X = np.hstack([octet(k, H[k]) for k in CC] + ([octet(k, J[k]) for k in JC] if J else []) + ([octet({'t': 'tt', 'o': 'tt', 'p': 'tq', 'q': 'tq', 's': 'ts'}[k], TT[k]) for k in TC] if TT else []) + [octet2(k, H2[k]) for k in CC2] + ([octet2(k, J2[k]) for k in JC2] if J2 else []) + ([jour_passe.octets(TJ[1], a, b)] if TJ[0] else []));   # dernières colonnes : extrêmes du jour déjà passés (jour_passe.py), hors signature : un site plus ancien les ignore
+        dep = np.array([c[2] if dos == 'c' else c[5] for c in L]); n = 0
         sig = signature(X.shape[1], run, NH, jours, tend if TT is not None else None)   # dernière ligne : de quel calcul vient le fichier
         # 22/12 : sans perte comme avant (mêmes pixels), effort 50 au lieu de 100 (environ 2,7 fois plus rapide, fichiers 2 % plus gros) et un fil par cœur
         # (l'encodeur WebP relâche le verrou de Python) : 89 s pour les communes à 22 h 12 UTC, le mélange approchait sa limite de temps
@@ -1049,6 +1052,11 @@ def phase_fin(run, NH, V, CO, SO, la, lo, g0, GRr, GRc, OB, S, bord, mont, jours
     try: stabilite(jours, CO, SO, nV)
     except Exception as e: print('stabilité indisponible :', repr(e)[:200], flush=True)
     villes_altitude(S, jours, V, nV, run)
+    global TJ; TJ = (None, None)
+    try:   # Min. et Max. du jour : heures d'aujourd'hui déjà passées, gardées de la publication précédente
+        TJ = jour_passe.extremes(CO, SO, nV, [v['id'] for v in V], run, NH, sans_signature=sans_signature)
+        print('min. et max. du jour :', f'heures passées du {TJ[0]} gardées pour {int(np.isfinite(TJ[1][:, 0]).sum())} lieux sur {len(TJ[1])}' if TJ[0] else 'heures depuis minuit incomplètes, rien cette fois', flush=True)
+    except Exception as e: print('min. et max. du jour indisponibles :', repr(e)[:200], flush=True); TJ = (None, None)
     try: communes(S, jours, CO, nV, NH, SO, run, tend)
     except Exception as e: print('communes indisponibles :', repr(e), flush=True); alerte('bloquant', 'communes et sommets (c/, s/) non écrits : ' + repr(e)[:120])
     try:   # fiabilité v3 des jours J+5 et au-delà : versions des ensembles (les jours plus proches : écart entre modèles, modeles.par_modele)
@@ -1060,7 +1068,7 @@ def phase_fin(run, NH, V, CO, SO, la, lo, g0, GRr, GRc, OB, S, bord, mont, jours
     except Exception: pass
     if jours: jours = {k: (v[:nV] if (k in JC or k in JC2) and v is not None else v) for k, v in jours.items() if k not in PRIVES}   # champs internes (sommets, mélange de l'iso 0), pas publiés
     if tend: tend = {k: (v[:nV] if k in TC else v) for k, v in tend.items()}
-    json.dump(dict(run=run, collecte=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:00Z'), heures=NH, jours=jours, tend=tend, communes=dict(cles=CC, jcles=JC, tcles=TC if tend else [], cles2=CC2, jcles2=JC2 if jours else []), source='Météo-France, modèle AROME, Licence Ouverte 2.0', four=four_villes(nV), villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k] and k != 'gam'}) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))
+    json.dump(dict(run=run, collecte=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:00Z'), heures=NH, jours=jours, tend=tend, communes=dict(cles=CC, jcles=JC, tcles=TC if tend else [], cles2=CC2, jcles2=JC2 if jours else [], **({'tj': TJ[0]} if TJ[0] else {})), source='Météo-France, modèle AROME, Licence Ouverte 2.0', four=four_villes(nV), villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k] and k != 'gam'}, **({'tj': [round(float(x), 1) for x in TJ[1][i]]} if TJ[0] and np.isfinite(TJ[1][i]).all() else {})) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))
     try: import tempete; tempete.calcule(OUT, 'site')   # page Tempête : rafales de toutes les communes, lieux les plus exposés (d/tempete.json)
     except Exception as e: print('tempête : résumé non écrit :', repr(e)[:200], flush=True)
     print('fini en', round(time.time() - t0), 's', flush=True)

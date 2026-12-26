@@ -1717,7 +1717,10 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         try:
             i0 = obs['i0']; n = len(obs['t']); zs = np.asarray(zA[i0:i0 + n], 'f8'); H = [k for k, T in enumerate(TS) if T <= R0 + dt.timedelta(hours=13)]
             V = np.array([np.asarray(S['t'][k][i0:i0 + n], 'f8') + gr(S, k, slice(i0, i0 + n)) * (np.nan_to_num(zs, nan=0) - obs['z']) * np.isfinite(zs) for k in H])
-            json.dump(dict(t0=iso(TS[H[0]]), s=[[round(float(obs['la'][j]), 4), round(float(obs['lo'][j]), 4), round(float(obs['z'][j])), [round(float(x), 1) for x in V[:, j]]] for j in range(n)]),
+            # Min. et Max. mesurés depuis minuit (jour_passe.py) : 5e valeur de chaque station, [mini, maxi, dernière heure] ; jm : le jour ; sans eux, fichier d'avant
+            try: import jour_passe; JM, MM = jour_passe.mesures(obs['id'][:n]); print('min. et max. mesurés du jour :', sum(x is not None for x in MM), 'stations', flush=True)
+            except Exception as e: print('min. et max. mesurés indisponibles :', repr(e)[:120], flush=True); JM, MM = None, [None] * n
+            json.dump(dict(t0=iso(TS[H[0]]), **({'jm': JM} if JM else {}), s=[[round(float(obs['la'][j]), 4), round(float(obs['lo'][j]), 4), round(float(obs['z'][j])), [round(float(x), 1) for x in V[:, j]]] + ([MM[j]] if MM[j] else []) for j in range(n)]),
                       open('sortie/stmod.json', 'w'), separators=(',', ':'))
             print('prévision aux stations :', n, 'stations,', len(H), 'heures', flush=True)
         except Exception as e: print('prévision aux stations non écrite :', repr(e)[:150], flush=True)
