@@ -2413,7 +2413,7 @@ const tNow = S => { const x = (Date.now() - ms(0)) / 36e5, k = cl(Math.floor(x),
 const KN = () => T0 == null ? 0 : cl(Math.floor((Date.now() - ms(0)) / 36e5), 0, N - 1);
 // vue de S pour la colonne « Maint. » (heure k0 = KN()) : pluie, rafales, picto, risque, nuages restent ceux de l'heure k0 ; température, ressenti, vent moyen
 // et humidité sont ceux du moment, interpolés entre ms(k0) et ms(k0 + 1) (comme tNow) ; direction du vent : celle de l'heure ronde la plus proche. Copie : seule la case k0 change.
-// Min. et Max. de la journée (de minuit à minuit, heure de Paris), à droite de « Relevé à » (Raph, 26/12). Heures passées : mesurées, quand la station sur place
+// 27/12 (Raph) : plus affichés dans le haut de page. Min. et Max. de la journée (de minuit à minuit, heure de Paris), à droite de « Relevé à » (Raph, 26/12). Heures passées : mesurées, quand la station sur place
 // (celle de l'en-tête) les donne (stmod.json, jm) ; sinon celles de nos prévisions, que la collecte garde d'une publication à l'autre (jour_passe.py : q.tj, date
 // communes.tj) avec celles de la série. Heures à venir : la prévision recalée. Et toujours la température affichée en ce moment, pour ne jamais la contredire.
 // S'il manque des heures depuis minuit : null, rien n'est affiché (jamais un « Max. » du soir sans l'après-midi).
@@ -3912,7 +3912,7 @@ function CielM({ c, S: S0, k0, fav, setFavs, favs, setCity, large, children }) {
     <div class=${large ? 'vd-in' : ''}><div class="vm-in">
       <div class="vm-lieu"><${Lieu} c=${c} favs=${favs} setFavs=${setFavs} setCity=${setCity} suivie=${fav} h1/></div>
       <div class="vm-now"><p class="vm-t">${temp}<span class="vm-dg">°C</span></p><div class="vm-c">${!pret ? html`<span class="vm-pic vm-att"/>` : window.CIELV && html`<${Brut} s=${CIELV.picto(kind, lum)} cls="vm-pic"/>`}<div class="vm-ct"><p class=${'vm-cl' + (lp && pret ? ' vm-cll' : '')}>${!pret ? html`<b class="att vm-attl" aria-label="Chargement"><i/></b>` : html`<span>${dk ? kind : CIEL[ic]}${S.g[k0] >= VF ? ', vent fort' : ''}</span>${lp ? html`<span class="vm-lpi">${LI(P_NEI)}<span class="lpl">${lp.replace(/^Neige/, 'neige')}</span><span class="lpc">${lp.replace(/^Neige\s*/, '')}</span></span>` : ''}`}</p>${Math.abs(S.f[k0] - S.tt[k0]) >= 1 && html`<p class="vm-res">Ressenti ${fr(S.f[k0])}${NB}°C</p>`}${pret && S.brR && S.brR.k === k0 && !/brouillard/.test(ic) && html`<p class="vm-res vm-brr"><b>Risque de brouillard${S.brR.g ? ' givrant' : ''}</b> par endroits</p>`}</div></div></div>
-      <div class="vm-rl"><${ObsL} o=${o} cls="vm-obs"/>${pret && (m => m && html`<p class="vm-jmm" title="Températures la plus basse et la plus haute d’aujourd’hui">Min. <b>${fr(m[0])}°</b><span>Max. <b>${fr(m[1])}°</b></span></p>`)(mmJour(c, S0, S, k0))}</div>
+      <div class="vm-rl"><${ObsL} o=${o} cls="vm-obs"/></div>
       <p class="vm-h1 vm-h2l">${pret ? (([a, b]) => html`<span>${a}</span> <span class="vm-em">${b}</span>`)(resume(S, c, k0)) : html`<span class="vm-skp" aria-label="Chargement"><i/><i/></span>`}</p>
       <${PHM} c=${c} S=${S} k0=${k0} kind=${kind}/>
       ${large && html`<${Reperes} S=${S} c=${c} k0=${k0} large/>`}
