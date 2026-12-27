@@ -17,6 +17,8 @@
   const rangT = (r, n, fem = true) => r === 1 ? (fem ? '1re' : '1er') : `${r}e`;
   const dL = iso => { if (!iso) return ''; const [a, m, d] = iso.split('-').map(Number); return `${d === 1 ? '1er' : d} ${MOIS[m - 1]} ${a}`; };
   const dC = iso => { if (!iso) return ''; const [, m, d] = iso.split('-').map(Number); return `${d === 1 ? '1er' : d} ${MOISC[m - 1]}`; };
+  // source en retard (d'habitude la carte du jour J sort le lendemain vers midi) : on le dit dès que la dernière mesure a plus de 3 jours (27/12, Raph : page restée au 24 décembre)
+  const retardB = iso => { const j = iso ? (Date.now() - Date.parse(iso + 'T00:00:00Z')) / 864e5 : 0; return j >= 3 ? 'Dernière mesure publiée : la source (NSIDC) n’a rien publié depuis.' : ''; };
   const jourSem = iso => paris(Date.parse(iso + 'T12:00:00Z')).j;
   const ROUGE = '#C4322B', BLEU = '#2563C9', ORANGE = '#E0700F';
   // couleur d'une mer selon son écart à la moyenne 1981-2010 (en %) : rouge = moins de glace, bleu = plus
@@ -112,11 +114,12 @@
       return html`<div class="bq-exl"><span>${t}${e.prov ? ' (provisoire)' : ''}<br/><span style="font-size:12px">${dL(e.date)}</span></span><b>${Mk(e.v)}<small>${e.rang ? `${rangT(e.rang[0], e.rang[1], false)} plus ${k === 'max' ? 'faible maximum' : 'faible minimum'} sur ${e.rang[1]} ans` : ''}</small></b></div>`; };
     return html`<div class="bq-fi">
       <p class="bq-lab">${Np.nom} · ${jourSem(P.date)} ${dL(P.date)}</p>
+      ${retardB(P.date) && html`<p class="bq-src" style="color:#8A4B00">${retardB(P.date)}</p>`}
       <div class="bq-big"><b>${Mk(P.v)}</b><span>de glace de mer</span></div>
       ${badge && html`<span class=${'bq-bd ' + badge[0]}><i></i>${badge[1]}</span>`}
       ${P.phrase && html`<p class="bq-ph">${EMP(P.phrase)}</p>`}
       <dl class="bq-dl">
-        <div><dt>Depuis hier</dt><dd style=${ok(P.d) ? `color:${P.d >= 0 ? BLEU : ROUGE}` : ''}>${ok(P.d) ? `${sg(P.d)}${km(P.d)}` : '—'}<small>${ok(P.d) ? (P.d >= 0 ? 'la glace grandit' : 'la glace recule') : ''}</small></dd></div>
+        <div><dt>En un jour</dt><dd style=${ok(P.d) ? `color:${P.d >= 0 ? BLEU : ROUGE}` : ''}>${ok(P.d) ? `${sg(P.d)}${km(P.d)}` : '—'}<small>${ok(P.d) ? (P.d >= 0 ? 'la glace grandit' : 'la glace recule') : ''}</small></dd></div>
         <div><dt>Écart à la moyenne 1981-2010</dt><dd style=${ok(P.a) ? `color:${P.a < 0 ? ROUGE : BLEU}` : ''}>${ok(P.a) ? `${sg(P.a)}${kmM(P.a)}` : '—'}<small>${pc(P.pct)}${ok(P.normale) ? ` · moyenne ${M2(P.normale)}` : ''}</small></dd></div>
         <div><dt>Record bas pour la date</dt><dd>${P.record && ok(P.record.v) ? (recBattu ? html`battu<small>ancien : ${M2(P.record.v)} en ${P.record.an}</small>` : html`${M2(P.record.v)}${NB}M<small>en ${P.record.an} (${sg(P.v - P.record.v)}${kmM(P.v - P.record.v)} cette année)</small>`) : '—'}</dd></div>
         <div><dt>Rang pour un ${dm}</dt><dd>${rg[0] ? html`${rangT(rg[0], rg[1])} plus faible<small>sur ${rg[1]} ans de mesures</small>` : '—'}</dd></div>
@@ -140,7 +143,7 @@
       <dl class="bq-dl">
         <div><dt>Moyenne 1981-2010 à cette date</dt><dd>${kmM(m.n)}</dd></div>
         <div><dt>Écart</dt><dd style=${ok(m.a) ? `color:${m.a < 0 ? ROUGE : BLEU}` : ''}>${ok(m.a) ? `${sg(m.a)}${kmM(m.a)}` : '—'}<small>${ok(m.pct) ? pc(m.pct) : 'peu de glace d’habitude à cette date'}</small></dd></div>
-        <div><dt>Depuis hier</dt><dd>${ok(m.d) ? `${sg(m.d)}${km(m.d)}` : '—'}</dd></div>
+        <div><dt>En un jour</dt><dd>${ok(m.d) ? `${sg(m.d)}${km(m.d)}` : '—'}</dd></div>
         <div><dt>Rang pour la date</dt><dd>${rg ? html`${rangT(rg[0], rg[1])} plus faible<small>sur ${rg[1]} ans${m.rec && rg[0] > 1 ? ` · record ${m.rec.an}` : ''}</small>` : m.plein ? html`—<small>mer entièrement gelée, comme presque chaque année à cette date</small>` : '—'}</dd></div>
       </dl>
       ${c.y && html`<div><p class="bq-lab" style="margin-bottom:4px">L’année ${an}</p><${Mini} series=${sr} x0=${0} x1=${364} fmt=${(v, ax) => ax ? (v >= .1 ? M2(v, 1) + ' M' : v <= 0 ? '0' : ent(v * 1e3) + ' 000') : kmM(v)} lab=${`Étendue de la glace en ${m.nom} en ${an}, comparée à ${an - 1} et à la moyenne 1981-2010`}/></div>`}
@@ -576,7 +579,7 @@ void main(){
       ${c && c.clim && c.y && html`<section class="st-bloc st-an"><${SvAnnee} titre="Comparé aux normales, jour par jour" c=${c} an=${an} fmt=${(x, ax) => ax ? fr(+(+x).toFixed(1)) : Mk(x)} unite="Étendue de la glace" mob=${mob} comp=${cmp} setComp=${setComp} noms=${c.rec_an ? { [c.rec_an]: 'record bas' } : {}}
         sous=${`Étendue de la glace ${POLE[id].autour}, en millions de km², une ligne par année depuis ${ys[0] || 1979} · en pointillés, la moyenne 1981-2010 et le record bas de chaque jour`}/><p class="bq-cred">Crédit : Sea Ice Index, National Snow and Ice Data Center.</p></section>`}
       ${mers.length > 0 ? html`<${StBloc} titre="Mer par mer" sous=${`Les ${mers.length} régions du NSIDC, de la plus en retard à la plus en avance · étendue le ${dm} (moyenne 5 jours) · touchez une mer pour la voir sur la carte`}>
-          <${StTab} tetes=${['Mer', 'Aujourd’hui', 'Moyenne 1981-2010', 'Écart', 'Rang (date)', 'Depuis hier']} al=${['l', 'r', 'r', 'r', 'r', 'r']} lignes=${lignesM}/></${StBloc}>`
+          <${StTab} tetes=${['Mer', `Le ${dC(P.date)}`, 'Moyenne 1981-2010', 'Écart', 'Rang (date)', 'En un jour']} al=${['l', 'r', 'r', 'r', 'r', 'r']} lignes=${lignesM}/></${StBloc}>`
         : html`<${StBloc} titre="Mer par mer" sous="Régions du NSIDC"><div class="bq-na">Détail par mer : données indisponibles (le classeur des régions du NSIDC n’a pas pu être lu au dernier calcul).</div></${StBloc}>`}
       ${blocExt}
       ${osiTxt.length > 0 && html`<${StBloc} titre="Second avis : OSI SAF"><div class="bq-na">OSI SAF (EUMETSAT) : données indisponibles pour ${osiTxt.join(' et ').replace('Arctique', 'l’Arctique').replace('Antarctique', 'l’Antarctique')} au dernier calcul. Les chiffres de la page viennent du NSIDC.</div></${StBloc}>`}
