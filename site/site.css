@@ -2547,7 +2547,7 @@ body.cield .navd .nd-p .nd-pres a:hover{background:#FCE5E0}body.cield .navd .nd-
   .s2-c{height:22px;font-size:10.5px}.s2-h .s2-f span{font-size:10px}.scm-n small{white-space:normal}}
 /* « Quoi de neuf » (Nouveautes, app.js) ; classes qn-* (nv-* avant le 19/12 : elles écrasaient celles de la page Neige, carte du haut réduite à 260 px) : fenêtre centrée sur ordinateur, feuille qui monte du bas sur téléphone */
 .qn-fond{position:fixed;inset:0;z-index:1000;background:rgba(8,16,24,.56);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
-.qn{width:min(720px,100%);max-height:calc(100vh - 48px);overflow:auto;background:#fff;color:#0C1522;border-radius:20px;box-shadow:0 30px 80px rgba(8,16,24,.35);font-family:Geist,system-ui,sans-serif;display:flex;flex-direction:column;outline:none;animation:nvApp .22s ease-out}
+.qn-fond .qn{width:min(720px,100%);max-height:calc(100vh - 48px);overflow:auto;background:#fff;color:#0C1522;border-radius:20px;box-shadow:0 30px 80px rgba(8,16,24,.35);font-family:Geist,system-ui,sans-serif;display:flex;flex-direction:column;outline:none;animation:nvApp .22s ease-out}
 .qn-h{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 0 24px}
 .qn-k{margin:0;font-size:14px;font-weight:600;color:#0B5CF0}
 .qn-x{width:44px;height:44px;border:0;border-radius:22px;background:transparent;color:#536070;display:grid;place-items:center;cursor:pointer}
@@ -2572,12 +2572,12 @@ body.cield .navd .nd-p .nd-pres a:hover{background:#FCE5E0}body.cield .navd .nd-
 .qn-aussi{margin:0;padding:12px 24px 18px;border-top:1px solid #EEF1F4;font-size:14px;line-height:1.45;color:#536070}
 .qn-aussi b{color:#0C1522;font-weight:600}
 .qn-fond .qn:focus,.qn-fond .qn:focus-visible{outline:none}
-.qn :focus-visible{outline:2px solid #0B5CF0;outline-offset:2px}
+.qn-fond .qn :focus-visible{outline:2px solid #0B5CF0;outline-offset:2px}
 @keyframes nvApp{from{opacity:0;transform:translateY(8px)}}
 @keyframes nvMonte{from{transform:translateY(100%)}}
 @media (max-width:640px){
 .qn-fond{align-items:flex-end;padding:0}
-.qn{width:100%;max-height:92vh;border-radius:20px 20px 0 0;animation:nvMonte .3s cubic-bezier(.2,.7,.2,1)}
+.qn-fond .qn{width:100%;max-height:92vh;border-radius:20px 20px 0 0;animation:nvMonte .3s cubic-bezier(.2,.7,.2,1)}
 .qn-h{padding:10px 8px 0 18px}
 .qn-d{grid-template-columns:minmax(0,1fr);gap:14px;padding:8px 18px 4px;align-items:start}
 .qn-im{height:210px;border-radius:14px}
@@ -2586,7 +2586,7 @@ body.cield .navd .nd-p .nd-pres a:hover{background:#FCE5E0}body.cield .navd .nd-
 .qn-n{padding:4px 10px 4px}
 .qn-aussi{padding:10px 18px calc(14px + env(safe-area-inset-bottom));font-size:13px}
 }
-@media (prefers-reduced-motion:reduce){.qn,.qn-pi,.qn-pt i{animation:none;transition:none}}
+@media (prefers-reduced-motion:reduce){.qn-fond .qn,.qn-pi,.qn-pt i{animation:none;transition:none}}
 /* Maquette ?pd=1 à 4 (17/12) : bouton « Plus de données », effets proposés par ChatGPT (bordure orbitale, halo, reflet sur fond bleu, étincelle) */
 .more-data{--blue:#0B5CF0;--ink:#0C1522;--md-bg:#fff;position:relative;isolation:isolate;flex:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:32px;padding:6px 12px;box-sizing:border-box;border:1px solid #DCE3ED;border-radius:999px;background:var(--md-bg);color:var(--ink);font:500 12px/1.2 Geist,Outfit,sans-serif;white-space:nowrap;cursor:pointer;transition:background-color 150ms,border-color 150ms,color 150ms}
 .more-data:hover{--md-bg:#F4F7FF;border-color:#A7BFF3;color:var(--blue)}
