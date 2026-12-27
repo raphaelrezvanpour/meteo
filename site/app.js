@@ -3855,6 +3855,12 @@ const cielM = v => v < .15 ? 'grand soleil' : v <= .35 ? 'du soleil' : v <= .7 ?
    matin (5-11 h) la journée ; midi (11-16 h) l'après-midi et le retour ; fin de journée (16-22 h) la soirée et demain matin ; nuit le reste de la nuit et le
    réveil ; vendredi dès 16 h le week-end, si rien de plus proche ne prime. Dangers d'abord (verglas, orage, vent fort), puis ce qui tombe (la prochaine accalmie),
    puis le prochain épisode, sinon ce qui change (brouillard, gel, ciel, température). Horaire incertain : un moment de la journée, jamais une fausse heure. */
+// quand le ciel change cet après-midi, d'après les pictos (27/12, Raph : « Beaucoup de nuages à venir, 2° vers 18 h » trop vague sous des éclaircies, et la case « Ce soir » donne
+// déjà le 2°). Le changement doit tenir au moins deux heures ; un mieux ne compte que de jour
+const nivC = im => /^(soleil|passages|voile|nuit|nuitpassages|nuitvoile)$/.test(im) ? 0 : /^(eclaircies|nuitnuages)$/.test(im) ? 1 : /tresnuageux/.test(im) ? 2 : im === 'nuages' ? 3 : null;
+const bascule = (S, k0, L) => { const n0 = nivC(S.i[k0]); if (n0 == null) return ''; const m = v => v < 2 ? v : 2, k = L.find(x => x > k0 && nivC(S.i[x]) != null && m(nivC(S.i[x])) !== m(n0) && nivC(S.i[x + 1]) != null && (nivC(S.i[x + 1]) > n0) === (nivC(S.i[x]) > n0) && nivC(S.i[x + 1]) !== n0);
+  if (k == null) return ''; const n = nivC(S.i[k]), h = hTxt(k); if (n < n0) return /^nuit/.test(S.i[k]) ? '' : n === 0 ? `Le soleil revient vers ${h}.` : `Des éclaircies vers ${h}.`;
+  return n === 3 ? `Le ciel se couvre vers ${h}.` : n === 2 ? `De plus en plus de nuages dès ${h}.` : `Quelques nuages dès ${h}.`; };
 // presque rien à venir (gout) : « Quelques flocons possibles entre 11 h et 13 h » ; flocons ou gouttes selon la phase de ces heures-là (27/12, Raph, Col de Porte à 0° :
 // « Quelques gouttes possibles en matinée » au-dessus de deux pictos de neige)
 const groupeG = Q => { const g = Q.gout, L = g.length ? [g[0]] : []; for (let x = 1; x < g.length && g[x] - g[x - 1] <= 2; x++) L.push(g[x]); return L; };
@@ -3900,7 +3906,7 @@ function resume(S, c, k0) {
   const gte = gou(k0 + 24) ? Q.gout[0] : null;
   if (mat || !(nuit || soir)) { const l = jourK(now.k, mat ? 12 : Math.min(h + 1, 17), 18), t = jourK(now.k, h, 20), tx = t.length ? Math.max(...t.map(k => S.t[k])) : S.t[k0];
     if (gte != null && P(gte).k === now.k) return [sec, dG(S, Q, k0)];
-    if (!mat) { const k18 = jourK(now.k, 18, 18)[0]; if (k18 != null && h < 18) return [sec, catM(my(S.c, l)) !== catM(S.c[k0]) ? `${MAJ(cielM(my(S.c, l)))} à venir, ${dg(S.t[k18])} vers 18${NB}h.` : `${dg(S.t[k18])} vers 18${NB}h${/samedi|dimanche/.test(now.j) ? '' : ', au retour du travail'}.`]; }
+    if (!mat) { const k18 = jourK(now.k, 18, 18)[0]; if (k18 != null && h < 18) return [sec, bascule(S, k0, l) || `${dg(S.t[k18])} vers 18${NB}h${/samedi|dimanche/.test(now.j) ? '' : ', au retour du travail'}.`]; }
     return [sec, l.length && catM(my(S.c, l)) !== catM(S.c[k0]) ? `${MAJ(cielM(my(S.c, l)))} cet après-midi, jusqu’à ${dg(tx)}.` : `Jusqu’à ${dg(tx)} au plus doux de la journée.`]; }
   const m = jourK(nJ, 6, 10), q = nuit ? 'au réveil' : 'demain matin'; if (!m.length) return [sec, 'Rien à signaler pour la suite.'];
   const tn = Math.min(...m.map(k => S.t[k])), k7 = jourK(nJ, 7, 7)[0] ?? m[0];
