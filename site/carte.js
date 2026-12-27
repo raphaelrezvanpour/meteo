@@ -415,14 +415,20 @@ const pDec = k => { const P = PI; if (!P || k < 1 || k > P.t.length || PDEC[k] |
 // Les images qui manquent sont demandées ici et gardées (PVEUT) dans la fenêtre des cartes : avant, seule la carte préparait ses images, autour de l'instant
 // qu'elle dessinait ; la lecture, encore juste avant la période AROME-PI (carte calée sur « maintenant », plusieurs heures plus loin quand la prévision a du retard),
 // attendait les premières images de la période, que personne ne préparait : la carte restait figée pour de bon
-const piOk = (P, j) => j > P.t.length || PKO[P.g + '_' + j] >= 3 || [...PCARTES].some(c => c.pT && c.pT[j]) || !!(PDEC[j] && PDEC[j].b);
-let PVEUT = { g: 0, L: [] }; const piVeut = (P, L) => { PVEUT = { g: P.g, L }; for (const j of L) if (j >= 1 && j <= P.t.length && !piOk(P, j)) pDec(j); };
+const piLa = (P, j) => j > P.t.length || PKO[P.g + '_' + j] >= 3 || [...PCARTES].some(c => c.pT && c.pT[j]) || !!(PDEC[j] && PDEC[j].b);
+// image qui n'arrive pas (réseau mobile faible) : la lecture l'attend 3 s au plus, puis passe avec la prévision classique (pi() rend null sans image) ; elle est
+// reprise si elle arrive. Avant : aperçu figé plus d'une minute sur 7 h 45, l'image de 8 h bloquée en route (Raph, 27/12)
+// (attente comptée une seule fois : après 3 s sur une image, aucune autre du même calcul ne fait attendre pendant une minute)
+const PTARD = { k: '', t: 0, v: 0, g: 0, f: 0 }, piBloque = (P, j) => { const k = P.g + '_' + j, n = performance.now(); if (PTARD.k !== k || n - PTARD.v > 1500) { PTARD.k = k; PTARD.t = n; } PTARD.v = n; if (n - PTARD.t > 3e3) { PTARD.g = P.g; PTARD.f = n + 6e4; PTARD.k = ''; dit(); } };
+const piOk = (P, j) => piLa(P, j) || (PTARD.g === P.g && performance.now() < PTARD.f);
+let PVEUT = { g: 0, L: [] }; const piVeut = (P, L) => { PVEUT = { g: P.g, L }; for (const j of L) if (j >= 1 && j <= P.t.length && !piLa(P, j)) pDec(j); };
 const piPret = q => { const P = piActif(); if (!P || !PCARTES.size || !(piPoids(q) > 0)) return 2; const k = piK(P, q), ok = j => piOk(P, j); piVeut(P, [k + 1, k + 2, k + 3]);
+  const jb = [k + 1, k + 2].find(j => !ok(j)); if (jb) piBloque(P, jb);
   const r = ok(k + 1) && ok(k + 2) ? ok(k + 3) ? 2 : 1 : 0; if (r < 2) PATT = 1; return r; };
 // lecture douce pendant la période AROME-PI (comme prevVit) : [facteur de vitesse voulu, instant (ms) le plus loin possible] ; ralentit sur la dernière demi-heure prête
 const piFin = P => Math.min(P.run + 108e5, P.t[P.t.length - 1]);
 const piVit = q => { const P = piActif(); if (!P || !PCARTES.size || q >= piFin(P)) return [1, 1e15]; const T = P.t, n = T.length, j0 = q < T[0] ? 1 : piK(P, q) + 1; let j = j0; while (j <= n && piOk(P, j)) j++;
-  piVeut(P, [j0, j0 + 1, j0 + 2, j, j + 1, j + 2]); if (j > n) return [1, 1e15]; const lim = T[Math.max(0, j - 2)]; if (lim >= piFin(P)) return [1, 1e15]; return [doux((lim - q) / 36e5, .5), lim - 1]; };
+  piVeut(P, [j0, j0 + 1, j0 + 2, j, j + 1, j + 2]); if (j > n) return [1, 1e15]; const lim = T[Math.max(0, j - 2)]; if (lim >= piFin(P)) return [1, 1e15]; if (lim - q < 45e4) piBloque(P, j); return [doux((lim - q) / 36e5, .5), lim - 1]; };
 // mouvement d'AROME-PI (fl : n tuiles 224 x 70, rouge seul) préparé comme celui de la prévision (prepFlux) : chaque tuile posée en haut d'une tuile de 224 x 140
 // (panneau pluie), sens inversés gommés (sensUnique), lissage 1-2-3-2-1 sur les quarts d'heure voisins et vitesses aux quarts d'heure piles (lisseHermite) ;
 // -> octets RGBA des n tuiles 224 x 70 (rouge = déplacement, vert et bleu = vitesses), ou null

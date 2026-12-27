@@ -3811,13 +3811,16 @@ const episodes = (S, c, k0) => { const R = S.r || [], abs = !R.length || k0 >= N
     const H = Array.from({ length: e - a }, (_, x) => a + x).filter(gt); k = e; if (!H.some(wet)) { gout.push(...H); continue; }
     const P1 = H.map(x => S.pr && S.pr[x]).filter(v => v != null), p = P1.length ? Math.max(...P1) : null, nt = t => H.filter(x => typH(S, x) === t).length, ne = nt(2), me = nt(1);
     E.push({ a, e, tr, mm: H.reduce((x, y) => x + R[y], 0), mx: Math.max(...H.map(x => R[x])), ty: ne >= H.length * .6 ? 2 : ne + me ? 1 : 0, p, sur: (p == null || p >= 60) && a - k0 <= 30 }); }
+  // fin d'après le modèle : les dernières heures presque sèches et peu probables (moins de 0,5 mm et moins de 50 %) ne comptent pas (27/12, Raph : « vers 12 h » alors que 11 h
+  // n'avait plus que 0,1 mm à 40 %) ; jamais avant la fin de ce que le radar voit
+  const taille = (f, m = 0) => { if (f == null) return f; let k = Math.round((f - ms(0)) / 36e5); if (Math.abs(ms(k) - f) > 6e4) return f; while (k - 1 > k0 && ms(k - 1) >= m && (R[k - 1] || 0) < .5 && S.pr && S.pr[k - 1] != null && S.pr[k - 1] < 50) k--; return ms(k); };
   const rad = p1 && !p1.sec, rNow = rad && p1.a === 0, ic = p1 && rad ? (p1.me ? 1 : p1.ne ? 2 : 0) : typH(S, k0); let cours = null, dans = null, dep = k0 + 1;
   if (rNow || ((!p1 || p1.sec) && wet(k0))) { let fin = null; const ici = E.find(x => x.a <= k0 && x.e > k0);
     if (rNow) { if (p1.fin != null && !p1.rep) fin = p1.fin; else if (p1.rep && p1.rep.k > 0) fin = ms(p1.rep.k); else if (p1.fin == null) { const kz = Math.max(k0 + 1, Math.floor((p1.hz - ms(0)) / 36e5)), sv = E.find(x => x.a <= kz && x.e > kz) || ici; fin = !sv ? p1.hz : sv.e >= N ? null : Math.max(p1.hz, ms(sv.e)); } }
     else fin = !ici || ici.e >= N ? null : ms(ici.e);
-    cours = { fin, ty: ic, it: rNow ? p1.it : MOTP[intP(R[k0] || 0)] }; dep = fin == null ? N : Math.max(k0 + 1, Math.ceil((fin - ms(0)) / 36e5)); }
+    if (!(rNow && p1.fin != null && !p1.rep)) fin = taille(fin, rNow ? p1.hz : 0); cours = { fin, ty: ic, it: rNow ? p1.it : MOTP[intP(R[k0] || 0)] }; dep = fin == null ? N : Math.max(k0 + 1, Math.ceil((fin - ms(0)) / 36e5)); }
   else if (rad) { const kz = Math.max(k0, Math.floor((p1.hz - ms(0)) / 36e5)), sv = E.find(x => x.a <= kz + 1 && x.e > kz);
-    dans = { at: p1.at, ty: ic, it: p1.it, tx: p1.tx, mm: p1.v.reduce((x, y) => x + y, 0) * p1.pas / 36e5, fin: p1.fin != null && !p1.rep ? p1.fin : p1.rep && p1.rep.k > 0 ? ms(p1.rep.k) : p1.rep ? null : !sv ? p1.hz : sv.e >= N ? null : Math.max(p1.hz, ms(sv.e)) }; }
+    dans = { at: p1.at, ty: ic, it: p1.it, tx: p1.tx, mm: p1.v.reduce((x, y) => x + y, 0) * p1.pas / 36e5, fin: p1.fin != null && !p1.rep ? p1.fin : p1.rep && p1.rep.k > 0 ? ms(p1.rep.k) : p1.rep ? null : !sv ? p1.hz : sv.e >= N ? null : Math.max(p1.hz, ms(sv.e)) }; if (p1.fin == null || p1.rep) dans.fin = taille(dans.fin, p1.hz); }
   return { abs, cours, dans, L: E.filter(x => x.a >= dep), gout: gout.filter(k => k >= dep), rad, E }; };
 const hTxt = k => { const h = P(k).h; return h === 0 ? 'minuit' : h + NB + 'h'; };
 // heure locale de la commune : toutes celles du site (France métropolitaine, Belgique, Suisse, Luxembourg) sont à l'heure de Paris (paris, P)
@@ -3855,7 +3858,9 @@ function resume(S, c, k0) {
   const peu = Q.cours && Q.cours.it === 'faible' && Q.cours.fin != null && Q.cours.fin - Date.now() <= 3 * 36e5;
   const enc = Q.cours && (Q.cours.ty === 2 ? (Q.cours.it === 'forte' ? 'Il neige fort en ce moment.' : peu ? 'Encore un peu de neige.' : 'La neige continue.') : Q.cours.ty === 1 ? 'Encore de la pluie et de la neige.' : Q.cours.it === 'forte' ? 'Forte pluie en ce moment.' : peu ? 'Encore un peu de pluie.' : 'La pluie continue.');
   const tMs = t => { const p = paris(t), rond = Math.round((t - ms(0)) / 36e5), pl = Math.abs(t - ms(rond)) < 6e4, x = pl ? (p.h === 0 ? 'minuit' : p.h + NB + 'h') : hmn(t); return p.k === now.k || p.h === 0 && t - Date.now() < 864e5 ? `vers ${x}` : p.h < 6 && p.k === dm ? `cette nuit vers ${x}` : p.k === dm ? `demain vers ${x}` : `${p.j} vers ${x}`; };
-  const acc = () => Q.cours.fin == null ? 'Pas d’accalmie en vue.' : `Accalmie ${tMs(Q.cours.fin)}${pr && pr.sur && ms(pr.a) - Q.cours.fin <= (P(pr.a).k === paris(Q.cours.fin).k ? 8 : 4) * 36e5 ? `, puis retour ${pr.ty === 2 ? 'de la neige' : 'de la pluie'} vers ${hTxt(pr.a)}` : ''}.`;
+  // « accalmie » seulement si ça reprend dans les 24 h ; sinon c'est la fin : « retour au sec » (27/12, Raph)
+  const mFin = f => Q.L.some(x => ms(x.a) >= f && ms(x.a) - f < 864e5 && (x.p == null || x.p >= 40)) ? 'Accalmie' : 'Retour au sec';
+  const acc = () => Q.cours.fin == null ? 'Pas d’accalmie en vue.' : `${mFin(Q.cours.fin)} ${tMs(Q.cours.fin)}${pr && pr.sur && ms(pr.a) - Q.cours.fin <= (P(pr.a).k === paris(Q.cours.fin).k ? 8 : 4) * 36e5 ? `, puis retour ${pr.ty === 2 ? 'de la neige' : 'de la pluie'} vers ${hTxt(pr.a)}` : ''}.`;
   const ko = S.or ? ks.slice(0, 24).find(k => (S.or[k] || 0) >= 50 && (S.r[k] || 0) >= .1) : null;
   if (ko === k0) return ['L’orage gronde, reste à l’abri.', Q.cours ? acc() : 'Accalmie à suivre au radar.'];
   if (ko != null) return [enc || sec, `Orages possibles ${MOM(ko, k0)}.`];
@@ -3865,7 +3870,7 @@ function resume(S, c, k0) {
   if (Q.cours) return [enc, acc()];
   // pluie dans l'heure : l'encart juste dessous dit quoi et dans combien de temps ; ici, ce qui arrive et jusqu'à quand (27/12, Raph)
   if (Q.dans) { const d = Q.dans, bref = d.fin != null && d.fin - d.at <= 24e5, rt = d.fin != null && Q.L.find(x => ms(x.a) > d.fin), arr = d.ty === 2 ? (d.it === 'forte' ? 'De fortes chutes de neige arrivent.' : bref ? 'Une averse de neige arrive.' : 'La neige arrive.') : d.ty === 1 ? 'Pluie et neige arrivent.' : bref ? (d.it === 'forte' ? 'Une forte averse arrive.' : 'Une averse arrive.') : d.it === 'forte' ? 'Une forte pluie arrive.' : 'La pluie arrive.';
-    return [arr, d.fin == null ? 'Pas d’accalmie en vue.' : `${bref ? 'Retour au sec' : 'Accalmie'} ${tMs(d.fin)}${rt && rt.sur && ms(rt.a) - d.fin <= (P(rt.a).k === paris(d.fin).k ? 8 : 4) * 36e5 ? `, puis retour ${rt.ty === 2 ? 'de la neige' : 'de la pluie'} vers ${hTxt(rt.a)}` : ''}.`]; }
+    return [arr, d.fin == null ? 'Pas d’accalmie en vue.' : `${bref ? 'Retour au sec' : mFin(d.fin)} ${tMs(d.fin)}${rt && rt.sur && ms(rt.a) - d.fin <= (P(rt.a).k === paris(d.fin).k ? 8 : 4) * 36e5 ? `, puis retour ${rt.ty === 2 ? 'de la neige' : 'de la pluie'} vers ${hTxt(rt.a)}` : ''}.`]; }
   // 3. week-end : vendredi dès 16 h, si rien n'arrive avant samedi 8 h
   if (now.j === 'vendredi' && h >= 16 && !(pr && ms(pr.a) < ms(k0) + (32 - h) * 36e5)) { const W = S.week || [], sa = W.find(d => d.p.k === dm), di = W.find(d => d.p.k === paris(Date.now() + 2 * 864e5).k);
     if (sa && di) { const m = d => (d.rn || 0) + (d.sn || 0) >= 1 ? ((d.sn || 0) > (d.rn || 0) ? 'neige' : 'pluie') : '', a = m(sa), b = m(di), pos = d => d.conf ? ' possible' : '', tx = Math.max(sa.hi, di.hi);
