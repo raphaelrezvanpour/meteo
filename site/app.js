@@ -3594,9 +3594,10 @@ const Phrase = ({ s }) => { if (MQM.matches) s = s.replace(/\s*\([^)]*\)/g, '');
 const PHM = ({ c, S, k0, kind }) => { const p = DBG.ph ? fauxPH(DBG.ph === 'neige') : pluie1h(c, S, k0); if (!p || p.sec) return null;
   const fort = Math.max(...p.v) >= 4, col = kind === 'mele' || p.me ? '#D6DCFF' : p.ne ? '#E2D8FF' : fort ? '#FFD27A' : '#C7DEFF', L = p.v.length * p.pas / 6e4;
   // texte (p.q) et barre (seuil P1S) : ceux de pluie1h, les mêmes que la phrase du haut ; rien de montré dans la barre que le texte compte sec
-  const quand = p.q;
+  // (27/12, Raph : « Pluie dans 15 min » écrit trois fois) : pluie à venir, la phrase du haut dit déjà quoi et dans combien de temps ; l'encart ne garde que ce qu'elle ne dit pas
+  const av = p.a > 0, quand = av ? p.q.replace(/^dans \d+\s?min,?\s*/, '') : p.rep || p.it_ ? p.q : '';   // pluie en cours : la phrase dit déjà l'accalmie ; l'encart précise seulement un arrêt court ou des pauses
   const fin = L >= 60 && L % 60 === 0 ? `+ ${L / 60}${NB}h` : `+ ${L}${NB}min`;
-  return html`<div class="vm-phm"><p><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3.5 4.6 6 8 6 11a6 6 0 0 1-12 0c0-3 2.5-6.4 6-11z" fill=${col}/></svg><b>${p.tx}</b> <i>${quand}</i></p>
+  return html`<div class="vm-phm"><p><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3.5 4.6 6 8 6 11a6 6 0 0 1-12 0c0-3 2.5-6.4 6-11z" fill=${col}/></svg><b>${av ? 'Dans l’heure qui vient' : p.tx}</b>${quand && html` <i>${quand}</i>`}</p>
     <div class="vm-phb" style=${`grid-template-columns:repeat(${p.v.length},minmax(0,1fr))`} role="img" aria-label=${`Intensité ${p.ne ? 'de la neige' : p.me ? 'de la pluie et de la neige mêlées' : 'de la pluie'} par tranches de ${p.pas / 6e4} minutes sur ${L} minutes`}>${p.v.map(x => { const k = x >= P1S ? Math.min(1, Math.log(1 + x) / Math.log(11)) : 0; return html`<span style=${`height:${k ? Math.max(4, Math.round(4 + k * 18)) : 2}px;background:${col};opacity:${k ? 1 : .35}`}/>`; })}</div>
     <div class="vm-phl"><span>Maintenant</span><span>+ ${L / 2}${NB}min</span><span>${fin}</span></div></div>`; };
 // communes du littoral (à moins de 5 km de la mer et sous 200 m) : cases de 0,04°, calculées une fois pour toutes
@@ -3815,7 +3816,7 @@ const episodes = (S, c, k0) => { const R = S.r || [], abs = !R.length || k0 >= N
     else fin = !ici || ici.e >= N ? null : ms(ici.e);
     cours = { fin, ty: ic, it: rNow ? p1.it : MOTP[intP(R[k0] || 0)] }; dep = fin == null ? N : Math.max(k0 + 1, Math.ceil((fin - ms(0)) / 36e5)); }
   else if (rad) { dans = { at: p1.at, ty: ic, it: p1.it, tx: p1.tx }; }
-  return { abs, cours, dans, L: E.filter(x => x.a >= dep), gout: gout.filter(k => k >= dep), rad }; };
+  return { abs, cours, dans, L: E.filter(x => x.a >= dep), gout: gout.filter(k => k >= dep), rad, E }; };
 const hTxt = k => { const h = P(k).h; return h === 0 ? 'minuit' : h + NB + 'h'; };
 // heure locale de la commune : toutes celles du site (France métropolitaine, Belgique, Suisse, Luxembourg) sont à l'heure de Paris (paris, P)
 const partJ = h => h < 6 ? 0 : h < 12 ? 1 : h < 18 ? 2 : 3;
@@ -3885,6 +3886,10 @@ function resume(S, c, k0) {
 // radar), demain (son détail). Pas de pluie et pas de données ne se disent jamais pareil : « Au sec, jusqu'à demain midi » ou « Indisponible »
 const repPluie = (S, c, k0) => { const Q = episodes(S, c, k0); if (Q.abs) return { m: 'Pluie', v: 'Indisponible', s: 'Données en attente' };
   const it = (ty, i) => ty === 2 ? `Neige ${i}` : ty === 1 ? 'Pluie et neige' : `Pluie ${i}`, now = paris(Date.now()), dm = paris(Date.now() + 864e5).k, jr = (k, t) => { const p = t != null ? paris(t) : P(k); return p.k === now.k || p.h === 0 && (t ?? ms(k)) - Date.now() < 864e5 || p.h < 6 && p.k === dm && now.h >= 22 ? 'Vers ' : p.k === dm ? 'Demain ' : MAJ(p.j) + ' '; };
+  // pluie en cours ou dans l'heure : la phrase du haut dit déjà quand ; ici, combien et jusqu'à quand (27/12, Raph)
+  const eR = (Q.cours || Q.dans) && (Q.E || []).find(x => x.e > k0 && x.a <= k0 + (Q.dans ? Math.ceil((Q.dans.at - ms(k0)) / 36e5) : 0)), mR = eR ? S.r.slice(Math.max(k0, eR.a), eR.e).reduce((a, b) => a + (b || 0), 0) : 0;
+  if (eR && mR >= .2 && !(Q.cours && Q.cours.fin == null)) { const ty = (Q.cours || Q.dans).ty, fz = P(eR.e), fx = eR.e >= N ? '' : (fz.k === now.k || fz.h === 0 && ms(eR.e) - Date.now() < 864e5 ? '' : fz.k === dm ? 'demain ' : fz.j + ' ') + hTxt(eR.e);
+    return { m: EPTY[ty], v: `${cu(mR)}${NB}mm${ty ? ' d’eau' : ''}`, s: Q.cours || !fx ? 'Encore attendus' : `Jusqu’à ${fx}`, rad: Q.rad, a: k0 }; }
   if (Q.cours) { const f = Q.cours.fin; return { m: 'Accalmie', v: f == null ? 'Pas en vue' : jr(0, f) + (Math.abs(f - ms(Math.round((f - ms(0)) / 36e5))) < 6e4 ? hTxt(Math.round((f - ms(0)) / 36e5)) : hmn(f)), s: it(Q.cours.ty, Q.cours.it), rad: Q.rad, a: k0 }; }
   if (Q.dans) return { m: EPTY[Q.dans.ty], v: `Dans ${Math.max(5, Math.round((Q.dans.at - Date.now()) / 3e5) * 5)}${NB}min`, s: it(Q.dans.ty, Q.dans.it), rad: true, a: k0 };
   const x = Q.L[0]; if (x) return { m: EPTY[x.ty], v: x.sur ? jr(x.a) + hTxt(x.a) : MAJ(momE(x.a, x.e, k0).replace(/^(en|dans l’|par moments jusqu’à )/, '').trim()), s: x.sur ? it(x.ty, MOTP[intP(x.mx)]) : x.ty === 2 ? 'Flocons possibles' : 'Averses possibles', a: x.a, e: x.e };
@@ -3908,13 +3913,15 @@ function CielM({ c, S: S0, k0, fav, setFavs, favs, setCity, large, children }) {
   // décor (mer, plaine, ville ou montagne) : attend littoral.json et decors.json (petits, arrivés bien avant d'habitude) plutôt que d'afficher la montagne puis de la remplacer ; 2,5 s au plus
   const [lt, setL] = useState(0); useEffect(() => { if (!LITT || !DECO) { const tm = setTimeout(() => setL(x => x || 1), 2500); Promise.all([LITTP, DECOP]).then(() => { clearTimeout(tm); setL(2); }); } }, []);
   const decoPret = !!(LITT && DECO) || lt > 0;
-  const ic = S.i[k0], so = soleil(c), dk = DBG.ciel && DBG.ciel.split('-'), kind = dk ? dk[0] : window.CIELV ? CIELV.kind(ic, S.c[k0]) : 'couvert', lum = dk ? dk[1] : window.CIELV && so && so.ms ? CIELV.lum(Date.now(), so.ms[0], so.ms[1]) : 'jour';
+  // radar sec en ce moment, pluie dans l'heure : le ciel du haut montre les nuages du moment, pas « Averses » au-dessus de « Au sec pour l'instant » (27/12)
+  const p1 = pluie1h(c, S, k0), attend = !!(p1 && !p1.sec && p1.a > 0) && /pluie|averse|bruine|neige|mele|gouttes/.test(S.i[k0] || ''), cn = S.c[k0] ?? 1;
+  const so = soleil(c), nt = !!(window.CIELV && so && so.ms && CIELV.lum(Date.now(), so.ms[0], so.ms[1]) === 'nuit'), ic = attend ? (cn >= .95 ? 'nuages' : cn >= .7 ? (nt ? 'nuittresnuageux' : 'tresnuageux') : cn >= .35 ? (nt ? 'nuitnuages' : 'eclaircies') : nt ? 'nuitpassages' : 'passages') : S.i[k0], dk = DBG.ciel && DBG.ciel.split('-'), kind = dk ? dk[0] : window.CIELV ? CIELV.kind(ic, S.c[k0]) : 'couvert', lum = dk ? dk[1] : window.CIELV && so && so.ms ? CIELV.lum(Date.now(), so.ms[0], so.ms[1]) : 'jour';
   const pluie = DBG.ph || (() => { const p = pluie1h(c, S, k0); return p && !p.sec; })(), haut = large ? 640 : pluie ? 470 : 415, lw = large ? Math.min(2400, Math.max(1200, Math.ceil(innerWidth / 240) * 240)) : 0;
   const pret = VIVE || !!dk;   // tant que les relevés et les nuages observés ne sont pas chargés, on n'affiche ni ciel, ni picto, ni phrase qui vont changer
   const deco = decorDe(c), fond = useMemo(() => window.CIELV && pret && decoPret ? CIELV.html(kind, lum, { h: haut, w: lw || undefined, decor: deco, t: so && so.ms ? (Date.now() - so.ms[0]) / (so.ms[1] - so.ms[0]) : .5 }) : `<div class="vm-fattente" style="position:absolute;inset:0;background:${lum === 'nuit' ? 'linear-gradient(#141B30,#27304A)' : lum === 'aube' ? 'linear-gradient(#4F5D80,#B98E80)' : 'linear-gradient(#6F8DAE,#AFC0D2)'}"></div>`, [kind, lum, haut, lw, deco, pret, decoPret]);
   // décor posé avant que l'affichage soit fluide (classe anim-ok pas encore là) : affiché d'emblée, sans fondu (le fondu, figé à son début, le laissait invisible jusqu'à anim-ok, plusieurs secondes) ; un décor qui change ensuite garde son fondu
   const fq = useRef({}); if (fq.current.s !== fond) fq.current = { s: fond, f: !document.documentElement.classList.contains('anim-ok') };
-  const o = S.rec ? S.rec.o : releve(c), lp = lpn(c, S, k0);
+  const o = S.rec ? S.rec.o : releve(c), lp = attend ? null : lpn(c, S, k0);
   // S0 et non S : vueMaint a déjà ramené l'heure en cours à l'instant, tNow(S) interpolait donc deux fois (26/12 : 5,2° en haut, 4,7° dans « Mes villes »)
   const temp = !VIVE ? html`<b class="att" aria-label="Chargement"><i/></b>` : S.rec && S.rec.o.m <= 45 ? (v => html`${v < 0 ? html`<span class="vm-moins">−</span>` : ''}${Math.abs(Math.trunc(v))}<small class="vm-dec">,${Math.abs(Math.round(v * 10)) % 10}</small>`)(Math.round((S.rec.o.tr ? tNow(S0) : S.rec.o.t) * 10) / 10) : fr(S.t[k0]);
   return html`<div class=${'vm-ciel vm-' + kind + (large ? ' vd-ciel' : '')} data-nosnippet><div class=${'vm-fond' + (fq.current.f ? ' vm-fige' : '')} dangerouslySetInnerHTML=${{ __html: fond }}/>${pret && noelCiel() && html`<div class="tn-c" dangerouslySetInnerHTML=${{ __html: CIELV.traineau(lum) }}/>`}
@@ -6301,6 +6308,7 @@ function Dix({ S, c }) { const [v, setV] = useState('s'), [, maj] = useState(0),
   const court = o => o.i < 0 || o.p.k === dm ? o.nom : html`${MAJ(o.p.j.slice(0, 3))}. ${dxN(o.p.d)}`, date = o => html`${dxN(o.p.d)} ${DXM.format(Date.parse(isoP(Date.now()) + 'T12:00:00Z') + o.n * 864e5)}`;
   return html`<section class="vm-7 t7j dx"><${EtatMaj} z="j"/><div class="dx-te"><h2>Les 10 jours</h2><span class="t7maj">${majL(D.run)}</span></div>
     <div class="dx-on" role="tablist" aria-label="Affichage des 10 jours">${DXO.map(([k, t], i) => html`<button type="button" role="tab" id=${'dxo-' + k} aria-selected=${v === k} aria-controls="dx-pan" tabindex=${v === k ? 0 : -1} class=${v === k ? 'on' : ''} onClick=${() => setV(k)} onKeyDown=${e => { const s = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? 2 : 0; if (!s) return; e.preventDefault(); const q = DXO[(i + s) % 3][0]; setV(q); const b = document.getElementById('dxo-' + q); if (b) b.focus(); }}>${t}</button>`)}</div>
+    <${EvoP} S=${S} c=${c}/>
     <div id="dx-pan" role="tabpanel" aria-labelledby=${'dxo-' + v}>
     ${v === 's' && html`<div class="dx-ca"><div class="dx-lg dx-hd" aria-hidden="true"><span>Jour</span><span/><span>Min.</span><span/><span>Max.</span><span>Pluie<br/>neige</span><span>Rafales<small>km/h</small></span><span/></div>
       ${J.map(o => { const k = cle(o), on = os.includes(k), X = html`<span class=${'dx-j' + (o.i < 0 ? ' au' : '')}><b>${court(o)}</b><small><i style=${`background:${o.f[1]}`}/>${o.f[0]}</small></span><${Ic} n=${o.im} s=${36} a=${CIEL[o.im] || ''}/><span class=${'dx-n1' + froid(o.lo)}><span class="vh">minimum </span>${fr(o.lo)}°</span><${DxBar} a=${o.lo} b=${o.hi} lo=${lo} hi=${hi}/><b class="dx-x1"><span class="vh">maximum </span>${fr(o.hi)}°</b><${DxQ} e=${o.e} q=${o.q}/><span class=${'dx-ra' + (o.g >= 70 ? ' g2' : o.g >= 50 ? ' g1' : '')}><span class="vh">rafales </span>${o.g ?? '–'}</span>`;
@@ -6596,7 +6604,7 @@ function VilleM({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   const S = serie(c), fav = favs.includes(c.id), k0 = KN();
   htmPreact.useLayoutEffect(() => { document.body.classList.add('cielm'); return () => document.body.classList.remove('cielm'); }, []);   // avant l'affichage : pas d'image avec l'en-tête blanc au premier rendu
   return html`<${CielM} c=${c} S=${S} k0=${k0} fav=${fav} favs=${favs} setFavs=${setFavs} setCity=${setCity}/>
-    <div class="vm-corps" data-nosnippet><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><${HeuresV} S=${S} c=${c} t=${t} setT=${setT}/><${EvoP} S=${S} c=${c}/><${TrioM} c=${c}/></div>
+    <div class="vm-corps" data-nosnippet><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><${HeuresV} S=${S} c=${c} t=${t} setT=${setT}/>${(!DIX || FIL_TEST) && html`<${EvoP} S=${S} c=${c}/>`}<${TrioM} c=${c}/></div>
     <div class="vm-corps" data-nosnippet><div class="vm-vignette"><${CarteVue} city=${c} setCity=${setCity} t=${t} setT=${setT} L="ciel" setL=${setL} auto=${true} cls="mapa vm-carte vm-vign"/>
     <a href="#carte" class="vm-vlien" onClick=${() => carteMes('carte_utilisee', (ANCR() ? 'ville' : 'accueil') + '_mobile', 'plein_ecran', { mode: 'prevision', couche: 'ciel' })}><span>Pluie et radar autour de toi</span><b>Ouvrir la carte</b></a></div>
     <${Sept7} S=${S} c=${c}/><${BasV2} c=${c} S=${S} setL=${setL} mob/><${Autour} c=${c} setCity=${setCity} mob/></div>`;
@@ -6609,7 +6617,7 @@ function VilleD({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   htmPreact.useLayoutEffect(() => { document.body.classList.add('cield'); return () => document.body.classList.remove('cield'); }, []);   // avant l'affichage : pas d'image avec l'en-tête blanc au premier rendu
   return html`<${CielM} large c=${c} S=${S} k0=${k0} fav=${fav} favs=${favs} setFavs=${setFavs} setCity=${setCity}><${Carte} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${La} setL=${v => { setLa(v); setL(v); }} auto=${true} cls="mapa vd-carte"/></${CielM}>
     <div class="vd-corps" data-nosnippet><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><div class="vd-duo"><${HeuresV} S=${S} c=${c} t=${t} setT=${setT} grand/>
-      <${TrioM} c=${c} quatre/></div><${EvoP} S=${S} c=${c}/>
+      <${TrioM} c=${c} quatre/></div>${(!DIX || FIL_TEST) && html`<${EvoP} S=${S} c=${c}/>`}
       <${BasCote} c=${c} S=${S} setL=${setL} sept=${html`<${Sept7} S=${S} c=${c}/>`}/><${Autour} c=${c} setCity=${setCity}/></div>`;
 }
 

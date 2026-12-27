@@ -1672,7 +1672,7 @@ body .navd .nd-p .nd-lg a{display:inline;white-space:nowrap;height:auto;padding:
 /* ce qui a changé dans la prévision (Evol, aperçu ?evol) : une ligne repliée sous le titre, dans le ton des cartes des jours */
 /* « Depuis ta visite » (27/12, design de Raph) */
 .ev{margin:14px 0 0;border:1px solid #F8E3A9;border-radius:18px;background:#FFF7E0;color:#13224A;overflow:hidden}
-.ev-b{display:grid;grid-template-columns:36px minmax(0,1fr) 20px;align-items:center;gap:0 11px;width:100%;min-height:68px;padding:13px 16px 13px 14px;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.dx .ev{margin:0 0 12px}.ev-b{display:grid;grid-template-columns:36px minmax(0,1fr) 20px;align-items:center;gap:0 11px;width:100%;min-height:68px;padding:13px 16px 13px 14px;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
 .ev-b:focus-visible,.ev-r:focus-visible{outline:3px solid #3A86E4;outline-offset:-3px;border-radius:14px}
 .ev-i{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#FFEBB3;color:#8A4B0B}.ev-s{color:#13224A}
 .ev-h{display:block;font-size:13px;line-height:1.35;color:#5D6B86}.ev-h b{font-size:15px;font-weight:700;color:#13224A}.ev-p{display:block;margin-top:1px;font-size:14px;line-height:1.4}.ev-p b{font-weight:700}
