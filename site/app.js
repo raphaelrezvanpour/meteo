@@ -1265,6 +1265,9 @@ const CARTE_LENTE = { v: (() => { try { const c = document.createElement('canvas
 // ne relance plus l'animation pendant 3 jours sur cet appareil : la carte reste sur l'heure actuelle (comme « réduire les animations »), au lieu de recharger en boucle.
 // Témoin écrit toutes les 2 s pendant l'animation, effacé quand la page se ferme normalement ou passe en arrière-plan.
 const ANIM_VIE = (() => { const K = 'embellie-anim-vie', KO = 'embellie-anim-ko2'; let ko = 0;
+  // iPhone et iPad seulement (27/12, Raph : aperçu figé des jours entiers dans l'appli Android) : sur Android, fermer l'appli pendant l'animation tue la page avant que l'effacement
+  // du témoin soit écrit ; rouverte dans les 20 s, elle passait pour une page morte et la carte restait fixe 3 jours. On efface ce qui a été noté à tort
+  if (!(/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))) { try { localStorage.removeItem(K); localStorage.removeItem(KO); } catch (e) {} return () => {}; }
   try { const v = +localStorage.getItem(K) || 0; if (v && Date.now() - v < 2e4) { localStorage.setItem(KO, String(Date.now())); } localStorage.removeItem(K); ko = +localStorage.getItem(KO) || 0; } catch (e) {}
   if (ko && Date.now() - ko < 3 * 864e5) CARTE_LENTE.v = true;
   const efface = () => { try { localStorage.removeItem(K); } catch (e) {} }; addEventListener('pagehide', efface); document.addEventListener('visibilitychange', () => { if (document.hidden) efface(); });
@@ -1599,7 +1602,7 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
     const t0 = performance.now(), P = (obPast(op) ? obPlaceP : obPlace)({ O: OC, k: op, alt, w, h, px, py, sz, vil, fort: w >= 9500, cache: obR.current, m, q0: Date.parse(OC.j.t) }); const t1 = performance.now(); obDessine(c, P, op, m, sz, dpr); obP.current = { P, D: { w, px, py }, m }; c._n = [(P.pil || P.lab).length, P.pts.length, Math.round(t1 - t0), Math.round(performance.now() - t1), Math.round(w)]; c._P = P;   // pour les essais (captures, toucher) : étiquettes, points, temps de placement puis de dessin (ms), largeur de la carte
     const l = live.current, s = l.w / w, t = `translate3d(${l.px - s * (px + m[0])}px,${l.py - s * (py + m[1])}px,0) scale(${s})`; c._t = t; c.style.transform = t; reveil(); });
   useEffect(() => { if (document.fonts && !FONTE.ok) document.fonts.ready.then(() => { if (FONTE.ok) return; FONTE.ok = 1; LARG.clear(); rel(x => x + 1); }); }, [vSt]);   // largeurs mesurées avec la vraie police
-  useEffect(() => { const G = GR.current = new MOTEUR.Carte(gl.current, { mini: vign, leger: auto && !free ? APERCU + 1 : 0, mob: !free && matchMedia('(max-width: 900px)').matches }), calme = matchMedia('(prefers-reduced-motion: reduce)').matches; if (G.mort) { setMort(true); return; } let id = 0, dirty = false, V = null;
+  useEffect(() => { const G = GR.current = new MOTEUR.Carte(gl.current, { mini: vign, leger: auto && !free ? (vign && navigator.connection && navigator.connection.saveData ? 7 : APERCU + 1) : 0, mob: !free && matchMedia('(max-width: 900px)').matches }), calme = matchMedia('(prefers-reduced-motion: reduce)').matches; if (G.mort) { setMort(true); return; } let id = 0, dirty = false, V = null;
     if (gen) { const b = box.current; b._pret = b._fond = 0; b.classList.remove('pret', 'fond'); }   // nouveau canevas : on refait voir le chargement jusqu'à la première image
     // garde-fou : s, t = avancement du chargement et depuis quand il n'a pas bougé (temps de page visible seulement) ; a : image précédente
     const WD = { s: -1, t: performance.now(), a: performance.now() };
@@ -1616,12 +1619,12 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
     // appareil sans carte graphique (rendu WebGL logiciel, ex. robot de mesure de Google ; choix de Raph) : la carte reste sur l'image de l'heure, comme avec « réduire les animations »
     // (pas de mesure de cadence : le chargement des premières images la faussait et coupait la lecture sur de vrais ordinateurs)
     const enAuto = (m, n, fige) => { const A = AU.current, dt = Math.min(80, n - a0) / 1000; a0 = n;
-      if (!m.auto || A.user || !A.vis || TM.on || m.rad || calme || sobre || CARTE_LENTE.v || !document.documentElement.classList.contains('anim-ok')) { if (A.t != null) { A.t = null; A.fin = 0; hAff = null; if (!m.rad && !TM.on) { ecrit(clock(m.t).join(' '), m.t < .6 && !ANC ? 'Maintenant, selon la prévision' : 'Prévision'); barre(m.t); } majAuto(x => x + 1); } return null; }
+      if (!m.auto || A.user || !A.vis || TM.on || m.rad || calme || (sobre && !vign) || CARTE_LENTE.v || !document.documentElement.classList.contains('anim-ok')) { if (A.t != null) { A.t = null; A.fin = 0; hAff = null; if (!m.rad && !TM.on) { ecrit(clock(m.t).join(' '), m.t < .6 && !ANC ? 'Maintenant, selon la prévision' : 'Prévision'); barre(m.t); } majAuto(x => x + 1); } return null; }
       if (fige) return A.t;   // geste en cours : la lecture automatique attend, à la même image (le dessin aussi est figé)
       // départ seulement quand les images du début sont prêtes (comme la lecture automatique de la page Carte) : avant, l'heure partait pendant que la carte attendait encore ses images
       // (et une petite avance prête devant, pour ne pas repartir aussitôt au ralenti)
       if (A.t == null && (!(piPret(m.t) && MOTEUR.prevPret(m.L, OFF + m.t)) || vitL(m.L, m.t)[0] < .5)) return null;
-      const t0 = m.t, t1 = TMAX(); if (A.t == null) majAuto(x => x + 1); if (A.t == null || A.t < t0) { A.t = t0; A.fin = 0; A.s = 1; }
+      const t0 = m.t, t1 = sobre ? Math.min(TMAX(), t0 + 6) : TMAX();   /* économiseur de données : l'aperçu (paquets légers) ne montre que les 6 prochaines heures */ if (A.t == null) majAuto(x => x + 1); if (A.t == null || A.t < t0) { A.t = t0; A.fin = 0; A.s = 1; }
       // fin de la boucle : fondu au noir, retour au début une fois ses images prêtes (préparées pendant le fondu ; au plus 3 s d'attente de plus)
       if (A.fin) { A.fin += dt; A.f = cl((A.fin - .9) / .35, 0, 1); const r0 = Math.min(piPret(t0), MOTEUR.prevPret(m.L, OFF + t0)); if (A.fin >= 1.25 && (r0 || A.fin > 4.25)) { A.t = t0; A.fin = 0; A.ret = 1e-6; } }
       else { const ac = ACC(A.t - t0, 3); A.t = avanceDoux(A, m.L, A.t, dt * PIV(A.t) * ac, dt);   /* animation automatique de l'accueil : 1 h par seconde (2 fois moins vite qu'avant, choix de Raph) ; lecture douce comme la page Carte */ if (A.t >= t1) { A.t = t1; A.fin = 1e-6; } if (A.ret) { A.ret += dt; A.f = 1 - cl(A.ret / .4, 0, 1); if (A.ret >= .4) A.ret = 0; } else A.f = 0; }
