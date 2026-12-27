@@ -3594,10 +3594,11 @@ const Phrase = ({ s }) => { if (MQM.matches) s = s.replace(/\s*\([^)]*\)/g, '');
 const PHM = ({ c, S, k0, kind }) => { const p = DBG.ph ? fauxPH(DBG.ph === 'neige') : pluie1h(c, S, k0); if (!p || p.sec) return null;
   const fort = Math.max(...p.v) >= 4, col = kind === 'mele' || p.me ? '#D6DCFF' : p.ne ? '#E2D8FF' : fort ? '#FFD27A' : '#C7DEFF', L = p.v.length * p.pas / 6e4;
   // texte (p.q) et barre (seuil P1S) : ceux de pluie1h, les mêmes que la phrase du haut ; rien de montré dans la barre que le texte compte sec
-  // (27/12, Raph : « Pluie dans 15 min » écrit trois fois) : pluie à venir, la phrase du haut dit déjà quoi et dans combien de temps ; l'encart ne garde que ce qu'elle ne dit pas
-  const av = p.a > 0, quand = av ? p.q.replace(/^dans \d+\s?min,?\s*/, '') : p.rep || p.it_ ? p.q : '';   // pluie en cours : la phrase dit déjà l'accalmie ; l'encart précise seulement un arrêt court ou des pauses
+  // (27/12, Raph : « Pluie dans 15 min » écrit trois fois) : c'est l'encart qui le dit ; la phrase du haut dit combien de temps ça dure, le repère combien il tombe.
+  // Pluie en cours : la phrase dit déjà l'accalmie, l'encart précise seulement un arrêt court ou des pauses. Court arrêt vu au radar mais le modèle continue (rep) : pas de « pendant 20 min »
+  const quand = p.a > 0 ? (p.rep ? p.q.replace(/, pendant .*$/, '') : p.q) : p.rep || p.it_ ? p.q : '';
   const fin = L >= 60 && L % 60 === 0 ? `+ ${L / 60}${NB}h` : `+ ${L}${NB}min`;
-  return html`<div class="vm-phm"><p><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3.5 4.6 6 8 6 11a6 6 0 0 1-12 0c0-3 2.5-6.4 6-11z" fill=${col}/></svg><b>${av ? 'Dans l’heure qui vient' : p.tx}</b>${quand && html` <i>${quand}</i>`}</p>
+  return html`<div class="vm-phm"><p><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3.5 4.6 6 8 6 11a6 6 0 0 1-12 0c0-3 2.5-6.4 6-11z" fill=${col}/></svg><b>${p.tx}</b>${quand && html` <i>${quand}</i>`}</p>
     <div class="vm-phb" style=${`grid-template-columns:repeat(${p.v.length},minmax(0,1fr))`} role="img" aria-label=${`Intensité ${p.ne ? 'de la neige' : p.me ? 'de la pluie et de la neige mêlées' : 'de la pluie'} par tranches de ${p.pas / 6e4} minutes sur ${L} minutes`}>${p.v.map(x => { const k = x >= P1S ? Math.min(1, Math.log(1 + x) / Math.log(11)) : 0; return html`<span style=${`height:${k ? Math.max(4, Math.round(4 + k * 18)) : 2}px;background:${col};opacity:${k ? 1 : .35}`}/>`; })}</div>
     <div class="vm-phl"><span>Maintenant</span><span>+ ${L / 2}${NB}min</span><span>${fin}</span></div></div>`; };
 // communes du littoral (à moins de 5 km de la mer et sous 200 m) : cases de 0,04°, calculées une fois pour toutes
@@ -3815,7 +3816,8 @@ const episodes = (S, c, k0) => { const R = S.r || [], abs = !R.length || k0 >= N
     if (rNow) { if (p1.fin != null && !p1.rep) fin = p1.fin; else if (p1.rep && p1.rep.k > 0) fin = ms(p1.rep.k); else if (p1.fin == null) { const kz = Math.max(k0 + 1, Math.floor((p1.hz - ms(0)) / 36e5)), sv = E.find(x => x.a <= kz && x.e > kz) || ici; fin = !sv ? p1.hz : sv.e >= N ? null : Math.max(p1.hz, ms(sv.e)); } }
     else fin = !ici || ici.e >= N ? null : ms(ici.e);
     cours = { fin, ty: ic, it: rNow ? p1.it : MOTP[intP(R[k0] || 0)] }; dep = fin == null ? N : Math.max(k0 + 1, Math.ceil((fin - ms(0)) / 36e5)); }
-  else if (rad) { dans = { at: p1.at, ty: ic, it: p1.it, tx: p1.tx }; }
+  else if (rad) { const kz = Math.max(k0, Math.floor((p1.hz - ms(0)) / 36e5)), sv = E.find(x => x.a <= kz + 1 && x.e > kz);
+    dans = { at: p1.at, ty: ic, it: p1.it, tx: p1.tx, mm: p1.v.reduce((x, y) => x + y, 0) * p1.pas / 36e5, fin: p1.fin != null && !p1.rep ? p1.fin : p1.rep && p1.rep.k > 0 ? ms(p1.rep.k) : p1.rep ? null : !sv ? p1.hz : sv.e >= N ? null : Math.max(p1.hz, ms(sv.e)) }; }
   return { abs, cours, dans, L: E.filter(x => x.a >= dep), gout: gout.filter(k => k >= dep), rad, E }; };
 const hTxt = k => { const h = P(k).h; return h === 0 ? 'minuit' : h + NB + 'h'; };
 // heure locale de la commune : toutes celles du site (France métropolitaine, Belgique, Suisse, Luxembourg) sont à l'heure de Paris (paris, P)
@@ -3861,7 +3863,9 @@ function resume(S, c, k0) {
   if (raf >= VF) { let plus = ''; try { const T = tempeteIci(c); if (T && T.niv > 0 && T.m >= raf + 5) plus = `, jusqu’à ${T.m}${NB}km/h ${T.q}`; } catch (e) {} return [enc ? enc.replace(/\.$/, '') + ', et du vent fort.' : `Ça va souffler fort ${kr === k0 ? 'dans l’heure' : MOM(kr, k0)}.`, `Rafales jusqu’à ${raf}${NB}km/h${plus}.`]; }
   // 2. ce qui tombe maintenant, ou dans l'heure (radar)
   if (Q.cours) return [enc, acc()];
-  if (Q.dans) return ['Au sec pour l’instant.', `${Q.dans.tx} dans ${Math.max(5, Math.round((Q.dans.at - Date.now()) / 3e5) * 5)}${NB}min.`];
+  // pluie dans l'heure : l'encart juste dessous dit quoi et dans combien de temps ; ici, ce qui arrive et jusqu'à quand (27/12, Raph)
+  if (Q.dans) { const d = Q.dans, bref = d.fin != null && d.fin - d.at <= 24e5, rt = d.fin != null && Q.L.find(x => ms(x.a) > d.fin), arr = d.ty === 2 ? (d.it === 'forte' ? 'De fortes chutes de neige arrivent.' : bref ? 'Une averse de neige arrive.' : 'La neige arrive.') : d.ty === 1 ? 'Pluie et neige arrivent.' : bref ? (d.it === 'forte' ? 'Une forte averse arrive.' : 'Une averse arrive.') : d.it === 'forte' ? 'Une forte pluie arrive.' : 'La pluie arrive.';
+    return [arr, d.fin == null ? 'Pas d’accalmie en vue.' : `${bref ? 'Retour au sec' : 'Accalmie'} ${tMs(d.fin)}${rt && rt.sur && ms(rt.a) - d.fin <= (P(rt.a).k === paris(d.fin).k ? 8 : 4) * 36e5 ? `, puis retour ${rt.ty === 2 ? 'de la neige' : 'de la pluie'} vers ${hTxt(rt.a)}` : ''}.`]; }
   // 3. week-end : vendredi dès 16 h, si rien n'arrive avant samedi 8 h
   if (now.j === 'vendredi' && h >= 16 && !(pr && ms(pr.a) < ms(k0) + (32 - h) * 36e5)) { const W = S.week || [], sa = W.find(d => d.p.k === dm), di = W.find(d => d.p.k === paris(Date.now() + 2 * 864e5).k);
     if (sa && di) { const m = d => (d.rn || 0) + (d.sn || 0) >= 1 ? ((d.sn || 0) > (d.rn || 0) ? 'neige' : 'pluie') : '', a = m(sa), b = m(di), pos = d => d.conf ? ' possible' : '', tx = Math.max(sa.hi, di.hi);
@@ -3886,10 +3890,11 @@ function resume(S, c, k0) {
 // radar), demain (son détail). Pas de pluie et pas de données ne se disent jamais pareil : « Au sec, jusqu'à demain midi » ou « Indisponible »
 const repPluie = (S, c, k0) => { const Q = episodes(S, c, k0); if (Q.abs) return { m: 'Pluie', v: 'Indisponible', s: 'Données en attente' };
   const it = (ty, i) => ty === 2 ? `Neige ${i}` : ty === 1 ? 'Pluie et neige' : `Pluie ${i}`, now = paris(Date.now()), dm = paris(Date.now() + 864e5).k, jr = (k, t) => { const p = t != null ? paris(t) : P(k); return p.k === now.k || p.h === 0 && (t ?? ms(k)) - Date.now() < 864e5 || p.h < 6 && p.k === dm && now.h >= 22 ? 'Vers ' : p.k === dm ? 'Demain ' : MAJ(p.j) + ' '; };
-  // pluie en cours ou dans l'heure : la phrase du haut dit déjà quand ; ici, combien et jusqu'à quand (27/12, Raph)
-  const eR = (Q.cours || Q.dans) && (Q.E || []).find(x => x.e > k0 && x.a <= k0 + (Q.dans ? Math.ceil((Q.dans.at - ms(k0)) / 36e5) : 0)), mR = eR ? S.r.slice(Math.max(k0, eR.a), eR.e).reduce((a, b) => a + (b || 0), 0) : 0;
-  if (eR && mR >= .2 && !(Q.cours && Q.cours.fin == null)) { const ty = (Q.cours || Q.dans).ty, fz = P(eR.e), fx = eR.e >= N ? '' : (fz.k === now.k || fz.h === 0 && ms(eR.e) - Date.now() < 864e5 ? '' : fz.k === dm ? 'demain ' : fz.j + ' ') + hTxt(eR.e);
-    return { m: EPTY[ty], v: `${cu(mR)}${NB}mm${ty ? ' d’eau' : ''}`, s: Q.cours || !fx ? 'Encore attendus' : `Jusqu’à ${fx}`, rad: Q.rad, a: k0 }; }
+  // pluie en cours ou dans l'heure : la phrase du haut dit déjà quand ; ici, combien (27/12, Raph)
+  if (Q.cours || Q.dans) { const q = Q.cours || Q.dans, sf = q.fin == null, eR = (Q.E || []).find(x => x.e > k0 && x.a <= k0 + (Q.dans ? Math.ceil((Q.dans.at - ms(k0)) / 36e5) : 0));
+    // pas de fin en vue : ce qui tombe d'ici 24 h ; averse que seul le radar voit : la quantité du radar
+    const mR = sf ? S.r.slice(k0, k0 + 24).reduce((a, b) => a + (b || 0), 0) : Math.max(eR ? S.r.slice(Math.max(k0, eR.a), eR.e).reduce((a, b) => a + (b || 0), 0) : 0, Q.dans ? Q.dans.mm || 0 : 0);
+    if (mR > 0) return { m: EPTY[q.ty], v: `${cu(Math.max(.2, mR))}${NB}mm${q.ty ? ' d’eau' : ''}`, s: sf ? 'Dans les 24 h' : Q.cours ? 'Encore attendus' : 'Attendus', rad: Q.rad, a: k0 }; }
   if (Q.cours) { const f = Q.cours.fin; return { m: 'Accalmie', v: f == null ? 'Pas en vue' : jr(0, f) + (Math.abs(f - ms(Math.round((f - ms(0)) / 36e5))) < 6e4 ? hTxt(Math.round((f - ms(0)) / 36e5)) : hmn(f)), s: it(Q.cours.ty, Q.cours.it), rad: Q.rad, a: k0 }; }
   if (Q.dans) return { m: EPTY[Q.dans.ty], v: `Dans ${Math.max(5, Math.round((Q.dans.at - Date.now()) / 3e5) * 5)}${NB}min`, s: it(Q.dans.ty, Q.dans.it), rad: true, a: k0 };
   const x = Q.L[0]; if (x) return { m: EPTY[x.ty], v: x.sur ? jr(x.a) + hTxt(x.a) : MAJ(momE(x.a, x.e, k0).replace(/^(en|dans l’|par moments jusqu’à )/, '').trim()), s: x.sur ? it(x.ty, MOTP[intP(x.mx)]) : x.ty === 2 ? 'Flocons possibles' : 'Averses possibles', a: x.a, e: x.e };
@@ -3913,7 +3918,7 @@ function CielM({ c, S: S0, k0, fav, setFavs, favs, setCity, large, children }) {
   // décor (mer, plaine, ville ou montagne) : attend littoral.json et decors.json (petits, arrivés bien avant d'habitude) plutôt que d'afficher la montagne puis de la remplacer ; 2,5 s au plus
   const [lt, setL] = useState(0); useEffect(() => { if (!LITT || !DECO) { const tm = setTimeout(() => setL(x => x || 1), 2500); Promise.all([LITTP, DECOP]).then(() => { clearTimeout(tm); setL(2); }); } }, []);
   const decoPret = !!(LITT && DECO) || lt > 0;
-  // radar sec en ce moment, pluie dans l'heure : le ciel du haut montre les nuages du moment, pas « Averses » au-dessus de « Au sec pour l'instant » (27/12)
+  // radar sec en ce moment, pluie dans l'heure : le ciel du haut montre les nuages du moment, pas « Averses » tant qu'il ne pleut pas (27/12)
   const p1 = pluie1h(c, S, k0), attend = !!(p1 && !p1.sec && p1.a > 0) && /pluie|averse|bruine|neige|mele|gouttes/.test(S.i[k0] || ''), cn = S.c[k0] ?? 1;
   const so = soleil(c), nt = !!(window.CIELV && so && so.ms && CIELV.lum(Date.now(), so.ms[0], so.ms[1]) === 'nuit'), ic = attend ? (cn >= .95 ? 'nuages' : cn >= .7 ? (nt ? 'nuittresnuageux' : 'tresnuageux') : cn >= .35 ? (nt ? 'nuitnuages' : 'eclaircies') : nt ? 'nuitpassages' : 'passages') : S.i[k0], dk = DBG.ciel && DBG.ciel.split('-'), kind = dk ? dk[0] : window.CIELV ? CIELV.kind(ic, S.c[k0]) : 'couvert', lum = dk ? dk[1] : window.CIELV && so && so.ms ? CIELV.lum(Date.now(), so.ms[0], so.ms[1]) : 'jour';
   const pluie = DBG.ph || (() => { const p = pluie1h(c, S, k0); return p && !p.sec; })(), haut = large ? 640 : pluie ? 470 : 415, lw = large ? Math.min(2400, Math.max(1200, Math.ceil(innerWidth / 240) * 240)) : 0;
