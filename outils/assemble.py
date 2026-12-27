@@ -51,6 +51,27 @@ for k in ('pluie', 'nuages', 'temp', 'vent'):
         json.dump({h: base64.b64encode(b).decode() for h, b in o.items()}, open(f'public/d/{k}-{i:02d}.json', 'w'), separators=(',', ':'))
         H = sorted(o); t = json.dumps({'v': VPQ, 'h': [[h, len(o[h])] for h in H]}, separators=(',', ':')).encode()
         open(f'public/d/{k}-{i:02d}.bin', 'wb').write(b'EMB1' + struct.pack('<I', len(t)) + t + b''.join(o[h] for h in H))
+# aperçu de la carte (pages ville) : mêmes paquets, images deux fois moins larges et moins hautes, 4 fois moins lourdes (d/<couche>-mNN.bin, 27/12 : sur une 4G faible, l'aperçu
+# restait figé 40 s, le temps de télécharger les paquets de la grande carte). Réduction exacte par 2 : les panneaux empilés gardent leur place.
+# Jamais bloquant : sans ces fichiers, le site reprend les paquets complets
+def reduit_(f):
+    import io
+    from PIL import Image
+    q = io.BytesIO(); Image.open(f).convert('RGB').reduce(2).save(q, 'webp', quality=70, method=4); return q.getvalue()
+try:
+    from concurrent.futures import ProcessPoolExecutor
+    F_ = [(k, int(f[-7:-5]), f) for k in ('pluie', 'nuages', 'temp') for f in sorted(glob.glob(f'sortie/{k}/*.webp'))]
+    F_ = [x for x in F_ if x[1] and (x[1] - 1) // 6 >= (off - 1) // 6]; T_ = dt.datetime.now()
+    with ProcessPoolExecutor() as X_: R_ = list(X_.map(reduit_, [x[2] for x in F_], chunksize=4, timeout=90))
+    M_ = collections.defaultdict(list)
+    for (k, n, _), b in zip(F_, R_): M_[k, (n - 1) // 6].append((n, b))
+    for (k, i), L in M_.items():
+        L.sort(); t = json.dumps({'v': VPQ, 'h': [[n, len(b)] for n, b in L]}, separators=(',', ':')).encode()
+        open(f'public/d/{k}-m{i:02d}.bin', 'wb').write(b'EMB1' + struct.pack('<I', len(t)) + t + b''.join(b for _, b in L))
+    print(f'aperçu léger : {len(R_)} images, {sum(map(len, R_)) // 1000} Ko, {(dt.datetime.now() - T_).total_seconds():.0f} s')
+except Exception as e:
+    print('aperçu léger : pas de paquets réduits (' + repr(e)[:150] + ')')
+    for f in glob.glob('public/d/*-m[0-9][0-9].bin'): os.remove(f)
 # températures des océans : branche « oceans », mise à jour une fois par jour par le workflow Océans (outils/oceans.py)
 if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
     import subprocess, tempfile

@@ -282,15 +282,23 @@ const lotsEnCours = () => Object.values(DB.ask).filter(o => !o.fini && !o.manque
 // Images AROME-PI en cours de téléchargement (utiles tout de suite) : un seul paquet à la fois, pour ne pas leur prendre le débit
 const avance = (D, a, lim = 1e9, vu = false) => { if (!D.size) return; let n = lotsEnCours() + (PGET ? 1 : 0); if (vu ? n >= 2 : n) return; const c = Math.floor((a - 1) / LOT);
   for (let i = 0; i < 9; i++) for (const d of D) { const k = c + i; if (k * LOT + 1 > DB.nh || k > lim) return; if (!DB.ask[d + k]) { lot(d, k); if (!vu || ++n >= 2) return; } } };
+// aperçu des pages ville (o.mini) : paquets réduits (d/<couche>-mNN.bin, 4 fois plus légers, outils/assemble.py), sans AROME-PI ni mouvement tant que l'indispensable n'est pas là.
+// Dès qu'une grande carte s'ouvre (complet), tout repasse aux paquets complets, pour le reste de la visite
+const MINID = /^(nuages|pluie|temp)$/, mini = dir => DB.mini && MINID.test(dir);
+const complet = () => { if (!DB.mini) { DB.mini = 0; return; } DB.mini = 0; const RE = /^(nuages|pluie|temp)\d+$/;
+  for (const k in DB.ask) if (DB.ask[k].mini) delete DB.ask[k]; for (const k in brut) if (RE.test(k)) delete brut[k]; for (const k in DB.im) if (RE.test(k)) { if (DB.im[k].b) DB.im[k].b.close(); delete DB.im[k]; }
+  for (const [k, x] of DEC) if (RE.test(k)) { DECO -= x.px.length; DEC.delete(k); } for (const o of [DB.mq, DB.ie, DB.rl]) for (const k in o) if (RE.test(k)) delete o[k];
+  for (const c of DB.cartes) { c.mini = false; if (c.g) for (const k in c.tx) if (RE.test(k)) { c.g.deleteTexture(c.tx[k].t); delete c.tx[k]; } c.der = {}; } };
 function lot(dir, c) { const id = dir + c; if (c < 0 || c * LOT + 1 > DB.nh) return null; const q = DB.ask[id]; if (q) { if (!q.manque || Date.now() - q.manque < REPOS) return null; delete DB.ask[id]; }
-  const o = DB.ask[id] = {}, H = []; for (let h = c * LOT + 1; h <= c * LOT + LOT; h++) H.push(dir + h);
+  const o = DB.ask[id] = { mini: mini(dir) }, H = []; for (let h = c * LOT + 1; h <= c * LOT + LOT; h++) H.push(dir + h);
   // avec worker : JSON et base64 lus hors du fil principal (46 à 98 ms par paquet sur le fil principal à CPU x4 avant) ; paquet illisible : nouvel essai, comme un JSON tronqué
   const lire = WK ? b => wEnvoie({ op: 'lot', b }).then(m => { if (m.err) throw m.err; return m.L; }) : b => jsonDe(b).then(j => Object.keys(j).map(k => [+k, new Blob([b64o(j[k])], { type: 'image/webp' })]));
   // paquet binaire d'abord (un seul essai), sinon le paquet JSON comme avant (avec ses nouveaux essais) ; absent (404, assemblage pas encore à jour) : plus demandé de la session
   const nom = `d/${dir}-${String(c).padStart(2, '0')}`, est = { nuages: 15e5, pluie: 6e5, temp: 2e5, vent: 5e5 }[dir] || 5e5, json = () => prendre(nom + '.json' + VER, { est, lire });
-  const pq = !BIN.ok ? json() : prendre(nom + '.bin' + VER, { est, lire: binDe, n: 1, muet: 1 }).catch(e => {
-    if (BIN.ok && (e === 404 || e === 'format' || (e === 'vieux' && ++BIN.vieux >= 2))) { BIN.ok = false; console.info('Embellie : paquets binaires des cartes indisponibles (' + e + '), paquets JSON'); } return json(); });
-  return (o.p = pq.then(L => { if (DB.ask[id] !== o) return; o.fini = 1; H.forEach(k => { delete DB.mq[k]; }); for (const [k, b] of L) brut[dir + k] = b; dit(); },
+  const pq = o.mini && !DB.sansMini ? prendre(`d/${dir}-m${String(c).padStart(2, '0')}.bin` + VER, { est: est / 4, lire: binDe, n: 2, muet: 1 }).catch(() => { DB.sansMini = 1; return gros(); }) : gros();
+  function gros() { return !BIN.ok ? json() : prendre(nom + '.bin' + VER, { est, lire: binDe, n: 1, muet: 1 }).catch(e => {
+    if (BIN.ok && (e === 404 || e === 'format' || (e === 'vieux' && ++BIN.vieux >= 2))) { BIN.ok = false; console.info('Embellie : paquets binaires des cartes indisponibles (' + e + '), paquets JSON'); } return json(); }); }
+  return (o.p = pq.then(L => { if (DB.ask[id] !== o) return; o.fini = 1; H.forEach(k => { delete DB.mq[k]; }); for (const [k, b] of L) brut[dir + k] = b; dit(); if (DB.ncm && Object.values(DB.ask).filter(x => x.fini).length >= 6) chargeFlux(); },
     () => { if (DB.ask[id] !== o) return; o.manque = Date.now(); H.forEach(k => { if (!brut[k]) DB.mq[k] = 1; }); dit(); setTimeout(dit, REPOS + 100); })); }
 // image décodée (ImageBitmap) de l'heure h, ou null en attendant ; image illisible : nouveaux essais, puis paquet rechargé une fois, puis heure manquante
 function image(dir, h) { const id = dir + h, q = DB.im[id]; if (q) { q.vu = performance.now(); return q.b; } if (!brut[id] || DB.mq[id]) return null; const o = DB.im[id] = { b: null, vu: performance.now() };
@@ -448,7 +456,7 @@ class Carte {
   // perte du contexte graphique (téléphone qui récupère sa mémoire, onglet en arrière-plan, pilote relancé) : on la signale (perdu = depuis quand),
   // et à la restauration tout l'état graphique est refait (programme, textures) à partir des images gardées en mémoire ; sans restauration, l'interface remplace le canevas
   // o.leger : aperçu (cartes des pages ville et d'accueil) : nombre d'heures lues d'avance au départ (au lieu de 48), puis la lecture tire les suivantes au fil de l'eau (9 h d'avance sur l'heure affichée) ; o.mob : fonds de carte réduits à 2048 px (petit écran, hors page Carte)
-  constructor(cv, o = {}) { this.cv = cv; this.leger = o.leger || 0; this.mob = !!o.mob || IOS; this.gen = 0; this.f = () => { this.neuf = true; if (this.reveil) this.reveil(); }; DB.sub.add(this.f); DB.cartes.add(this); DB.nc = 1; if (DB.nh > 1) chargeFlux();
+  constructor(cv, o = {}) { this.cv = cv; this.leger = o.leger || 0; this.mob = !!o.mob || IOS; this.gen = 0; this.f = () => { this.neuf = true; if (this.reveil) this.reveil(); }; DB.sub.add(this.f); if (o.mini && DB.mini == null) DB.mini = 1; this.mini = !!o.mini && !!DB.mini; if (!o.mini) complet(); DB.cartes.add(this); if (this.mini) DB.ncm = 1; else { DB.nc = 1; if (DB.nh > 1) chargeFlux(); }
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.mort = true; this.perdu = performance.now(); });
     cv.addEventListener('webglcontextrestored', () => { if (!this.fini) this.prepare(); }); this.prepare(); }
   prepare() { const cv = this.cv, g = this.g = this.g || cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' }); if (!g || g.isContextLost()) { this.mort = true; return; } this.gen++;
@@ -609,7 +617,7 @@ class Carte {
     [A || this.vide, B || this.vide, a > 0 ? this.flux(a - 1) : FO || this.vide, T, J || this.vide, N || this.vide, this.pal[l] || this.vide, R[0] || this.vide, R[1] || this.vide, this.pal[0]].forEach((t, i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); });
     const TT = (l === 0 || l === 4) ? this.paire('temp', Math.max(1, Math.min(DB.nh, x))) : [null, null, -9, 0, 0]; [TT[0] || this.vide, TT[1] || this.vide].forEach((t, i) => { g.activeTexture(g.TEXTURE10 + i); g.bindTexture(g.TEXTURE_2D, t); }); g.uniform1f(this.U('ut'), TT[3]);
     // mode Prévision, couches pluie : AROME-PI au quart d'heure sur les premières heures (voir Carte.pi), mêlé à la pluie de la prévision dans le shader (pm)
-    const pp = !rd && !vs && !rad && (l === 0 || l === 4) ? (chargePi(), this.pi(quand)) : (this.piLibere(), null);
+    const pp = !rd && !vs && !rad && !this.mini && (l === 0 || l === 4) ? (chargePi(), this.pi(quand)) : (this.piLibere(), null);
     const nep = !pp && rd && (l === 0 || l === 4) ? this.neoPaire(quand) : null;   // images radar : neige des stations (PA et PB sont libres sans la prévision AROME-PI)
     [pp ? pp[0] : nep ? nep[0] : this.vide, pp ? pp[1] : nep ? nep[1] : this.vide, pp && pp[3] >= 0 ? this.fpTex(pp[3]) : this.vide].forEach((t, i) => { g.activeTexture(g.TEXTURE12 + i); g.bindTexture(g.TEXTURE_2D, t); });
     g.uniform1f(this.U('no'), nep ? 1 : 0); g.uniform1f(this.U('uo'), nep ? nep[2] : 0);

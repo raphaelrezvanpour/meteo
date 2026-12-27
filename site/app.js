@@ -1555,7 +1555,7 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
   const stopAuto = garde => { const A = AU.current; plein(); if (auto && !A.user) { const x = A.t; A.user = true; A.t = null; majAuto(x => x + 1); if (garde && x != null) setT(x); } };   // garde : on reste sur l'image affichée
   // bascule Prévision / Radar (pluie seulement) : le radar n'est chargé qu'à la première demande
   // rad : false (prévision), 'radar' ou 'sat' ; rok : [type, 'ch' pendant le chargement ou message d'erreur]
-  const [rad, setRad] = useState(false), [rok, setRok] = useState(null), radOk = L === 'pluie' || L === 'ciel', satOk = SATQ && (L === 'ciel' || L === 'nuages'), obs = rad === 'sat' ? satOk : rad === 'radar' && radOk; RM.on = !!obs; RM.k = rad === 'sat' ? 'sat' : 'radar'; RM.pl = radOk; RM.L = L;
+  const [rad, setRad] = useState(false), [rok, setRok] = useState(null), radOk = L === 'pluie' || L === 'ciel', satOk = SATQ && (L === 'ciel' || L === 'nuages'), obs = rad === 'sat' ? satOk : rad === 'radar' && radOk; RM.on = !!obs; RM.k = rad === 'sat' ? 'sat' : 'radar'; const vign = /vm-vign/.test(cls || ''); RM.pl = radOk && !vign; RM.L = L;   /* vign : aperçu des pages ville, léger (sans AROME-PI) */
   // mode Observé des couches Température et Vent (rad = 'st') : carte tirée des relevés des stations (d/obsc.json, outils/obs_carte.py) ; RM.on reste faux (pas de film : un seul relevé)
   const stOk = L === 'temp' || L === 'vent', OC = MOTEUR.obsc(), vSt = rad === 'st' && stOk && !!OC && !!OC.j.st;
   // op : paramètre observé (OBP) ; apl : aplat estimé visible ; alt : classes d'altitude montrées ; fi : fiche ouverte (indice de la station) ; cla : classement ouvert
@@ -1568,7 +1568,7 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
   useEffect(() => { if (vSt && op === 'fx' && !obRaf(OC)) setOp0('v'); });   // rafales disparues des données : retour au vent moyen
   if (vSt) { const V = MOTEUR.obv; V.k = op === 't' || op === 'tn' || op === 'tx' ? op : op === 'v' ? 'v' : ''; V.ap = apl && OBK[op][5] ? 1 : 0; V.h = -1; }
   useEffect(() => { if (rad && !obs && !(rad === 'st' && stOk) && !(rok && rok[1] === 'ch')) { setRad(false); setT(TNOW()); } }, [L]);   // (passage radar ↔ stations en cours : la couche change avant la fin du chargement)
-  useEffect(() => () => { RM.on = false; RM.k = 'radar'; RM.pl = false; }, []); useEffect(() => { if (radOk) MOTEUR.chargePi().then(p => p && rel(x => x + 1)); }, [radOk]);
+  useEffect(() => () => { RM.on = false; RM.k = 'radar'; RM.pl = false; }, []); useEffect(() => { if (radOk && !vign) MOTEUR.chargePi().then(p => p && rel(x => x + 1)); }, [radOk]);
   // radar rechargé en arrière-plan (nouvelle image) : si on regardait la dernière image, on suit la nouvelle
   useEffect(() => MOTEUR.surRadar(() => rel(x => x + 1)), []);
   // nuages observés : comme le radar, on suit les nouvelles images satellite sans recharger la page (sat.json vérifié toutes les minutes)
@@ -1599,7 +1599,7 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
     const t0 = performance.now(), P = (obPast(op) ? obPlaceP : obPlace)({ O: OC, k: op, alt, w, h, px, py, sz, vil, fort: w >= 9500, cache: obR.current, m, q0: Date.parse(OC.j.t) }); const t1 = performance.now(); obDessine(c, P, op, m, sz, dpr); obP.current = { P, D: { w, px, py }, m }; c._n = [(P.pil || P.lab).length, P.pts.length, Math.round(t1 - t0), Math.round(performance.now() - t1), Math.round(w)]; c._P = P;   // pour les essais (captures, toucher) : étiquettes, points, temps de placement puis de dessin (ms), largeur de la carte
     const l = live.current, s = l.w / w, t = `translate3d(${l.px - s * (px + m[0])}px,${l.py - s * (py + m[1])}px,0) scale(${s})`; c._t = t; c.style.transform = t; reveil(); });
   useEffect(() => { if (document.fonts && !FONTE.ok) document.fonts.ready.then(() => { if (FONTE.ok) return; FONTE.ok = 1; LARG.clear(); rel(x => x + 1); }); }, [vSt]);   // largeurs mesurées avec la vraie police
-  useEffect(() => { const G = GR.current = new MOTEUR.Carte(gl.current, { leger: auto && !free ? APERCU + 1 : 0, mob: !free && matchMedia('(max-width: 900px)').matches }), calme = matchMedia('(prefers-reduced-motion: reduce)').matches; if (G.mort) { setMort(true); return; } let id = 0, dirty = false, V = null;
+  useEffect(() => { const G = GR.current = new MOTEUR.Carte(gl.current, { mini: vign, leger: auto && !free ? APERCU + 1 : 0, mob: !free && matchMedia('(max-width: 900px)').matches }), calme = matchMedia('(prefers-reduced-motion: reduce)').matches; if (G.mort) { setMort(true); return; } let id = 0, dirty = false, V = null;
     if (gen) { const b = box.current; b._pret = b._fond = 0; b.classList.remove('pret', 'fond'); }   // nouveau canevas : on refait voir le chargement jusqu'à la première image
     // garde-fou : s, t = avancement du chargement et depuis quand il n'a pas bougé (temps de page visible seulement) ; a : image précédente
     const WD = { s: -1, t: performance.now(), a: performance.now() };
@@ -3805,6 +3805,13 @@ const noelCiel = () => { if (!window.CIELV || !CIELV.traineau) return false; if 
 // dans l'heure { at, ty, it }, L : épisodes à venir { a, e : première et dernière heure (e exclue), mm, mx, ty, tr : par moments, p : risque, sur : horaire sûr },
 // gout : heures avec seulement quelques gouttes }
 const EPTY = ['Pluie', 'Pluie et neige', 'Neige'];
+// vient-il de pleuvoir ici (dans l'heure) ? vu au radar juste avant maintenant, ou prévu depuis au moins 20 min dans l'heure en cours, ou affiché « en cours » sur cet
+// appareil il y a moins de 90 min. Sert à dire « La pluie revient » plutôt que « La pluie arrive » (27/12, Raph : pluie arrêtée depuis quelques minutes)
+const PLUV = { k: 'embellie-pluie-vue' }, pluVu = (c, pose) => { try { const id = String(c.id ?? c.n), o = JSON.parse(localStorage.getItem(PLUV.k) || '{}'), n = Date.now();
+  if (pose) { if (o.id === id && n - o.t < 6e4) return true; localStorage.setItem(PLUV.k, JSON.stringify({ id, t: n })); return true; } return o.id === id && n - o.t < 54e5 && n >= o.t; } catch (e) { return false; } };
+const vientPlu = (S, c, k0) => { if (pluVu(c)) return true; if ((S.r[k0] || 0) >= .2 && Date.now() - ms(k0) >= 12e5 && Date.now() - ms(k0) < 36e5) return true;
+  const i = P1H && ixc(c), n = P1H && P1H.n || 12; if (i == null || !P1H) return false; const t0 = Date.parse(P1H.t) + (P1H.debut ?? 0) * 6e4, o = Math.min(n, Math.floor((Date.now() - t0) / ((P1H.pas || 5) * 6e4)));
+  return o > 0 && o < n && Array.from(P1H.u.subarray(i * n, i * n + o)).some(x => x / 10 >= P1S); };
 const episodes = (S, c, k0) => { const R = S.r || [], abs = !R.length || k0 >= N || R.slice(k0, k0 + 6).some(v => v == null || !isFinite(v)); if (abs) return { abs, L: [], gout: [] };
   const p1 = pluie1h(c, S, k0), gt = k => k < N && (R[k] || 0) >= .1, wet = k => (R[k] || 0) >= .2 || (gt(k) && (R[k + 1] || 0) >= .2), E = [], gout = [];
   for (let k = k0; k < N; k++) { if (!gt(k)) continue; const a = k; let e = k + 1, tr = 0; while (e < N && (gt(e) || gt(e + 1))) { if (!gt(e)) tr++; e++; }
@@ -3867,9 +3874,10 @@ function resume(S, c, k0) {
   const G = (S.g || []).slice(k0, k0 + 24), raf = Math.max(...G), kr = k0 + G.indexOf(raf);
   if (raf >= VF) { let plus = ''; try { const T = tempeteIci(c); if (T && T.niv > 0 && T.m >= raf + 5) plus = `, jusqu’à ${T.m}${NB}km/h ${T.q}`; } catch (e) {} return [enc ? enc.replace(/\.$/, '') + ', et du vent fort.' : `Ça va souffler fort ${kr === k0 ? 'dans l’heure' : MOM(kr, k0)}.`, `Rafales jusqu’à ${raf}${NB}km/h${plus}.`]; }
   // 2. ce qui tombe maintenant, ou dans l'heure (radar)
-  if (Q.cours) return [enc, acc()];
+  if (Q.cours) { if (Q.rad) pluVu(c, true); return [enc, acc()]; }
+  if (Q.dans && Q.dans.ty !== 1 && vientPlu(S, c, k0)) Q.dans.re = true;
   // pluie dans l'heure : l'encart juste dessous dit quoi et dans combien de temps ; ici, ce qui arrive et jusqu'à quand (27/12, Raph)
-  if (Q.dans) { const d = Q.dans, bref = d.fin != null && d.fin - d.at <= 24e5, rt = d.fin != null && Q.L.find(x => ms(x.a) > d.fin), arr = d.ty === 2 ? (d.it === 'forte' ? 'De fortes chutes de neige arrivent.' : bref ? 'Une averse de neige arrive.' : 'La neige arrive.') : d.ty === 1 ? 'Pluie et neige arrivent.' : bref ? (d.it === 'forte' ? 'Une forte averse arrive.' : 'Une averse arrive.') : d.it === 'forte' ? 'Une forte pluie arrive.' : 'La pluie arrive.';
+  if (Q.dans) { const d = Q.dans, bref = d.fin != null && d.fin - d.at <= 24e5, rt = d.fin != null && Q.L.find(x => ms(x.a) > d.fin), arr = d.re ? `${d.it === 'forte' ? (d.ty === 2 ? 'La neige revient, forte' : 'La pluie revient, forte') : d.ty === 2 ? 'La neige revient' : 'La pluie revient'}.` : d.ty === 2 ? (d.it === 'forte' ? 'De fortes chutes de neige arrivent.' : bref ? 'Une averse de neige arrive.' : 'La neige arrive.') : d.ty === 1 ? 'Pluie et neige arrivent.' : bref ? (d.it === 'forte' ? 'Une forte averse arrive.' : 'Une averse arrive.') : d.it === 'forte' ? 'Une forte pluie arrive.' : 'La pluie arrive.';
     return [arr, d.fin == null ? 'Pas d’accalmie en vue.' : `${bref ? 'Retour au sec' : mFin(d.fin)} ${tMs(d.fin)}${rt && rt.sur && ms(rt.a) - d.fin <= (P(rt.a).k === paris(d.fin).k ? 8 : 4) * 36e5 ? `, puis retour ${rt.ty === 2 ? 'de la neige' : 'de la pluie'} vers ${hTxt(rt.a)}` : ''}.`]; }
   // 3. week-end : vendredi dès 16 h, si rien n'arrive avant samedi 8 h
   if (now.j === 'vendredi' && h >= 16 && !(pr && ms(pr.a) < ms(k0) + (32 - h) * 36e5)) { const W = S.week || [], sa = W.find(d => d.p.k === dm), di = W.find(d => d.p.k === paris(Date.now() + 2 * 864e5).k);
@@ -3899,7 +3907,7 @@ const repPluie = (S, c, k0) => { const Q = episodes(S, c, k0); if (Q.abs) return
   if (Q.cours || Q.dans) { const q = Q.cours || Q.dans, sf = q.fin == null, eR = (Q.E || []).find(x => x.e > k0 && x.a <= k0 + (Q.dans ? Math.ceil((Q.dans.at - ms(k0)) / 36e5) : 0));
     // pas de fin en vue : ce qui tombe d'ici 24 h ; averse que seul le radar voit : la quantité du radar
     const mR = sf ? S.r.slice(k0, k0 + 24).reduce((a, b) => a + (b || 0), 0) : Math.max(eR ? S.r.slice(Math.max(k0, eR.a), eR.e).reduce((a, b) => a + (b || 0), 0) : 0, Q.dans ? Q.dans.mm || 0 : 0);
-    if (mR > 0) return { m: EPTY[q.ty], v: `${cu(Math.max(.2, mR))}${NB}mm${q.ty ? ' d’eau' : ''}`, s: sf ? 'Dans les 24 h' : Q.cours ? 'Encore attendus' : 'Attendus', rad: Q.rad, a: k0 }; }
+    if (mR > 0) return { m: EPTY[q.ty], v: `${cu(Math.max(.2, mR))}${NB}mm${q.ty ? ' d’eau' : ''}`, s: sf ? 'Dans les 24 h' : Q.cours || Q.dans && vientPlu(S, c, k0) ? 'Encore attendus' : 'Attendus', rad: Q.rad, a: k0 }; }
   if (Q.cours) { const f = Q.cours.fin; return { m: 'Accalmie', v: f == null ? 'Pas en vue' : jr(0, f) + (Math.abs(f - ms(Math.round((f - ms(0)) / 36e5))) < 6e4 ? hTxt(Math.round((f - ms(0)) / 36e5)) : hmn(f)), s: it(Q.cours.ty, Q.cours.it), rad: Q.rad, a: k0 }; }
   if (Q.dans) return { m: EPTY[Q.dans.ty], v: `Dans ${Math.max(5, Math.round((Q.dans.at - Date.now()) / 3e5) * 5)}${NB}min`, s: it(Q.dans.ty, Q.dans.it), rad: true, a: k0 };
   const x = Q.L[0]; if (x) return { m: EPTY[x.ty], v: x.sur ? jr(x.a) + hTxt(x.a) : MAJ(momE(x.a, x.e, k0).replace(/^(en|dans l’|par moments jusqu’à )/, '').trim()), s: x.sur ? it(x.ty, MOTP[intP(x.mx)]) : x.ty === 2 ? 'Flocons possibles' : 'Averses possibles', a: x.a, e: x.e };
