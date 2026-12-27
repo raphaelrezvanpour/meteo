@@ -3855,6 +3855,12 @@ const cielM = v => v < .15 ? 'grand soleil' : v <= .35 ? 'du soleil' : v <= .7 ?
    matin (5-11 h) la journée ; midi (11-16 h) l'après-midi et le retour ; fin de journée (16-22 h) la soirée et demain matin ; nuit le reste de la nuit et le
    réveil ; vendredi dès 16 h le week-end, si rien de plus proche ne prime. Dangers d'abord (verglas, orage, vent fort), puis ce qui tombe (la prochaine accalmie),
    puis le prochain épisode, sinon ce qui change (brouillard, gel, ciel, température). Horaire incertain : un moment de la journée, jamais une fausse heure. */
+// presque rien à venir (gout) : « Quelques flocons possibles entre 11 h et 13 h » ; flocons ou gouttes selon la phase de ces heures-là (27/12, Raph, Col de Porte à 0° :
+// « Quelques gouttes possibles en matinée » au-dessus de deux pictos de neige)
+const groupeG = Q => { const g = Q.gout, L = g.length ? [g[0]] : []; for (let x = 1; x < g.length && g[x] - g[x - 1] <= 2; x++) L.push(g[x]); return L; };
+const motG = (S, L) => { const n = L.filter(k => typH(S, k) === 2).length, m = L.filter(k => typH(S, k) === 1).length; return n === L.length ? 'flocons' : n + m ? 'gouttes ou flocons' : 'gouttes'; };
+const dG = (S, Q, k0) => { const L = groupeG(Q), a = L[0], e = L[L.length - 1] + 1, n = paris(Date.now()), A = P(a), E = e < N ? P(e) : null;
+  return `Quelques ${motG(S, L)} possibles ${A.k !== n.k || A.h < 6 || !E || E.k !== A.k ? momE(a, e, k0) : e - a > 1 ? `entre ${hTxt(a)} et ${hTxt(e)}` : `vers ${hTxt(a)}`}.`; };
 function resume(S, c, k0) {
   const Q = episodes(S, c, k0), now = paris(Date.now()), h = now.h, dm = paris(Date.now() + 864e5).k, ks = Array.from({ length: Math.max(0, Math.min(N, k0 + 48) - k0) }, (_, x) => k0 + x), dg = v => `${fr(Math.round(v))}°`;
   if (Q.abs) return ['Prévision indisponible.', 'Elle revient dès que possible.'];
@@ -3893,14 +3899,14 @@ function resume(S, c, k0) {
   if (br(k0)) { const kd = ks.slice(1, 14).find(k => !br(k) && !br(k + 1)), su = kd != null && !(S.broK && S.broK.includes(kd - 1)); return [S.i[k0] === 'brouillardg' ? 'Brouillard givrant, routes glissantes.' : 'Encore du brouillard.', su ? `Dissipation ${MOM(kd, k0)}.` : 'Il peut tenir encore plusieurs heures.']; }
   const gte = gou(k0 + 24) ? Q.gout[0] : null;
   if (mat || !(nuit || soir)) { const l = jourK(now.k, mat ? 12 : Math.min(h + 1, 17), 18), t = jourK(now.k, h, 20), tx = t.length ? Math.max(...t.map(k => S.t[k])) : S.t[k0];
-    if (gte != null && P(gte).k === now.k) return [sec, `Quelques gouttes possibles ${momE(gte, gte + 1, k0)}.`];
+    if (gte != null && P(gte).k === now.k) return [sec, dG(S, Q, k0)];
     if (!mat) { const k18 = jourK(now.k, 18, 18)[0]; if (k18 != null && h < 18) return [sec, catM(my(S.c, l)) !== catM(S.c[k0]) ? `${MAJ(cielM(my(S.c, l)))} à venir, ${dg(S.t[k18])} vers 18${NB}h.` : `${dg(S.t[k18])} vers 18${NB}h${/samedi|dimanche/.test(now.j) ? '' : ', au retour du travail'}.`]; }
     return [sec, l.length && catM(my(S.c, l)) !== catM(S.c[k0]) ? `${MAJ(cielM(my(S.c, l)))} cet après-midi, jusqu’à ${dg(tx)}.` : `Jusqu’à ${dg(tx)} au plus doux de la journée.`]; }
   const m = jourK(nJ, 6, 10), q = nuit ? 'au réveil' : 'demain matin'; if (!m.length) return [sec, 'Rien à signaler pour la suite.'];
   const tn = Math.min(...m.map(k => S.t[k])), k7 = jourK(nJ, 7, 7)[0] ?? m[0];
   if (m.filter(br).length >= 2) return [sec, `Brouillard${tn < 0 ? ' givrant' : ''} possible ${q}.`];
   if (tn <= 0) return [sec, `Gel ${q}, ${dg(tn)} au plus froid.`];
-  if (gte != null) return [sec, `Quelques gouttes possibles ${momE(gte, gte + 1, k0)}.`];
+  if (gte != null) return [sec, dG(S, Q, k0)];
   return [sec, nuit ? `${dg(S.t[k7])} au réveil, avec ${cielM(my(S.c, m))}.` : `${MAJ(cielM(my(S.c, m)))} demain matin, ${dg(S.t[k7])} au réveil.`]; }
 // les trois repères sous la photo du ciel : trois boutons ; vent et rafales (détail des heures suivantes), pluie ou accalmie (frise calée sur l'épisode, ou l'encart du
 // radar), demain (son détail). Pas de pluie et pas de données ne se disent jamais pareil : « Au sec, jusqu'à demain midi » ou « Indisponible »
@@ -3914,6 +3920,8 @@ const repPluie = (S, c, k0) => { const Q = episodes(S, c, k0); if (Q.abs) return
   if (Q.cours) { const f = Q.cours.fin; return { m: 'Accalmie', v: f == null ? 'Pas en vue' : jr(0, f) + (Math.abs(f - ms(Math.round((f - ms(0)) / 36e5))) < 6e4 ? hTxt(Math.round((f - ms(0)) / 36e5)) : hmn(f)), s: it(Q.cours.ty, Q.cours.it), rad: Q.rad, a: k0 }; }
   if (Q.dans) return { m: EPTY[Q.dans.ty], v: `Dans ${Math.max(5, Math.round((Q.dans.at - Date.now()) / 3e5) * 5)}${NB}min`, s: it(Q.dans.ty, Q.dans.it), rad: true, a: k0 };
   const x = Q.L[0]; if (x) return { m: EPTY[x.ty], v: x.sur ? jr(x.a) + hTxt(x.a) : MAJ(momE(x.a, x.e, k0).replace(/^(en|dans l’|par moments jusqu’à )/, '').trim()), s: x.sur ? it(x.ty, MOTP[intP(x.mx)]) : x.ty === 2 ? 'Flocons possibles' : 'Averses possibles', a: x.a, e: x.e };
+  // presque rien d'ici 24 h : pas « Au sec » sous « quelques flocons possibles »
+  if (Q.gout.length && Q.gout[0] < k0 + 24) { const L = groupeG(Q), w = motG(S, L); return { m: w === 'flocons' ? 'Neige' : 'Pluie', v: `< 1${NB}mm`, s: w === 'gouttes' ? 'Gouttes possibles' : w === 'flocons' ? 'Flocons possibles' : 'Gouttes ou flocons', a: L[0], e: L[L.length - 1] + 1 }; }
   const z = P(N - 1), u = z.h >= 22 ? 'soir' : z.h >= 17 ? 'soir' : z.h >= 14 ? 'après-midi' : z.h >= 11 ? 'midi' : z.h >= 6 ? 'matin' : null, jz = u ? z : P(N - 1 - z.h - 1);
   return { m: 'Pluie', v: 'Au sec', s: `Jusqu’à ${jz.k === now.k ? (u === 'après-midi' ? 'cet' : 'ce') : jz.k === dm ? 'demain' : jz.j} ${u || 'soir'}`, a: k0 }; };
 const P_CAL = '<path d="M4.5 6h15a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM3.5 10.500h17M8 3.500V7M16 3.500V7M7.500 14h2M11 14h2M14.500 14h2M7.500 17h2M11 17h2"/>';
