@@ -1055,11 +1055,19 @@ function serie(c) {
   // l'estimation iso 0 − 300 m (− 375 m dès 1 mm/h, LNE ; avant le 17/12 : − 175 / − 275 m)
   // l7 vient du profil d'IFS seul, l'iso 0 affiché du mélange : gardé entre GXI et LNI sous cet iso 0 (basI, capI)
   const L7 = J.l7 && J.l7[c.i] ? J.l7[c.i] : null, l7J = (i, z0, rh) => L7 && L7[i] != null ? capI(basI(L7[i], z0, T[i], zM, { r: rh, h: J.h && J.h[c.i] ? J.h[c.i][i] : null }), z0, T[i], zM) : z0 != null ? z0 - LNE(rh) : null;
-  const mel = x => { const R = x.map(i => r1(Math.max(0, (TP[i + 1] ?? TP[i]) - TP[i]))), cv = x.map(i => J.c[c.i][i] / 100), ty = x.map((i, k) => tyM(i, R[k])); return { ty, pn: PNJ ? x.map(i => PNJ[i]) : null,
+  const mel = x => { const R = x.map(i => r1(Math.max(0, (TP[i + 1] ?? TP[i]) - TP[i]))), cv = x.map(i => J.c[c.i][i] / 100), ty = x.map((i, k) => tyM(i, R[k]));
+      // jamais de pluie par température négative (27/12, Raph : Saint-Pierre-de-Chartreuse, samedi 2, 3 à 4 mm de pluie à −2° et −4°, « Pluie modérée » pour le jour) :
+      // la température est la moyenne des modèles, la pluie parfois celle d'un seul. Pas négatif (affiché sous 0°, ou moyenne du pas ≤ −0,5°) :
+      // un seul modèle voit de la pluie (risque ≤ 75 %) : cx, elle ne compte plus nulle part (cases, total et picto du jour), le risque reste affiché
+      // et la phrase dit les deux possibilités ; mêlée : neige ; pluie vue par tous : neige, ou mêlée si le pas repasse au-dessus de −0,5° de moyenne
+      const cx = x.map((i, k) => { if (!PNJ || PNJ[i] == null || !(R[k] > 0) || ty[k] == null || ty[k] === 2) return false; const tm = (T[i] + (T[i + 1] ?? T[i])) / 2;
+        if (!(Math.round(T[i]) < 0 || tm <= -.5)) return false; if (ty[k] === 0 && J.pq && (J.pq[c.i][i + 1] ?? 100) <= 75) return true; ty[k] = ty[k] === 1 || tm <= -.5 ? 2 : 1; return false; });
+      cx.forEach((v, k) => { if (v) { R[k] = 0; ty[k] = null; } });
+      return { ty, pn: PNJ ? x.map(i => PNJ[i]) : null,
       // cx : modèles qui se contredisent (26/12, vu par Raph : Grenoble, samedi 2, pluie à −2°). IFS : −7° et sec, GFS : +8° et 11 mm ; le mélange écrit la
       // température moyenne des deux sous la pluie d'un seul. Pas de pluie (moins de 30 % de neige au lieu) alors que le pas est sous −0,5° et qu'une partie
       // des modèles est au sec : pas de picto de pluie (grp7), et la phrase du jour dit les deux possibilités (resume7)
-      cx: x.map((i, k) => ty[k] === 0 && R[k] >= .2 && !!PNJ && PNJ[i] != null && PNJ[i] < 30 && (T[i] + (T[i + 1] ?? T[i])) / 2 <= -.5 && !!J.pq && (J.pq[c.i][i + 1] ?? 100) <= 75), sn: R.map((r, k) => ty[k] === 2 ? r : 0), hr: x.map(i => paris(it[i]).h), t: x.map(i => Math.round(T[i])), r: R, w: x.map(i => Math.round(J.w[c.i][i])), g: x.map(i => J.g[c.i][i + 1] ?? J.g[c.i][i]), c: cv, i: x.map((i, k) => ico(R[k], R[k] * [0, .5, 1][ty[k] ?? 0], cv[k], jour(c, it[i]), 3, { du: J.pas[i + 1] != null ? J.pas[i + 1] - J.pas[i] : 3, av: .5, ca: (J.c[c.i][i] + (J.c[c.i][i + 1] ?? J.c[c.i][i])) / 200 })), tp: x.map(i => T[i]), ra: J.pq ? Math.max(0, ...x.map(i => J.pq[c.i][i + 1] ?? 0)) >= 25 : false, pq: J.pq ? x.map(i => J.pq[c.i][i + 1] ?? null) : null,
+      cx, sn: R.map((r, k) => ty[k] === 2 ? r : 0), hr: x.map(i => paris(it[i]).h), t: x.map(i => Math.round(T[i])), r: R, w: x.map(i => Math.round(J.w[c.i][i])), g: x.map(i => J.g[c.i][i + 1] ?? J.g[c.i][i]), c: cv, i: x.map((i, k) => ico(R[k], R[k] * [0, .5, 1][ty[k] ?? 0], cv[k], jour(c, it[i]), 3, { du: J.pas[i + 1] != null ? J.pas[i + 1] - J.pas[i] : 3, av: .5, ca: (J.c[c.i][i] + (J.c[c.i][i + 1] ?? J.c[c.i][i])) / 200 })), tp: x.map(i => T[i]), ra: J.pq ? Math.max(0, ...x.map(i => J.pq[c.i][i + 1] ?? 0)) >= 25 : false, pq: J.pq ? x.map(i => J.pq[c.i][i + 1] ?? null) : null,
       l7: x.map(i => { const du = J.pas[i + 1] != null ? J.pas[i + 1] - J.pas[i] : 3, rr = Math.max(0, (TP[i + 1] ?? TP[i]) - TP[i]) / du; return l7J(i, J.z0 && J.z0[c.i] ? J.z0[c.i][i] : null, rr); }),
       lb: x.map(i => bornJ(i).lb), lh: x.map(i => bornJ(i).lh),
       // pression, isotherme 0 °C, direction du vent et humidité du mélange de modèles (IFS) : seulement si la série du jour est complète
@@ -1076,7 +1084,7 @@ function serie(c) {
     if (hs.length >= 18 || auj) { const q = melX(p, ms(hs[hs.length - 1])); if (q.length) { const m = mel(q), nA = g.hr.length, nq = q.length, vide = n => Array(n).fill(null), ajoute = (k, v) => { if (g[k] || v) g[k] = [...(g[k] || vide(nA)), ...(v || vide(nq))]; };
       for (const k of ['hr', 't', 'r', 'w', 'g', 'c', 'i', 'tp', 'ts', 'ty']) g[k] = [...g[k], ...m[k]];
       const mn = m.r.map((r, k) => r * [0, .5, 1][m.ty[k] ?? 0]);
-      g.f = [...g.f, ...m.t.map((t, k) => RES7(t, m.w[k]))]; g.n = [...g.n, ...mn]; g.vg = [...g.vg, ...Array(nq).fill(false)];
+      g.f = [...g.f, ...m.t.map((t, k) => RES7(t, m.w[k]))]; g.n = [...g.n, ...mn]; g.cx = [...Array(nA).fill(false), ...m.cx]; g.vg = [...g.vg, ...Array(nq).fill(false)];
       ajoute('a', m.a); ajoute('h', m.h); ajoute('cl', null); ajoute('eb', m.eb); ajoute('em', m.em); ajoute('eh', m.eh); ajoute('pq', m.pq); ajoute('pp', null); ajoute('pr', null); ajoute('p3', null); ajoute('pm', m.pm); ajoute('z0', m.z0); ajoute('l7', m.l7); ajoute('lb', m.lb); ajoute('lh', m.lh);
       if (g.so) g.so = [...g.so, ...(m.so || Array(nq).fill(-1))];
       g.dt = [...Array(nA).fill(1), ...m.dt]; src = `Météo-France, AROME jusqu’à ${g.hr[nA - 1] + 1}${NB}h, puis mélange de modèles`; } }
@@ -4373,7 +4381,7 @@ const grp7 = (g, ks, h, st) => { if (!ks.length) return null;
   // au-dessus d'un « 0,3 mm » (la phrase du jour dit alors « quelques gouttes »). Jamais de picto de pluie au-dessus de « sec » (0,1 mm à Cherbourg,
   // vendredi 18, 13 h : « Averses » avant). Pas le plus arrosé sans picto de pluie (heures toutes sous 0,1 mm, pas du mélange sous 0,3 mm) : neige,
   // mêlée, ou pluie faible du créneau entier (ico : averses si le ciel se découvre, bruine sous des nuages bas épais, pluie verglaçante)
-  const rq = rk.length ? Math.max(...rk) : null, cx = !!g.cx && R >= .2 && !!g.cx[kr], vp = !cx && vrai7(R, rq), PRE = /neige|mele|pluie|averse|bruine|orage|grele|verglas|gresil/;
+  const rq = rk.length ? Math.max(...rk) : null, cx = !!g.cx && R < .2 && ks.some(k => g.cx[k]), vp = !cx && vrai7(R, rq), PRE = /neige|mele|pluie|averse|bruine|orage|grele|verglas|gresil/;
   const ip = !vp ? ciel7(g, ks) : PRE.test(g.i[kr]) ? relP(g.i[kr], nivP(g, ks, st)) : ne || me ? (ne ? 'neige1' : 'mele')
     : ico(R, 0, c0, true, 1, { cl: g.cl ? vu(g.cl) : null, h: g.h ? vu(g.h) : null, vg: !!g.vg && ks.some(k => g.vg[k]), du: st, av: g.dt && ks.some(k => g.dt[k] > 1) ? .5 : undefined });
   // cmE : épaisseur estimée de la neige du créneau (table CMM heure par heure, comme les cm affichés jusqu'au 18/12), jamais affichée : elle ne sert qu'au
