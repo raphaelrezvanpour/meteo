@@ -1941,7 +1941,7 @@ const recharge = o => { const m = majLu(), now = Date.now(); if (now - m.t > 10 
   setTimeout(() => location.reload(), DEM ? 0 : 50); return true; };
 function commune(o) { if (Array.isArray(o)) o = lieu(o, 'c'); const v0 = enVille(o) || V.find(v => v.id === o.id); if (v0) return Promise.resolve(v0);
   const dos = o.k === 's' ? 's' : 'c', img = dep => { const ck = dos + dep; return CS[ck] || (CS[ck] = imgDep(dos, dep, VQ).then(i => accord(i) ? i : imgDep(dos, dep, '?r=' + Date.now()))
-    .then(i => { if (accord(i)) return i; const e = Object.assign(new Error('fichier et en-tête de deux calculs (' + ck + ')'), { maj: 1 }); if (!DEM) e.va = recharge(o); throw e; }).catch(e => { delete CS[ck]; throw e; })); };
+    .then(i => { if (accord(i)) return i; const e = Object.assign(new Error('fichier et en-tête de deux calculs (' + ck + ')'), { maj: 1 }); if (!DEM && !o.calme) e.va = recharge(o); throw e; }).catch(e => { delete CS[ck]; throw e; })); };
   // le fichier du « département » connu est demandé tout de suite ; si le lieu a changé de fichier (lieu déplacé à l'étranger, morceau), on lit le bon
   const im0 = o.dep ? img(o.dep) : null; if (im0) im0.catch(() => {});
   return cherche(o.id, o.dep, o.n).then(f => { if (!f) throw new Error('lieu inconnu'); return Promise.all([f.dep === o.dep ? im0 : img(f.dep), f]); }).then(([im, f]) => { const v1 = V.find(v => v.id === o.id); if (v1) return v1; const row = f.row;
@@ -6885,7 +6885,12 @@ const EMB = { artListe, friseM, BtNoms, usePnx, PnxX, PnxO, pnxOuvre, html, useS
   port: id => { NAVA.surPlace = true; go(id ? 'marees-' + id : 'marees', true); },
   tete: h => { if (ANCR() === h) TETE(h, {}); },   // balises du référencement d'une page dont les textes dépendent de ses données (port des marées)
   // page Montagne et ski (site/pages/montagne.js) : prévisions des stations suivies (montagne.json), bulletins d'avalanche (bra.json), mer de nuages
-  mont: { chargeMG, chargeBRA, MG: () => MG, BRA: () => BRA, BRAF: () => BRAF, massifDe, merJours, merSvg, merQuand, merTitre, merZ, AvListe, Av, AVN, AVC, AvRisque, m100, MFAV, Ic, ico, dkm, nz, mem, keep, go },
+  mont: { chargeMG, chargeBRA, MG: () => MG, BRA: () => BRA, BRAF: () => BRAF, massifDe, merJours, merSvg, merQuand, merTitre, merZ, AvListe, Av, AVN, AVC, AvRisque, m100, MFAV, Ic, ico, dkm, nz, mem, keep, go, nuA, icoM, AvMassif },
+  // lieux du site et leurs prévisions, pour la page Montagne : communes, villages, cols, sommets et stations (recherche), prévision heure par heure d'un lieu
+  // (commune puis serie ; calme : pas de rechargement de la page si le fichier vient d'un autre calcul, le lieu reste simplement sans prévision)
+  lieux: { commune: o => o && o.ville ? Promise.resolve(V.find(v => v.id === o.id) || null) : commune({ ...o, calme: true }), serie, index, liste: () => CI || [], retiens, message, dep: d => DEPN[depBase(d)] || '', pays: () => tousPays(), hameaux: s => hIndex().then(() => hCharge(hCle(s))),
+    alt: id => { const v = V.find(x => x.id === id); return v ? zde(v) : null; }, connu: id => { const o = DEJA()[id], v = V.find(x => x.id === id); return o || (v && v.com) || (v ? { k: 'c', id: v.id, n: v.n, la: v.la, lo: v.lo, z: zde(v) } : null); } },
+  favs: null,   // favoris de l'accueil (« Mes villes ») : { l, set }, posés à chaque rendu de la page (voir App)
   // page Noël : ouvre la page prévisions d'une commune (code INSEE), comme un lien « Autour de » (sans recharger)
   // (on attend l'adresse propre de la commune, /nom-code-postal, au plus 2,5 s : sinon l'adresse resterait « /#ville-c… »)
   // grande ville (Lyon, Grenoble…) : c'est la ville de base du site (id « lyon »), comme dans la recherche (enVille) ; sa commune INSEE
@@ -7519,6 +7524,7 @@ function App() {
   useEffect(() => { if (NAVA.chemin && !NAVA.attente && (!hash || CHEM(hash))) posa(hash, true); TETE(hash, c); }, [hash, c.id, NAVA.index, NAVA.n, SEOP, ARTL]);   // carte d'accueil affichée : aucune ville n'est encore la sienne, rien à retenir
   const choisir = () => { touche.current = true; setCho(true); setAcc(false); keep('choisie', true); }, vers = v => { setCid(v.id); keep('ville', v.id); if (/^ville-/.test(ANCR())) go('ville-' + v.id); };
   const setCity = (v, stay, dep) => { MESURE.ville('choisie', dep || 'autre', v); choisir(); setCid(v.id); keep('ville', v.id); if (!stay && mv) go('ville-' + v.id); }, setFavs = f => { setF(f); keep('suivies', f); };
+  EMB.favs = { l: favs, set: setFavs };
   EMB.villeChoisie = (v, dep) => setCity(v, true, dep || 'noel');   // page Noël : même chemin qu'un lien « Autour de » (ville retenue, puis go) ; panache de l'ensemble (dep 'modeles') : la ville change, la page reste
   const pick = r => { if (r.st) go('montagne-' + r.k); else { MESURE.ville('choisie', r.dep || 'autre', r.v); choisir(); retiens(r.v); setMode('pluie'); setCid(r.v.id); keep('ville', r.v.id); go('ville-' + r.v.id); } };
   // données en direct (relevés, UV et air, pluie dans l'heure) : chargées sans bloquer, puis dès qu'une nouvelle pluie dans l'heure est en ligne (HEAD sur
