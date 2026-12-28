@@ -208,14 +208,20 @@ if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
             agen = (now - dt.datetime.strptime(majn, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
             print(f'neige : données du {majn} ({agen:.0f} h)')
         else: print('neige : pas encore de données')
-        # même relance que pour les océans : calcul de plus de 20 h, pas plus d'une fois toutes les 3 h
-        if agen > 20:
+        # quatre calculs par jour (28/12, Raph) : vers 5 h, 11 h, 17 h et 22 h, heure de Paris. Les tâches programmées de GitHub partent avec des heures de retard :
+        # c'est ce passage (toutes les 5 à 10 min) qui lance le calcul dès qu'un créneau est passé et que les données datent d'avant. Un calcul en cours, ou lancé
+        # depuis le créneau il y a moins d'1 h 30 (échec, publication en route) : on attend.
+        import zoneinfo
+        PARn = zoneinfo.ZoneInfo('Europe/Paris'); loc = now.astimezone(PARn)
+        creneau = max(c for c in (dt.datetime.combine(loc.date() - dt.timedelta(days=j), dt.time(h), PARn) for j in (0, 1) for h in (5, 11, 17, 22)) if c <= loc)
+        if agen * 3600 > (now - creneau).total_seconds():
             qn = subprocess.run(['gh', 'run', 'list', '--workflow', 'neige.yml', '--limit', '1', '--json', 'status,createdAt', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
             Ln = json.loads(qn.stdout or '[]') if qn.returncode == 0 else None
-            recn = Ln and (Ln[0]['status'] in ('queued', 'in_progress', 'waiting') or (now - dt.datetime.fromisoformat(Ln[0]['createdAt'].replace('Z', '+00:00'))).total_seconds() < 3 * 3600)
+            crn = dt.datetime.fromisoformat(Ln[0]['createdAt'].replace('Z', '+00:00')) if Ln else None
+            recn = Ln and (Ln[0]['status'] in ('queued', 'in_progress', 'waiting') or (crn >= creneau and (now - crn).total_seconds() < 5400))
             if Ln is not None and not recn:
                 gn = subprocess.run(['gh', 'workflow', 'run', 'neige.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
-                print('neige : calcul relancé' if gn.returncode == 0 else 'neige : relance impossible ' + gn.stderr[:200])
+                print(f'neige : calcul de {creneau:%H} h lancé' if gn.returncode == 0 else 'neige : relance impossible ' + gn.stderr[:200])
     except Exception as en: print('neige :', en)
 # neige à Noël et au Nouvel An : branche « noel », mise à jour deux fois par jour en saison par le workflow Noël (outils/noel.py)
 if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):

@@ -819,6 +819,9 @@ def carte_france(SORTIE, CACHE, log, stations=None):
 # rapport cm/mm selon la température au pixel (isotherme 0 °C moins 6,5 °C par km) : 0,6 cm/mm à +1 °C, 0,75 à 0 °C, 1 (« ×10 ») à -3 °C, 1,25 à -8 °C,
 # 1,5 à -15 °C (même table que montagne.py et le site, CMM). Pas de tassement ni de fonte : c'est la neige TOMBÉE, pas la hauteur au sol.
 # Images : un fond (relief ombré sans neige) et, par jour, un calque transparent (neige fraîche colorée, ombrée) : FR_nf_fond*.webp, FR_nf_J<k>*.webp.
+# Premier jour des cartes « Neige à venir » et « Soleil » (28/12, Raph : quatre calculs par jour au lieu de deux le soir) : AUJOURD'HUI pour un calcul fait
+# avant 15 h (Paris), demain ensuite (la journée de montagne finit) ; toujours sept jours. Sans cela, le calcul du matin ferait disparaître la carte du jour.
+def premier_jour(now, PAR): return int(os.environ['NEIGE_DEBUT']) if os.environ.get('NEIGE_DEBUT') else 0 if now.astimezone(PAR).hour < 15 else 1   # NEIGE_DEBUT : essais
 NF_STOPS = [(1, '#6F5FC8'), (5, '#8E6BE3'), (10, '#B072E6'), (20, '#D27AD3'), (30, '#EC86B4'), (50, '#FBAE9F'), (80, '#FFE6CF')]   # cm → couleur (même échelle dans montagne.js, NFS)
 _CMM_T, _CMM_V = [-15, -8, -3, 0, 1], [1.5, 1.25, 1.0, .75, .6]
 def _tw(t, rh):   # température du thermomètre mouillé (Stull), comme montagne.py
@@ -867,7 +870,7 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
     z = R[..., 1].astype('f4') * 20; terre = R[..., 2] > 0
     up = lambda a: nzoom(a, (H / Hc, W / Wc), order=1, grid_mode=True, mode='nearest', output=np.float32)
     PAR = zoneinfo.ZoneInfo('Europe/Paris'); now = dt.datetime.now(dt.timezone.utc).replace(minute=0, second=0, microsecond=0)
-    d0 = now.astimezone(PAR).date(); fins = [dt.datetime.combine(d0 + dt.timedelta(days=k + 1), dt.time(0), PAR).astimezone(dt.timezone.utc) for k in range(1, 8)]
+    d0 = now.astimezone(PAR).date(); fins = [dt.datetime.combine(d0 + dt.timedelta(days=k + 1), dt.time(0), PAR).astimezone(dt.timezone.utc) for k in range(premier_jour(now, PAR), premier_jour(now, PAR) + 7)]
     # ---- sources : lecture d'un champ à une échéance (h entières), avec cache
     def liste(u):
         r = _get(u, log, 60, essais=2); return sorted(set(re.findall(r'href="([^"]+)"', r.text)) - {'../'}) if r is not None else []
@@ -1142,7 +1145,7 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
 
 
 # ====================================================================== soleil en montagne (page Montagne et ski, couche « Soleil »)
-# Heures de soleil de chaque jour J+1 … J+7 (jour de Paris), sur le relief de la carte des massifs (même cadrage et même relief que la neige fraîche).
+# Heures de soleil de sept jours, d'aujourd'hui (calcul fait avant 15 h) ou de demain (jour de Paris), sur le relief de la carte des massifs (même cadrage et même relief que la neige fraîche).
 # Sources (données ouvertes, sans clé) : il n'y a pas de durée d'ensoleillement dans les données ouvertes ICON, on la tire du rayonnement solaire reçu au sol,
 # comme les prévisions des villes (collecte.py) :
 #   - J+1 : DWD ICON-D2 2,2 km (rayonnement direct ASWDIR_S + diffus ASWDIFD_S, moyennes depuis le début du run), ICON-EU 6,5 km hors de son domaine
@@ -1206,10 +1209,10 @@ def mer_nuages(z, f, n_min=40):
             return int(round(Z / 100) * 100), round(float(fbas), 2), round(float(fhaut), 2)
     return None
 
-def soleil_montagne(SORTIE, CACHE, log, stations=None, diag=None, debut=1, force=None):
+def soleil_montagne(SORTIE, CACHE, log, stations=None, diag=None, debut=None, force=None):
     """images des heures de soleil J+1 … J+7 (FR_so_*.webp) et leur description (jour.json → carte_fr.soleil), ou None.
     stations : [{'id', 'la', 'lo', 'h', 'b'}] (stations3d.json) : heures de soleil en haut et en bas de chaque station, par jour.
-    diag : dict facultatif, rempli des profils « soleil selon l'altitude » de chaque massif ; debut : premier jour (1 = demain ; 0 = aujourd'hui, pour les essais) ;
+    diag : dict facultatif, rempli des profils « soleil selon l'altitude » de chaque massif ; debut : premier jour (1 = demain ; 0 = aujourd'hui ; None : selon l'heure, voir premier_jour) ;
     force : {jour: [sources]} pour imposer un modèle (essais)."""
     import re, zoneinfo
     from urllib.parse import unquote
@@ -1226,17 +1229,18 @@ def soleil_montagne(SORTIE, CACHE, log, stations=None, diag=None, debut=1, force
     tlo = o_ + ((np.arange(Wt) + .5) * SOL_TUILE) / W * (e_ - o_); tla = _iy(_my(n_) - ((np.arange(Ht) + .5) * SOL_TUILE) / H * (_my(n_) - _my(s_)))
     LAt, LOt = np.meshgrid(tla, tlo, indexing='ij'); km_t = SOL_TUILE * (e_ - o_) / W * 111.32 * math.cos(math.radians(45))
     PAR = zoneinfo.ZoneInfo('Europe/Paris'); now = dt.datetime.now(dt.timezone.utc).replace(minute=0, second=0, microsecond=0); d0 = now.astimezone(PAR).date()
+    debut = premier_jour(now, PAR) if debut is None else debut
     JOURS = [d0 + dt.timedelta(days=k) for k in range(debut, debut + 7)]
     bornes = lambda d: (dt.datetime.combine(d, dt.time(0), PAR).astimezone(dt.timezone.utc), dt.datetime.combine(d + dt.timedelta(days=1), dt.time(0), PAR).astimezone(dt.timezone.utc))
     # ---- sources
     def liste(u):
         r = _get(u, log, 60, essais=2); return sorted(set(re.findall(r'href="([^"]+)"', r.text)) - {'../'}) if r is not None else []
-    def dwd(mod, hmin, nb_runs=6):
-        base = f'https://opendata.dwd.de/weather/nwp/v1/m/{mod}/p'
-        for run in liste(f'{base}/ASWDIR_S/r/')[::-1][:nb_runs]:
+    def dwd(mod, hmin, nb_runs=6, avant=None):
+        base = f'https://opendata.dwd.de/weather/nwp/v1/m/{mod}/p'; t_ = lambda run: dt.datetime.fromisoformat(unquote(run).strip('/')).replace(tzinfo=dt.timezone.utc)
+        for run in [x for x in liste(f'{base}/ASWDIR_S/r/')[::-1] if avant is None or t_(x) <= avant][:nb_runs]:
             pas = {int(m.group(1)) for f in liste(f'{base}/ASWDIR_S/r/{run}s/') for m in [re.match(r'PT(\d{3})H00M\.grib2', f)] if m}
             if pas and max(pas) >= hmin and f'PT{max(pas):03d}H00M.grib2' in liste(f'{base}/ASWDIFD_S/r/{run}s/'):
-                return dict(nom=mod, base=base, run=run, t=dt.datetime.fromisoformat(unquote(run).strip('/')).replace(tzinfo=dt.timezone.utc), pas=sorted(pas))
+                return dict(nom=mod, base=base, run=run, t=t_(run), pas=sorted(pas))
         return None
     def dwd_champ(S, p, h):
         r = _get(f"{S['base']}/{p}/r/{S['run']}s/PT{h:03d}H00M.grib2", log, 120)
@@ -1300,14 +1304,24 @@ def soleil_montagne(SORTIE, CACHE, log, stations=None, diag=None, debut=1, force
             t0, t1 = S['t'] + dt.timedelta(hours=h0), S['t'] + dt.timedelta(hours=h1)
             if t1 > a and t0 < b: out.append((h0, h1, t0, t1))
         return out if out and out[0][2] <= a and out[-1][3] >= b else None
+    # aujourd'hui (calcul du matin ou de midi) : le run le plus récent parti avant le lever du soleil, pour compter la journée entière et pas seulement la fin
+    if debut == 0:
+        for mod, hmin in (('icon-d2', 45), ('icon-eu', 100)):
+            S = SRC.get(mod)
+            if S is None or tranches(S, JOURS[0]): continue
+            try:
+                S0 = dwd(mod, hmin, nb_runs=3, avant=journee(JOURS[0])[0])
+                if S0: S0.update({c: S[c] for c in ('m', 'la', 'lo', 'z')}); SRC[mod + '@jour'] = S0; log('soleil :', mod, 'pour aujourd’hui, run', f"{S0['t']:%Y-%m-%dT%HZ}")
+            except Exception as e: log('soleil :', mod, 'run du matin échec', repr(e)[:150])
+    base_ = lambda nom: nom.split('@')[0]
     # ---- quel modèle pour quel jour
     plan = {}
     for k, d in enumerate(JOURS, 1):
-        L = []
-        for nom in (('icon-d2', 'icon-eu') if k == 1 else ('icon-eu',) if k <= 4 else ()) + ('ifs', 'icon-eu'):
+        L = []; j_ = (d - d0).days
+        for nom in ((('icon-d2', 'icon-d2@jour', 'icon-eu', 'icon-eu@jour') if j_ == 0 else ('icon-d2', 'icon-eu')) if j_ <= 1 else ('icon-eu',) if j_ <= 4 else ()) + ('ifs', 'icon-eu'):
             if nom in SRC and nom not in L and tranches(SRC[nom], d): L.append(nom)
         # J+1 : ICON-D2 et, hors de son domaine, ICON-EU (sinon IFS) ; les autres jours : la première source qui couvre
-        plan[k] = L[:2] if L[:1] == ['icon-d2'] else L[:1]
+        plan[k] = L[:2] if L and base_(L[0]) == 'icon-d2' else L[:1]
         if force and k in force: plan[k] = [n for n in force[k] if n in SRC and tranches(SRC[n], d)]
     log('soleil : plan', {k: v for k, v in plan.items()}, '; jours couverts', {n: [k for k, d in enumerate(JOURS, 1) if tranches(S, d)] for n, S in SRC.items()})
     # ---- téléchargements (en parallèle) : énergie cumulée depuis le début du run à chaque échéance utile
@@ -1340,7 +1354,7 @@ def soleil_montagne(SORTIE, CACHE, log, stations=None, diag=None, debut=1, force
             h_ += np.where(Gc > 5, (h1 - h0) * P * np.clip((G / np.maximum(Gc, 1e-3) - .5) / .4, 0, 1), 0)
         return h_
     def table(nom, v):
-        S = SRC[nom]; Lh, sz, K = REG[nom]
+        S = SRC[nom]; Lh, sz, K = REG[base_(nom)]
         if 'arbre' not in S: S['arbre'] = cKDTree(_xyz(S['la'], S['lo']))
         out = np.empty((len(SOL_ZK), len(PT)), 'f4'); dist = np.empty(len(PT), 'f4')
         for a in range(0, len(PT), 2500):
@@ -1368,7 +1382,10 @@ def soleil_montagne(SORTIE, CACHE, log, stations=None, diag=None, debut=1, force
     for k, d in enumerate(JOURS, 1):
         L = plan.get(k) or []; T3 = None; t1_ = time.time()
         HH = {nom: heures(nom, d) for nom in L}; L = [n for n in L if HH[n] is not None]; dur['heures'] += time.time() - t1_; t1_ = time.time()
-        if not L: log('soleil : jour', d, 'sans modèle'); break
+        if not L:
+            log('soleil : jour', d, 'sans modèle')
+            if d == d0: continue   # aujourd'hui sans modèle complet : les jours suivants restent
+            break
         T3, dist = table(L[0], HH[L[0]])
         if len(L) == 2:   # ICON-D2 dans son domaine (cellule la plus proche à moins de 3 km), ICON-EU dehors, fondu sur 15 km
             T3b, _ = table(L[1], HH[L[1]]); w = np.clip(distance_transform_edt(dist < 3) * km_t / 15, 0, 1).astype('f4')
@@ -1405,11 +1422,11 @@ def soleil_montagne(SORTIE, CACHE, log, stations=None, diag=None, debut=1, force
         sfin = f'FR_so_fin{k}.webp'; Image.fromarray(np.where(terre & np.isfinite(fr_), np.rint(np.nan_to_num(fr_) * 50) * 5, 255).astype(np.uint8), 'L').save(os.path.join(SORTIE, sfin), 'WEBP', lossless=True, quality=100, method=6)
         o['fichiers'].append(sfin); pj += os.path.getsize(os.path.join(SORTIE, sfin))
         pj += pv; poids += pj; dur['images'] += time.time() - t1_
-        o['jours'].append(dict(jour=d.isoformat(), img=nom, zoom=nz_, val=nv, fin=sfin, src=[NOMS[x] for x in L], mer=mers, massifs=mas, poss=round(float(np.median(poss)), 1)))
+        o['jours'].append(dict(jour=d.isoformat(), img=nom, zoom=nz_, val=nv, fin=sfin, src=list(dict.fromkeys(NOMS[base_(x)] for x in L)), mer=mers, massifs=mas, poss=round(float(np.median(poss)), 1)))
         log(f"soleil : {d} ({'+'.join(L)}) mer de nuages {[(x['r'], x['z']) for x in mers]} ; au-dessus de 1 000 m {[(x['r'], x['h']) for x in mas]} ; {pj / 1e3:.0f} Ko")
     if not o['jours']: return None
-    for nom in ('icon-d2', 'icon-eu', 'ifs'):
-        if nom in utilises: S = SRC[nom]; o['src'].append(dict(nom=NOMS[nom], run=f"{S['t']:%Y-%m-%dT%HZ}"))
+    for nom in ('icon-d2', 'icon-d2@jour', 'icon-eu', 'icon-eu@jour', 'ifs'):
+        if nom in utilises and (nom == base_(nom) or base_(nom) not in utilises): S = SRC[nom]; o['src'].append(dict(nom=NOMS[base_(nom)], run=f"{S['t']:%Y-%m-%dT%HZ}"))
     na, pa = altitudes_png(SORTIE, R); o['fichiers'].append(na); poids += pa
     o['valeurs'] = dict(alt=na, taille=taille_val(), code='heures de soleil = v / 16 (255 : inconnu) ; altitude = v × 20 m (0 : mer)')
     o['taille_vue'] = list(fr_taille(FR_W[0])); o['box'] = list(FR_BOX)
