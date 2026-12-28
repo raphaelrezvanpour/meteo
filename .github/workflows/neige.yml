@@ -1,7 +1,8 @@
 name: Neige
-# Une fois par jour : enneigement des hémisphères Nord (NOAA/NSIDC IMS 24 km + Rutgers Global Snow Lab) et Sud (NOAA GMASI 2 km),
+# Quatre fois par jour (28/12, Raph), vers 5 h, 11 h, 17 h et 22 h, heure de Paris : enneigement des hémisphères Nord (NOAA/NSIDC IMS 24 km + Rutgers Global Snow Lab) et Sud (NOAA GMASI 2 km),
 # hauteurs de neige mesurées en montagne (SLF en Suisse, Environnement Canada au Québec, Météo-France), cartes et textes → branche neige (sans historique).
-# Les tâches programmées partent rarement : outils/assemble.py (lancé par le workflow Radar) relance aussi ce calcul quand il a plus de 20 h.
+# C'est outils/assemble.py (branche essai, lancé par le workflow Radar toutes les 5 à 10 min) qui lance ce calcul à l'heure : les tâches programmées de
+# GitHub partaient avec des heures de retard (celle de midi vers 18 h). Il n'en reste qu'une, en secours.
 # Essai sans toucher au site : lancé depuis une autre branche que main (gh workflow run neige.yml --ref <branche> -f code=<branche du code>),
 # le calcul prend le code de « code » et publie sur la branche essai-neige-<branche>, jamais sur « neige ».
 on:
@@ -14,8 +15,7 @@ on:
         description: 'Branche du code (outils/neige.py) pour un essai lancé hors de main ; depuis main, toujours essai'
         default: 'essai'
   schedule:
-    - cron: '47 11 * * *'
-    - cron: '47 17 * * *'
+    - cron: '47 20 * * *'
 permissions:
   contents: write
 concurrency:
