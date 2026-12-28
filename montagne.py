@@ -4,13 +4,39 @@ from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 ST = json.load(open('stations3d.json')); GR = json.load(open('grilles.json')); R = requests.Session()
 NIV = lambda s: [s['h'], round((s['h'] + s['b']) / 2 / 50) * 50, s['b']]
+# ---- stations de ski en plus (28/12, Raph : pas seulement 43) : stations_ski.json (outils/stations_ski.py), même calcul que les autres, en bas et en haut des pistes.
+# Points AROME autour de chacune : grille de 0,01° (± 0,06° de latitude, ± 0,09° de longitude), altitude lue dans outils/relief_carte.npz (même relief que
+# grilles.json, écart moyen de 5 à 25 m). Chaque heure est réduite tout de suite aux valeurs de la station (Arome.x) : presque rien en mémoire ni dans la partie AROME.
+def plus():
+    """[dict(id, n, la, lo, h, b, g : tableau (lat, lon, altitude))], ou [] (jamais bloquant)"""
+    try:
+        from scipy.ndimage import map_coordinates
+        L = json.load(open('stations_ski.json', encoding='utf-8')); e = np.load('outils/relief_carte.npz')['e'].astype('f4'); my = lambda la: np.degrees(np.arcsinh(np.tan(np.radians(la)))); o = []
+        for i, n, la, lo, b, h in L:
+            A, O = [x.ravel() for x in np.meshgrid(round(la, 2) + np.arange(-6, 7) * .01, round(lo, 2) + np.arange(-9, 10) * .01, indexing='ij')]
+            z = map_coordinates(e, [(my(51.5) - my(A)) * 100 - .5, (O + 12.6) * 100 - .5], order=1, mode='nearest'); m = z > 5
+            if m.sum() >= 60: o.append(dict(id=i, n=n, la=la, lo=lo, h=h, b=b, g=np.stack([A[m], O[m], z[m]], 1)))
+        return o
+    except Exception as ex: print('stations en plus indisponibles :', repr(ex)[:150], flush=True); return []
+PLUS = plus()
 def tw(t, rh):   # température du thermomètre mouillé (Stull)
     rh = np.clip(rh, 5, 100); return t * np.arctan(.151977 * np.sqrt(rh + 8.313659)) + np.arctan(t + rh) - np.arctan(rh - 1.676331) + .00391838 * rh ** 1.5 * np.arctan(.023101 * rh) - 4.686035
 class Arome:
     """Accumule, heure par heure, les valeurs d'AROME autour de chaque station, classées par altitude."""
-    def __init__(s): s.p = {k: np.array(v) for k, v in GR.items()}; s.o = {k: [] for k in GR}
+    def __init__(s):
+        s.p = {k: np.array(v) for k, v in GR.items()}; s.o = {k: [] for k in GR}; s.x = {q['id']: [] for q in PLUS}; s.d = 0.
+        if PLUS: s.P = np.concatenate([q['g'] for q in PLUS]); s.c = np.cumsum([0] + [len(q['g']) for q in PLUS])
     def heure(s, champs, en):
         for k, p in s.p.items(): s.o[k].append({n: en(c, p[:, 0], p[:, 1]) for n, c in champs.items()})
+        if not s.x: return
+        t = time.time()
+        try:
+            O = {n: np.asarray(en(c, s.P[:, 0], s.P[:, 1]), 'f8') for n, c in champs.items()}; R_ = {}
+            for q, a, b in zip(PLUS, s.c[:-1], s.c[1:]): R_[q['id']] = reduit(q['g'][:, 2], {n: v[a:b] for n, v in O.items()}, [q['h'], q['b']], borne=True)
+            for i, v in R_.items(): s.x[i].append(v)
+        except Exception as ex: print('stations en plus : abandonnées', repr(ex)[:150], flush=True); s.x = {}
+        s.d += time.time() - t
+    def __getstate__(s): return {k: v for k, v in s.__dict__.items() if k not in ('P', 'c')}   # partie AROME (parallele.py) : les points ne servent plus
 def sol(jours=9):
     """Altitude de la limite de la neige au sol, d'après les images claires les plus récentes."""
     z = 8; n = 2 ** z * 256; px = lambda lo: (lo + 180) / 360 * n; py = lambda la: (1 - np.arcsinh(np.tan(np.radians(la))) / math.pi) / 2 * n; C = {}
@@ -89,6 +115,18 @@ def mer_nuages(al, l, lm, r=None):
     if d.sum() < 10 or u.sum() < 12 or r[d].mean() >= .1 or l[d].mean() < .6 or l[u].mean() > .2: return 0
     if lm[u].mean() <= .3 and lm[v].mean() <= .35: return int(round(top / 50) * 50)
     return 0
+def reduit(al, o, Z, borne=False):
+    """une heure d'AROME autour d'une station (al : altitudes des points ; o : champs aux points) → limite pluie-neige et valeurs aux altitudes Z.
+    lim : None (pas assez de pluie), ('s', altitude la plus basse : tout en neige), ('p', la plus haute : tout en pluie) ou ('z', altitude où la neige fait la moitié).
+    borne : altitude hors du relief des points (sommet d'un glacier, fond de vallée) : valeurs lues au bord du relief, température ramenée à 6,5 °C par km."""
+    tot, nei = o['r'], o['n']; ok = tot >= .1; lim = None
+    if ok.sum() >= 25:     # limite lue dans AROME : altitude où la neige fait la moitié des précipitations
+        f = np.clip(nei[ok] / tot[ok], 0, 1); a = al[ok]; q = np.arange(200, 3800, 50); e = ((f[None] - 1 / (1 + np.exp(-(a[None] - q[:, None]) / 90))) ** 2).sum(1); z50 = float(q[int(np.argmin(e))])
+        lim = ('s', float(a.min())) if f.mean() > .97 else ('p', float(a.max())) if f.mean() < .03 else ('z', z50)
+    Y = [float(np.clip(z, np.sort(al)[3], np.sort(al)[-4])) if borne else z for z in Z]
+    # nuages et humidité à chaque altitude (sommet, milieu, bas), et mer de nuages : relief = sonde verticale
+    return dict(lim=lim, t=[noyau(al, o['t'], y) - .0065 * (z - y) for y, z in zip(Y, Z)], g=[noyau(al, o['g'], y) for y in Y], r=[noyau(al, tot, y, 260) for y in Y], c1=noyau(al, o['c'], sum(Y) / len(Y) if borne else Y[1]), cm=noyau(al, o['c'], sum(Y) / len(Y), 120) if borne else None,
+                c=[noyau(al, o['c'], y, 120) for y in Y], h=[noyau(al, o['h'], y, 120) if 'h' in o else None for y in Y], mer=mer_nuages(al, o['l'], o['lm'], tot) if 'l' in o else 0)
 cmmm = lambda t: float(np.interp(t, [-15, -8, -3, 0, 1], [1.5, 1.25, 1.0, .75, .6]))     # cm de neige par mm d'eau (même table sur le site : app.js, CMM)
 # Abaissement de la limite pluie-neige sous de fortes précipitations par temps calme (« isothermie ») : la neige qui fond sous la limite prend sa
 # chaleur à l'air, qui se refroidit vers 0 °C ; si le vent ne renouvelle pas cet air, la limite descend. AROME (1,3 km) le simule sur ses 48 h ;
@@ -108,32 +146,45 @@ def abaisse(tp, vz, lim, h0):
         d = min(ISO_MAX, ISO_EFF * math.sqrt(2 * ISO_LF * P / (ISO_CP * ISO_RHO * ISO_G)))
         if d >= 150: lb[h] = max(0., lim[h] - d)
     return lb
+def points(): return np.array([s['la'] for s in ST + PLUS]), np.array([s['lo'] for s in ST + PLUS])   # points des profils IFS : les 43 stations, puis celles en plus
+def case(la, lo): return f'{math.floor(la * 2)}_{math.floor(lo * 2)}'   # fichier d'une station en plus : carreau d'un demi-degré (même règle dans site/pages/montagne.js)
+def ecrit_plus(M, d):
+    """stations en plus (M['plus'], retirées de M) → <d>/ski/<case>.json, lus par la page Montagne à la demande : {run, heures, arome, s: {id: …}}"""
+    import os, shutil
+    L = M.pop('plus', None) or []; shutil.rmtree(f'{d}/ski', ignore_errors=True)
+    if not L: return 0
+    F = {}; os.makedirs(f'{d}/ski')
+    for x in L: F.setdefault(case(x['la'], x['lo']), {})[x['id']] = {k: v for k, v in x.items() if k not in ('id', 'la', 'lo')}
+    for k, v in F.items(): json.dump(dict(run=M['run'], heures=M['heures'], arome=M['arome'], s=v), open(f'{d}/ski/{k}.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+    return len(L)
 def calcule(run, NH, A, corr=None, four=None, pre=None):
     """pre : dict(ifs=résultat de ifs(), sol=résultat de sol()) déjà calculés à part (collecte en parallèle) ; sinon téléchargés ici."""
-    la, lo = np.array([s['la'] for s in ST]), np.array([s['lo'] for s in ST]); ir, pas, I = pre['ifs'] if pre else ifs(la, lo); t0 = dt.datetime.fromisoformat(run.replace('Z', '+00:00')); i0 = dt.datetime.fromisoformat(ir.replace('Z', '+00:00')); X = [(i0 + dt.timedelta(hours=p) - t0).total_seconds() / 3600 for p in pas]
-    H = list(range(1, int(X[-1]) + 1)); S = pre['sol'] if pre else sol(); out = []
-    for j, s in enumerate(ST):
-        ip = lambda f: np.interp(H, X, [f(r) for r in I]); iso, lim = ip(lambda r: r['iso'][j]), ip(lambda r: r['lim'][j]); tp = np.diff(np.r_[0, np.interp(H, X, [r['tp'][j] for r in I])]).clip(0); tp[0] = 0; cc = ip(lambda r: r['c'][j]); cc = cc / 100 if cc.max() > 1.5 else cc; al = A.p[s['id']][:, 2]; Z = NIV(s); lev = {k: [[], [], []] for k in 'tgrch'}; src = []; mer = []
+    la, lo = points(); ir, pas, I = pre['ifs'] if pre else ifs(la, lo); t0 = dt.datetime.fromisoformat(run.replace('Z', '+00:00')); i0 = dt.datetime.fromisoformat(ir.replace('Z', '+00:00')); X = [(i0 + dt.timedelta(hours=p) - t0).total_seconds() / 3600 for p in pas]
+    H = list(range(1, int(X[-1]) + 1)); S = pre['sol'] if pre else sol(); out, sup = [], []
+    # stations en plus : seulement si toutes les heures d'AROME sont là et si les profils IFS les contiennent (partie reprise d'un passage plus ancien : sans elles)
+    x_ = getattr(A, 'x', None) or {}; en_plus = [q for q in PLUS if len(x_.get(q['id'], ())) >= NH] if len(I[0]['iso']) >= len(ST) + len(PLUS) else []
+    if PLUS: print(f'stations en plus : {len(en_plus)} sur {len(PLUS)} (AROME : {getattr(A, "d", 0):.0f} s)', flush=True)
+    iplus = {q['id']: len(ST) + k for k, q in enumerate(PLUS)}
+    for j, s in [*enumerate(ST), *((iplus[q['id']], q) for q in en_plus)]:
+        extra = j >= len(ST)
+        ip = lambda f: np.interp(H, X, [f(r) for r in I]); iso, lim = ip(lambda r: r['iso'][j]), ip(lambda r: r['lim'][j]); tp = np.diff(np.r_[0, np.interp(H, X, [r['tp'][j] for r in I])]).clip(0); tp[0] = 0; cc = ip(lambda r: r['c'][j]); cc = cc / 100 if cc.max() > 1.5 else cc; al = None if extra else A.p[s['id']][:, 2]; Z = [s['h'], s['b']] if extra else NIV(s); lev = {k: [[] for _ in Z] for k in 'tgrch'}; src = []; mer = []; cm = []
         for h in H:
             if h <= NH:
-                o = A.o[s['id']][h - 1]; tot, nei = o['r'], o['n']
-                ok = tot >= .1
-                if ok.sum() >= 25:     # limite lue dans AROME : altitude où la neige fait la moitié des précipitations
-                    f = np.clip(nei[ok] / tot[ok], 0, 1); a = al[ok]; q = np.arange(200, 3800, 50); e = [((f - 1 / (1 + np.exp(-(a - k) / 90))) ** 2).sum() for k in q]; z50 = float(q[int(np.argmin(e))]); lim[h - 1] = min(lim[h - 1], a.min()) if f.mean() > .97 else max(lim[h - 1], a.max()) if f.mean() < .03 else z50; src.append(h)
-                for i, z in enumerate(Z): lev['t'][i].append(noyau(al, o['t'], z)); lev['g'][i].append(noyau(al, o['g'], z)); lev['r'][i].append(noyau(al, tot, z, 260))
-                cc[h - 1] = noyau(al, o['c'], Z[1])
-                # nuages et humidité à chaque altitude (sommet, milieu, bas), et mer de nuages : relief = sonde verticale
-                for i, z in enumerate(Z): lev['c'][i].append(noyau(al, o['c'], z, 120)); lev['h'][i].append(noyau(al, o['h'], z, 120) if 'h' in o else None)
-                mer.append(mer_nuages(al, o['l'], o['lm'], tot) if 'l' in o else 0)
+                q = x_[s['id']][h - 1] if extra else reduit(al, A.o[s['id']][h - 1], Z)
+                if q['lim']:
+                    c_, v_ = q['lim']; lim[h - 1] = min(lim[h - 1], v_) if c_ == 's' else max(lim[h - 1], v_) if c_ == 'p' else v_; src.append(h)
+                for i in range(len(Z)):
+                    for k_ in 'tgrch': lev[k_][i].append(q[k_][i])
+                cc[h - 1] = q['c1']; cm.append(q['c'][1] if not extra else q['cm']); mer.append(q['mer'])
             else:
                 k = int(np.clip(np.searchsorted(X, h), 0, len(X) - 1)); r = I[k]
-                for i, z in enumerate(Z): lev['t'][i].append(float(np.interp(z, r['G'][:, j], r['T'][:, j]))); lev['g'][i].append(float(r['g'][j] * (1.0 + .35 * (2 - i)))); lev['r'][i].append(float(tp[h - 1]))
+                for i, z in enumerate(Z): lev['t'][i].append(float(np.interp(z, r['G'][:, j], r['T'][:, j]))); lev['g'][i].append(float(r['g'][j] * ((1.7, 1.0) if extra else (1.7, 1.35, 1.0))[i])); lev['r'][i].append(float(tp[h - 1]))
         if corr:   # nuages : correction des autres modèles (ARPEGE, ICON-EU, GFS, IFS), voir collecte.py
             try: cc = np.clip(np.asarray(cc, 'f8') + corr(s['la'], s['lo'], H), 0, 1)
             except Exception: pass
         # nébulosité par altitude (heures d'AROME seulement ; au-delà, le site reprend « c ») : la correction des autres modèles (milieu) + l'écart
         # d'AROME entre les altitudes ; sous une mer de nuages, jamais moins que ce qu'AROME y met (un nuage bas ou un brouillard ne disparaît pas)
-        cn = [[round(float(np.clip(cc[k] + lev['c'][i][k] - lev['c'][1][k], 0, 1)), 2) for k in range(len(mer))] for i in range(3)]
+        cn = [[round(float(np.clip(cc[k] + lev['c'][i][k] - cm[k], 0, 1)), 2) for k in range(len(mer))] for i in range(len(Z))]
         for k, m in enumerate(mer):
             for i, z in enumerate(Z):
                 if m and z < m: cn[i][k] = max(cn[i][k], round(lev['c'][i][k], 2))
@@ -141,6 +192,11 @@ def calcule(run, NH, A, corr=None, four=None, pre=None):
         vz = ip(lambda r: r['vz'][j]) if all(r.get('vz') is not None for r in I) else None
         lb = abaisse(tp, vz, lm, NH) if vz is not None else np.full(len(H), -1.)
         n = [[round(lev['r'][i][k] * (1 / (1 + math.exp(-(z - lm[k]) / 70))) * cmmm(lev['t'][i][k]), 2) for k in range(len(H))] for i, z in enumerate(Z)]
+        if extra:
+            e_ = lambda x: int(x) if x == int(x) else x
+            sup.append(dict(id=s['id'], la=s['la'], lo=s['lo'], z=Z, t=[[e_(round(x, 1)) for x in l] for l in lev['t']], g=[[int(round(x)) for x in l] for l in lev['g']], r=[[e_(round(x, 2)) for x in l] for l in lev['r']],
+                            nei=[[e_(round(x, 2)) for x in l] for l in n], c=[e_(round(float(x), 2)) for x in cc], cn=[[e_(x) for x in l] for l in cn], hn=[[None if x is None else int(round(x)) for x in l] for l in lev['h']] if any(x is not None for x in lev['h'][0]) else None, mer=[int(m) for m in mer]))
+            continue
         fj = None
         if four:   # fourchettes du jour (point le plus proche) : écarts de température (°C) et pluie basse / haute rapportée à la pluie retenue
             try:
@@ -152,7 +208,7 @@ def calcule(run, NH, A, corr=None, four=None, pre=None):
     if four:
         try: J4 = four(ST[0]['la'], ST[0]['lo'])[0]
         except Exception: J4 = None
-    return dict(run=run, ifs=ir, heures=len(H), arome=NH, fj=J4, stations=out)
+    return dict(run=run, ifs=ir, heures=len(H), arome=NH, fj=J4, stations=out, plus=sup)
 if __name__ == '__main__':
     import collecte as C, os
     run, NH = C.dernier_run(); A = Arome(); prec = {}; t0 = time.time()
@@ -161,5 +217,5 @@ if __name__ == '__main__':
             c = {}
             for f in fs: c.update({k: v for (k, _), v in C.lire(f, C.NOMS).items()}); os.remove(f)
             tot = sum(c[k] for k in ('rain', 'snow', 'grau')); nei = c['snow'] + c['grau']; A.heure(dict(t=c['t'] - 273.15, r=np.clip(tot - prec.get('r', 0), 0, None), n=np.clip(nei - prec.get('n', 0), 0, None), g=np.hypot(c['gu'], c['gv']) * 3.6, c=(1 - (1 - c['l'] / 100) * (1 - c['m'] / 100) * (1 - .45 * c['h'] / 100)), l=c['l'] / 100, lm=1 - (1 - c['l'] / 100) * (1 - c['m'] / 100), **({'h': c['rh']} if 'rh' in c else {})), C.en); prec = dict(r=tot, n=nei)
-    os.makedirs('sortie', exist_ok=True); M = calcule(run, NH, A); json.dump(M, open('sortie/montagne.json', 'w'), ensure_ascii=False, separators=(',', ':')); print('montagne en', round(time.time() - t0), 's')
+    os.makedirs('sortie', exist_ok=True); M = calcule(run, NH, A); ecrit_plus(M, 'sortie'); json.dump(M, open('sortie/montagne.json', 'w'), ensure_ascii=False, separators=(',', ':')); print('montagne en', round(time.time() - t0), 's')
     for s in M['stations']: print(s['n'], s['z'], 'neige 48 h', [round(sum(l[6:54])) for l in s['nei']], '5 j', [round(sum(l[6:126])) for l in s['nei']], 'limite', s['lim'][6:126:12], 'basse (fortes chutes)', [(i, x) for i, x in enumerate(s['lb']) if x >= 0][:6], 'iso', s['iso'][6:126:24], 'sol', s['sol'] and (s['sol']['z'], s['sol']['part'], s['sol']['date']), 'lues', s['lues'])

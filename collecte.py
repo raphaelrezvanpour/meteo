@@ -1041,7 +1041,11 @@ def phase_fin(run, NH, V, CO, SO, la, lo, g0, GRr, GRc, OB, S, bord, mont, jours
                 p = int(np.argmin((lp - np.radians(sla)) ** 2 + ((op - np.radians(slo)) * np.cos(np.radians(sla))) ** 2)); return MO.FOUR['jours'], FV[p]
     except Exception as e: print('montagne : fourchettes indisponibles', repr(e)[:150], flush=True)
     import montagne
-    try: json.dump(montagne.calcule(run, NH, mont, corr, four, pre=montpre), open(f'{OUT}/montagne.json', 'w'), ensure_ascii=False, separators=(',', ':')); print('montagne faite', flush=True)
+    try:
+        tm = time.time(); MT = montagne.calcule(run, NH, mont, corr, four, pre=montpre)
+        try: nx = montagne.ecrit_plus(MT, OUT)   # stations de ski en plus (d/ski/) : jamais bloquant pour les 43
+        except Exception as e: MT.pop('plus', None); nx = 0; print('stations en plus indisponibles :', repr(e)[:200], flush=True)
+        json.dump(MT, open(f'{OUT}/montagne.json', 'w'), ensure_ascii=False, separators=(',', ':')); print(f'montagne faite ({nx} stations en plus, {time.time() - tm:.0f} s)', flush=True)
     except Exception as e: print('montagne indisponible :', repr(e), flush=True); alerte('degrade', 'page montagne non calculée')
     if jours and (info or {}).get('ens'):   # fiabilité de chaque jour (%), d'après l'accord des scénarios des ensembles (ens.py) ; même valeur pour tous les pas d'un jour
         try: jours['fi'] = fiab_jours(info['ens'], jours); print('fiabilité : pourcentages ajoutés pour', len(info['ens']['dates']), 'jours', flush=True)
