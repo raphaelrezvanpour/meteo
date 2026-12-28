@@ -1045,8 +1045,14 @@ function serie(c) {
       // 26/12 (vu par Raph : Grenoble, 212 m, jeudi 31, « pluie et neige mêlées » à 5 °C au-dessus de « Neige dès 700 m ») : la part au lieu est une MOYENNE des
       // modèles (un modèle à 100 % de neige et un autre à 0 % font 50 %, sans qu'aucun voie de mélange). La mêlée doit donc aussi être possible au lieu :
       // à PNB (250 m) au plus sous la limite affichée, et thermomètre mouillé moyen du pas sous TWM ; sinon pluie
-      if (y === 1) { const j = T[i + 1] != null ? i + 1 : i, hj = J.h && J.h[c.i] ? J.h[c.i][j] : null, tm = (twb(T[i], h ?? 90) + twb(T[j], hj ?? 90)) / 2, hi = l7J(i, z0, r / du);
-        if (tm >= TWM || (hi != null && zM != null && zM < bandeF({ lo: hi - PNB, hi }, z0, T[i], zM, { r: r / du, h, ...bornJ(i) }).hi - PNB)) return 0; }
+      // 28/12 (vu par Raph : Saint-Pierre-de-Chartreuse, 891 m, samedi 2) : dans l'autre sens, neige à 4 h (2°, limite 700 m) puis « pluie et neige mêlées » à
+      // 7 h et 10 h, plus froid (1° et 0°) sous une limite plus basse (600 m) : la part moyenne des modèles retombait à 66 et 57 %, sous les 70 %. Lieu
+      // au-dessus de la limite affichée ET thermomètre mouillé moyen du pas sous 0,8 °C (la règle de la neige, voir typeP) : la mêlée devient neige, et la
+      // pluie d'une partie des modèles devient mêlée (pas négatif : laissé à la règle cx de mel, « jamais de pluie par température négative »)
+      if (y < 2) { const j = T[i + 1] != null ? i + 1 : i, hj = J.h && J.h[c.i] ? J.h[c.i][j] : null, tm = (twb(T[i], h ?? 90) + twb(T[j], hj ?? 90)) / 2, hi = l7J(i, z0, r / du),
+          lf = hi != null && zM != null ? bandeF({ lo: hi - PNB, hi }, z0, T[i], zM, { r: r / du, h, ...bornJ(i) }).hi : null;
+        if (y === 1 && (tm >= TWM || (lf != null && zM < lf - PNB))) return 0;
+        if (lf != null && zM >= lf && tm < .8 && (y === 1 || !(Math.round(T[i]) < 0 || (T[i] + T[j]) / 2 <= -.5))) return y + 1; }
       return y; }
     if (L == null) { const hi = l7J(i, z0, r / du); if (hi != null) L = bandeF({ lo: hi - PNB, hi }, z0, T[i], zM, { r: r / du, h, ...bornJ(i) }); } return typeP(T[i], h, zM, L); };
   const PNJ = J.pn && J.pn[c.i] ? J.pn[c.i] : null;   // part de neige au lieu (%) de chaque pas des jours (collecte.octet2 'pn')
@@ -4501,7 +4507,10 @@ const LN7M = 1500, lim7 = (c, S, d, o, z, b) => { if (z == null || !(o.R >= .2) 
     v = Math.max(0, capR(rndI(vb, vb < f ? -Infinity : f, 100), ic, tl, z, 100)); }
   // arrondi à 100 m du même côté du lieu que le type du créneau (18/12) : neige au lieu -> chiffre au plus à l'altitude du lieu ; pluie ou mêlée -> au-dessus
   // (avant : 880 m arrondi à « 900 » au-dessus d'un village de 891 m enneigé, ou 860 m arrondi à « 900 » sous un créneau de pluie)
-  const s7 = o.ne ? 2 : o.me ? 1 : 0; if (s7 === 2 && v > z && v - z < 100) v = Math.floor(z / 100) * 100; else if (s7 < 2 && v <= z && z - v < 100) v = Math.floor(z / 100) * 100 + 100;
+  // jours « au lieu » (g.pn : le type vient de la part de neige moyenne des modèles) : du même côté quel que soit l'écart (28/12, voir tyM)
+  const v0 = v, s7 = o.ne ? 2 : o.me ? 1 : 0, e7 = g.pn && g.pn[k] != null && du > 1 ? Infinity : 100; if (s7 === 2 && v > z && v - z < e7) v = Math.floor(z / 100) * 100; else if (s7 < 2 && v <= z && z - v < e7) v = Math.floor(z / 100) * 100 + 100;
+  // limite relevée au-dessus du lieu mais trop près de l'iso 0 (ou plus haut) : les modèles se contredisent (un seul voit la pluie), aucune limite n'a de sens
+  if (e7 > 100 && s7 < 2 && v0 <= z && ic != null && v > ic - 100) return null;
   return b ? v : v > z && v - z <= LN7M ? v : null; };   // b (maquette ?lpn=1) : valeur brute, même sous le lieu ou quand il y neige déjà
 const FLK7 = html`<svg class="t7fk" width="8" height="8" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 .6v8.8M1.2 2.8l7.6 4.4M1.2 7.2l7.6-4.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`;
 // ---------- le résumé d'un jour, en une ou deux phrases (bandeau de chaque tableau jour par jour) ----------
