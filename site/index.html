@@ -39,7 +39,7 @@ function brut(p){var m;
  if((m=/^d\/(radar\.json|pluie1h\.json)$/.exec(p)))return'radar/'+m[1];
  if((m=/^d\/modeles\/(.+)$/.exec(p)))return'modeles/'+m[1];
  if((m=new RegExp('^d/((?:'+BR+')/.+)$').exec(p)))return m[1];
- if((m=/^d\/((?:c|s|nuages|pluie|temp|vent)\/.+|previsions\.json|obs\.json|plus\.json|lpn\.json|stmod\.json|skiradar\.json|montagne\.json|flux\.webp|stations\.csv)$/.exec(p)))return'donnees-essai/'+m[1];
+ if((m=/^d\/((?:c|s|ski|nuages|pluie|temp|vent)\/.+|previsions\.json|obs\.json|plus\.json|lpn\.json|stmod\.json|skiradar\.json|montagne\.json|flux\.webp|stations\.csv)$/.exec(p)))return'donnees-essai/'+m[1];
  if(!/^d\//.test(p))return ver()+'/site/'+p;return null}
 function ty(p){return TY[(p.split('.').pop()||'').toLowerCase()]||'application/octet-stream'}
 // contenu acceptable ? (non vide ; JSON qui commence par { ou [ et finit par } ou ] ; page avec #app)
