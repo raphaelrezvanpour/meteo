@@ -27,7 +27,7 @@ def charge(RI, urls=None, S=None):
     """jours133.npz (branche modeles, outils/cartes_ensembles.py) ou None."""
     import requests
     if os.environ.get('ENS133', '1') == '0': print('133 scénarios : coupés (ENS133=0)', flush=True); return None
-    if urls is None: urls = [(os.environ.get('ENS_UNION_URL') or f"https://raw.githubusercontent.com/{os.environ.get('GITHUB_REPOSITORY') or 'raphaelrezvanpour/meteo'}/modeles/ens/") + 'jours133.npz']
+    if urls is None: urls = [(os.environ.get('ENS_UNION_URL') or f"https://raw.githubusercontent.com/{os.environ.get('GITHUB_REPOSITORY') or 'raphaelrezvanpour/meteo'}/modeles/ens/") + 'jours133.npz', 'https://raw.githubusercontent.com/raphaelrezvanpour/meteo/agent-ens133-donnees/jours133.npz']
     for u in urls:
         for essai in range(3):
             try:
