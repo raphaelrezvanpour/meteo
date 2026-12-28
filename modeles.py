@@ -1958,6 +1958,20 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                       '; écart moyen à l\'ancien mélange', round(float(np.nanmean(dT)), 2), '°C (max', round(float(np.nanmax(dT)), 1), ') et', round(float(np.nanmean(dP)), 2), 'mm par pas', flush=True)
             except Exception as e: print('médiane GEFS non mêlée aux jours :', repr(e)[:200], flush=True); GLIS = None
         elif EN is None or not EN.get('med'): print('médiane GEFS absente (partie ens) : jours sans glissement vers l\'ensemble', flush=True)
+        # quand il ne reste que deux modèles (dès ~120 h) : les 133 scénarios décident de la pluie, de sa quantité, de la température et du type (ens133.py, Raph, 28/12)
+        E133 = None
+        try:
+            import ens133; Z133 = ens133.charge(RI)
+            if Z133 is not None:
+                with np.errstate(all='ignore'): forme = np.nanmean(X, axis=0)
+                T2a, P2a = np.array(T2, 'f8'), np.array(P2, 'f8'); r_ = ens133.calcule(Z133, RI, pas, T2a, P2a, la, lo, zA, ZL if ZL is not None and len(ZL) == len(la) else None, forme)
+                if r_ is not None:
+                    T2_, P2, E133 = r_; dg_ = T2_ - T2a; T2 = [x for x in T2_]; DG = dg_ if DG is None else DG + dg_; ks_ = [k for k, s_ in enumerate(pas) if s_ in set(E133['pas'])]
+                    print('133 scénarios (run', E133['run'].strftime('%d/%m %Hh'), ') : de +', E133['h0'], 'à +', E133['fin'], 'h ; écart moyen de température', round(float(np.abs(dg_[ks_]).mean()), 2), '°C (max', round(float(np.abs(dg_).max()), 1),
+                          ') ; pas pluvieux', int((P2a[ks_] >= .3).sum()), '->', int((P2[ks_] >= .3).sum()), flush=True)
+                else: print('133 scénarios : échéances insuffisantes, mélange d\'avant', flush=True)
+            Z133 = T2a = P2a = r_ = None
+        except Exception as e: print('133 scénarios non utilisés (mélange d\'avant) :', repr(e)[:200], flush=True); E133 = None
         # jours « au lieu » (voir lieu_jours) : température au lieu en air saturé, iso 0, part de neige et limite des 70 % de chaque modèle, mélangés
         # (température, iso 0, limite : poids de la température ; neige : eau de neige / eau, poids de la pluie) ; RL : relevé, PLF : parts (provisoires :
         # avec le glissement GEFS ; refaites après la correction du maxi / mini)
@@ -2179,6 +2193,9 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                     a_ = eau & (zl_ >= L7f) & (PLF['pn'] < .7); b_ = eau & (zl_ < L7f) & (PLF['pn'] >= .7)
                 print('jours au lieu : part de neige finale ; pas pluvieux', int(eau.sum()), ': lieu au-dessus de la limite mais part < 70 %', int(a_.sum()), ', sous la limite mais part >= 70 %', int(b_.sum()), flush=True)
             except Exception as e: print('jours au lieu : part de neige finale impossible (provisoire gardée) :', repr(e)[:150], flush=True)
+        if E133 is not None:   # risque, part de neige et nuages des pas repris par les 133 scénarios, après tout le reste (pas de 3 h, bornes)
+            try: print('133 scénarios : risque et part de neige écrits ; nuages relevés à 75 % sous la pluie :', ens133.finit(jours, E133, iL if PLF is not None else None), 'pas x points', flush=True)
+            except Exception as e: print('133 scénarios : risque et part de neige non écrits :', repr(e)[:200], flush=True)
         if nA:
             try:
                 ip = {int(s): j for j, s in enumerate(jours['pas'])}; kk = [ip[int(s)] for s in AR['j_pas']]; TF = np.array(jours['t'], 'f4')[:, kk].T   # pas d'origine x points
