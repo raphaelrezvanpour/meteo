@@ -207,14 +207,14 @@ def main():
         except Exception as e: log_('::warning::jours133.npz non écrit (la prévision des jours lointains garde alors le mélange des modèles) :', repr(e)[:200])
 
 def jours133(r, P6, fams, de=96, a=294):
-    """Les 133 scénarios, un par un, pour la prévision des jours lointains (branche essai, ens133.py ; Raph, 28/12) : température (0,1 °C), pluie des 6 h et part
-    tombée en neige (0,1 mm) aux points de 0,5° de la France, de +96 à +294 h, et le relief de chaque ensemble (outils/relief_ens.json) pour ramener au lieu.
-    Neige : connue jusqu'à +240 h (HPROB), « manquant » au-delà (le thermomètre mouillé au lieu décide seul)."""
+    """Les 133 scénarios, un par un, pour la prévision des jours lointains (branche essai, ens133.py ; Raph, 28/12) : température (0,1 °C) et pluie des 6 h
+    (0,1 mm) aux points de 0,5° de la France, de +96 à +294 h, et le relief de chaque ensemble (outils/relief_ens.json) pour ramener au lieu.
+    La neige des modèles (sf, CSNOW) n'est pas gardée : au lieu, le thermomètre mouillé de chaque scénario décide mieux (étude du 28/12, 161 stations de montagne)."""
     i0, i1 = int((LAN - PN) / .5), int((LAN - PS) / .5) + 1; j0, j1 = int((PW - LOW) / .5), int((PE - LOW) / .5) + 1
     ks = [k for k, s in enumerate(PAS) if de <= s <= a]; c = lambda X: np.where(np.isfinite(X), np.round(np.nan_to_num(X) * 10), -32768).astype('<i2')
-    P = P6[:, ks][:, :, i0:i1, j0:j1]; T = D[:, ks, CH.index('t2m')][:, :, i0:i1, j0:j1] - 273.15; N = P * np.clip(D[:, ks, CH.index('csnow')][:, :, i0:i1, j0:j1], 0, 1)
+    P = P6[:, ks][:, :, i0:i1, j0:j1]; T = D[:, ks, CH.index('t2m')][:, :, i0:i1, j0:j1] - 273.15
     Z = json.load(open(os.path.join(ICI, 'relief_ens.json'))); fam = [F_['id'] for F_ in fams for _ in range(F_['n'])]
-    np.savez_compressed(os.path.join(SORTIE, 'jours133.npz'), run=r.strftime('%Y-%m-%dT%H:00:00Z'), ech=np.array([PAS[k] for k in ks]), t=c(T), p=c(P), s=c(N), fam=np.array(fam),
+    np.savez_compressed(os.path.join(SORTIE, 'jours133.npz'), run=r.strftime('%Y-%m-%dT%H:00:00Z'), ech=np.array([PAS[k] for k in ks]), t=c(T), p=c(P), fam=np.array(fam),
                         relief=np.array([Z[x] for x in sorted(set(fam))], 'f4'), relief_fam=np.array(sorted(set(fam))), grille=np.array([PN, PW, .5, i1 - i0, j1 - j0], np.float64))
     log_(f'jours lointains : {len(fam)} scénarios, {len(ks)} échéances, jours133.npz', round(os.path.getsize(os.path.join(SORTIE, 'jours133.npz')) / 1e6, 1), 'Mo')
 
