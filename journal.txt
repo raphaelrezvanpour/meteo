@@ -1,0 +1,117 @@
+corse 1563 lieux nommés, 896 assez hauts ; 59288 chemins, 1035874 points ; 11 s
+corse 959323 nœuds, 368557 de route reliée ; 12 s
+corse 314 buts reliés à une route par des sentiers ; 14 s
+rhone-alpes 10635 lieux nommés, 7372 assez hauts ; 885501 chemins, 11166595 points ; 216 s
+rhone-alpes 9949832 nœuds, 3771187 de route reliée ; 253 s
+rhone-alpes 3915 buts reliés à une route par des sentiers ; 347 s
+provence-alpes-cote-d-azur 7040 lieux nommés, 5118 assez hauts ; 441644 chemins, 6462744 points ; 73 s
+provence-alpes-cote-d-azur 5873033 nœuds, 1848038 de route reliée ; 88 s
+provence-alpes-cote-d-azur 2301 buts reliés à une route par des sentiers ; 121 s
+languedoc-roussillon 4326 lieux nommés, 1705 assez hauts ; 204245 chemins, 3870764 points ; 47 s
+languedoc-roussillon 3593144 nœuds, 1021486 de route reliée ; 52 s
+languedoc-roussillon 1140 buts reliés à une route par des sentiers ; 65 s
+midi-pyrenees 6236 lieux nommés, 4392 assez hauts ; 226533 chemins, 3493562 points ; 66 s
+midi-pyrenees 3195169 nœuds, 1161510 de route reliée ; 71 s
+midi-pyrenees 1680 buts reliés à une route par des sentiers ; 111 s
+aquitaine 2831 lieux nommés, 1223 assez hauts ; 49375 chemins, 758091 points ; 111 s
+aquitaine 694373 nœuds, 255775 de route reliée ; 112 s
+aquitaine 671 buts reliés à une route par des sentiers ; 116 s
+auvergne 2252 lieux nommés, 1256 assez hauts ; 274452 chemins, 3438548 points ; 39 s
+auvergne 3052398 nœuds, 1444181 de route reliée ; 44 s
+auvergne 815 buts reliés à une route par des sentiers ; 58 s
+limousin 2895 lieux nommés, 222 assez hauts ; 65137 chemins, 973783 points ; 33 s
+limousin 885430 nœuds, 492990 de route reliée ; 34 s
+limousin 159 buts reliés à une route par des sentiers ; 38 s
+franche-comte 2224 lieux nommés, 593 assez hauts ; 148692 chemins, 1782877 points ; 30 s
+franche-comte 1579304 nœuds, 609699 de route reliée ; 32 s
+franche-comte 520 buts reliés à une route par des sentiers ; 40 s
+alsace 1923 lieux nommés, 447 assez hauts ; 107191 chemins, 1159707 points ; 38 s
+alsace 1011154 nœuds, 259798 de route reliée ; 39 s
+alsace 404 buts reliés à une route par des sentiers ; 43 s
+lorraine 2843 lieux nommés, 450 assez hauts ; 65103 chemins, 788333 points ; 47 s
+lorraine 699594 nœuds, 245071 de route reliée ; 47 s
+lorraine 404 buts reliés à une route par des sentiers ; 52 s
+12323 buts ; régions en échec : []
+7787 buts gardés : Counter({'s': 2696, 'k': 1875, 'l': 1082, 'r': 1029, 'b': 781, 'c': 324}) ; écartés : {'loin': 131, 'route': 2885, 'double': 309, 'bas': 349, 'inconnu': 862}
+balades (300 m de montée au plus) : 3817
+['Habert de Pravouta', 'r', 1600, 45.3152, 5.8323, 45.3028, 5.836, 1760, 171, 1440]
+['Habert de Chamechaude', 'r', 1570, 45.2799, 5.7926, 45.2894, 5.8057, 2060, 373, 1229]
+['Cabane de Jusson', 'r', 1553, 45.3354, 5.6957, 45.3241, 5.6726, 3440, 773, 773]
+['Cabane du Berger', 'r', 1500, 45.3125, 5.8662, 45.3121, 5.8792, 1370, 389, 1138]
+['Cabane forestière de Velouze', 'r', 1360, 45.2753, 5.7884, 45.2692, 5.7846, 1210, 237, 1145]
+["Cabane de l'Hérétang", 'r', 1333, 45.326, 5.6995, 45.322, 5.74, 5600, 431, 1279]
+['Cabane du Piar', 'r', 1210, 45.3082, 5.7267, 45.3212, 5.7394, 2570, 40, 1284]
+['Cascade du Guiers', 'c', 1212, 45.3287, 5.8554, 45.3314, 5.8456, 1450, 227, 985]
+['Grande Cascade', 'c', 1018, 45.3915, 5.8914, 45.4007, 5.8907, 1270, 169, 865]
+['Cascade Isolée', 'c', 1008, 45.3926, 5.8911, 45.4007, 5.8907, 1320, 145, 865]
+['La Pisse du Guiers', 'c', 932, 45.3943, 5.8917, 45.4007, 5.8907, 780, 67, 865]
+['Cascade des Dioux', 'c', 903, 45.3175, 5.8931, 45.3153, 5.8913, 340, 0, 923]
+["Cascade de L'Oule", 'c', 878, 45.3054, 5.8889, 45.3077, 5.8863, 390, 0, 954]
+['Cascade supérieure de Glésy', 'c', 769, 45.3371, 5.9132, 45.3353, 5.9165, 510, 114, 655]
+['Cascade inférieure de Glésy', 'c', 757, 45.3368, 5.9136, 45.3353, 5.9165, 300, 102, 655]
+['Cascade de l’Enversin', 'c', 623, 45.3723, 5.9312, 45.3724, 5.948, 1610, 262, 361]
+['Cascade de Craponoz', 'c', 618, 45.2823, 5.852, 45.278, 5.8576, 920, 256, 361]
+["Croix de l'Aulp du Seuil", 'b', 1836, 45.3584, 5.8973, 45.3533, 5.913, 3300, 757, 1101]
+['Col de la Grande Vache', 'b', 1705, 45.3371, 5.717, 45.322, 5.74, 3260, 426, 1279]
+['Col de la petite vache', 'b', 1641, 45.3447, 5.7236, 45.322, 5.74, 3150, 362, 1279]
+['Roche Rousse', 'b', 1580, 45.2748, 5.7787, 45.2892, 5.7677, 2120, 232, 1327]
+['Gorge du Manival', 'b', 1533, 45.2972, 5.8329, 45.3024, 5.8369, 740, 89, 1444]
+["L'Alpette", 'b', 1465, 45.3547, 5.9026, 45.3533, 5.913, 1710, 364, 1101]
+["Belvédère d'Arpison", 'b', 1444, 45.3747, 5.773, 45.3917, 5.783, 2190, 199, 1267]
+['Belvédère du Pertuis', 'b', 1187, 45.3872, 5.7658, 45.3965, 5.7814, 2470, 109, 1259]
+['Belvédère de None', 'b', 1168, 45.37, 5.7375, 45.3579, 5.7445, 2670, 326, 851]
+['Belvédère Pas Dinay', 'b', 1108, 45.4141, 5.8271, 45.4106, 5.8348, 1120, 146, 981]
+['La Pointe du Sambec', 'b', 1045, 45.3398, 5.9199, 45.3522, 5.9175, 1500, 0, 1040]
+['Belvédère des Sangles', 'b', 933, 45.3486, 5.7661, 45.3452, 5.7949, 3700, 282, 804]
+['Belvédère du Puy', 'b', 903, 45.3263, 5.912, 45.3282, 5.9048, 760, 25, 905]
+['Le Grand Som', 's', 2026, 45.3704, 5.812, 45.4089, 5.8303, 5440, 934, 1057]
+['Dent de Crolles', 's', 2062, 45.3082, 5.8556, 45.3609, 5.862, 7210, 850, 1217]
+['La Grande Sure', 's', 1920, 45.3353, 5.7029, 45.322, 5.74, 4650, 623, 1279]
+['Dôme de Bellefont', 's', 1975, 45.3421, 5.8811, 45.3609, 5.862, 4360, 747, 1217]
+['Charmant Som', 's', 1867, 45.3251, 5.7642, 45.3191, 5.7565, 1030, 166, 1672]
+['Le Grand Manti', 's', 1850, 45.3805, 5.906, 45.3533, 5.913, 6100, 855, 1101]
+['La Scia', 's', 1791, 45.3487, 5.8509, 45.3481, 5.8371, 2820, 377, 1398]
+['Bec de la Scia', 's', 1783, 45.3455, 5.85, 45.3481, 5.8371, 3210, 375, 1398]
+['Mollard de la Chaleur', 's', 1776, 45.3183, 5.7084, 45.322, 5.74, 3930, 456, 1279]
+['Petit Som', 's', 1772, 45.3879, 5.8052, 45.401, 5.7997, 3350, 590, 1143]
+["Roc d'Arguille", 's', 1768, 45.317, 5.8375, 45.3028, 5.836, 2380, 309, 1440]
+['Pravouta', 's', 1760, 45.3113, 5.8355, 45.3052, 5.8398, 1990, 319, 1420]
+['Bec Charvet', 's', 1738, 45.2966, 5.8284, 45.2951, 5.817, 2570, 389, 1302]
+['La Petite Vache', 's', 1735, 45.3469, 5.7243, 45.322, 5.74, 3390, 411, 1279]
+['Canaple', 's', 1703, 45.3077, 5.7488, 45.3103, 5.7541, 550, 70, 1623]
+['Roche de Fitta', 's', 1737, 45.4074, 5.9035, 45.4207, 5.9376, 5510, 439, 1425]
+['Montfromage', 's', 1662, 45.2968, 5.7436, 45.3074, 5.7521, 1560, 55, 1613]
+['Montvernet', 's', 1630, 45.2919, 5.7447, 45.3074, 5.7521, 2170, 81, 1613]
+['Crête de la Charmille', 's', 1627, 45.3568, 5.7246, 45.322, 5.74, 4680, 382, 1279]
+['Le Cul de Lampe', 's', 1588, 45.3505, 5.7186, 45.3579, 5.7445, 5560, 612, 851]
+['Roche Veyrand', 's', 1429, 45.4288, 5.8444, 45.4476, 5.8584, 3000, 221, 1236]
+['Château Nardent', 's', 1217, 45.2805, 5.8384, 45.2911, 5.8412, 1400, 90, 1130]
+['Pointe du Frou', 's', 1160, 45.4228, 5.7973, 45.4154, 5.8025, 1110, 54, 1100]
+["Pas de l'Œille", 'k', 2026, 45.3093, 5.8542, 45.3609, 5.862, 7180, 852, 1217]
+['Col de Bellefont', 'k', 1902, 45.3426, 5.8767, 45.3609, 5.862, 3920, 675, 1217]
+['Pas de Rocheplane', 'k', 1850, 45.3299, 5.8723, 45.3609, 5.862, 4380, 627, 1217]
+["Passage de l'Aulp du Seuil", 'k', 1830, 45.3581, 5.8969, 45.3533, 5.913, 3250, 757, 1101]
+['Col de Mauvernay', 'k', 1774, 45.3739, 5.8076, 45.3477, 5.8137, 4010, 853, 946]
+['Col du Frêt', 'k', 1740, 45.3866, 5.8191, 45.4089, 5.8303, 3900, 661, 1057]
+['Col de Léchaud', 'k', 1708, 45.3872, 5.8087, 45.401, 5.7997, 3040, 567, 1143]
+['Col de Pravouta', 'k', 1695, 45.3143, 5.8364, 45.3052, 5.8398, 1630, 272, 1420]
+['Col de la Sure', 'k', 1676, 45.3372, 5.7123, 45.322, 5.74, 3650, 431, 1279]
+["Goulet d'Hurtière", 'k', 1663, 45.3281, 5.7142, 45.322, 5.74, 3260, 391, 1279]
+['Col de Bovinant', 'k', 1645, 45.3845, 5.8142, 45.4089, 5.8303, 3550, 597, 1057]
+['Col des Aures', 'k', 1631, 45.3714, 5.8208, 45.361, 5.8299, 1960, 531, 1109]
+['Col de la Charmille', 'k', 1605, 45.3513, 5.7225, 45.322, 5.74, 3910, 356, 1279]
+['Col du Frenay', 'k', 1600, 45.3634, 5.8098, 45.3477, 5.8137, 2510, 676, 946]
+['Col des Ayes', 'k', 1538, 45.3102, 5.8423, 45.3052, 5.8398, 870, 119, 1420]
+['Le Collet', 'k', 1530, 45.3273, 5.7719, 45.3206, 5.7811, 2450, 420, 1098]
+['Col de la Saulce', 'k', 1495, 45.3472, 5.8647, 45.3609, 5.862, 1620, 268, 1217]
+["Col d'Arpison", 'k', 1489, 45.3755, 5.7792, 45.3917, 5.783, 1970, 237, 1267]
+['Tracol', 'k', 1445, 45.3909, 5.7943, 45.3928, 5.7835, 1660, 200, 1255]
+['Col de la Ruchère', 'k', 1419, 45.3863, 5.798, 45.4013, 5.7994, 1900, 277, 1150]
+['Col de la Faïta', 'k', 1410, 45.2852, 5.82, 45.2951, 5.817, 1180, 112, 1302]
+["Col de l'Emeindra", 'k', 1372, 45.2838, 5.8038, 45.2892, 5.811, 1120, 130, 1248]
+['Pas de la Branche 1332m', 'k', 1332, 45.2613, 5.7994, 45.2589, 5.7829, 2280, 320, 1017]
+['Col de la Sarriette', 'k', 1280, 45.3928, 5.7774, 45.3965, 5.7814, 710, 27, 1259]
+['Col de la Cochette', 'k', 1263, 45.3422, 5.7597, 45.3452, 5.7949, 4310, 496, 804]
+['Col du Baure', 'k', 1200, 45.2877, 5.8376, 45.2911, 5.8412, 560, 78, 1130]
+['Le Pas Dinay', 'k', 1125, 45.4139, 5.8275, 45.4106, 5.8348, 1080, 146, 981]
+['Col de Bens', 'k', 1124, 45.2664, 5.7603, 45.2645, 5.7634, 360, 16, 1115]
