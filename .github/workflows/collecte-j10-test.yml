@@ -13,7 +13,7 @@ jobs:
     secrets: inherit
     with:
       code: ${{ inputs.code }}
-      sortie: essai-j10
+      sortie: essai-ski
       precedent: 'donnees-essai donnees'
       archiver: false
-      cache: j10
+      cache: ski
