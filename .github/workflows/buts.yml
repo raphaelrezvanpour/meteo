@@ -1,6 +1,6 @@
 name: Buts de rando
-# Lacs, cascades, refuges, belvédères, cols et sommets desservis par un sentier (outils/buts_rando.py, OpenStreetMap) -> branche agent-buts-donnees ;
-# à recopier dans site/complements/buts.json après relecture. Une fois par an environ : pousser une modification du script sur la branche agent-buts.
+# Lacs, cascades, refuges, belvédères, cols et sommets desservis par un sentier et la route où se garer (outils/buts_rando.py, OpenStreetMap) -> branche agent-buts-donnees ;
+# à recopier dans site/buts.json après relecture. Une fois par an environ : pousser une modification du script sur la branche agent-buts.
 on:
   push:
     branches: [agent-buts]
@@ -18,8 +18,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install -q numpy pillow requests
-      - run: python outils/buts_rando.py 2>&1 | tee journal.txt
+      - run: sudo apt-get install -yq osmium-tool >/dev/null && pip install -q numpy scipy pillow requests osmium
+      - run: REGIONS="${{ vars.BUTS_REGIONS }}" python outils/buts_rando.py 2>&1 | tee journal.txt
       - if: always()
         run: |
           mkdir -p pub && cp journal.txt pub/ && cp sortie/buts.json pub/ 2>/dev/null || true
