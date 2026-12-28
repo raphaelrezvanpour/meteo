@@ -1,0 +1,17 @@
+name: Essai 133 scénarios (branche jetable, ne touche pas au site)
+on: { push: { branches: [agent-ens133-npz] } }
+permissions: { contents: write }
+jobs:
+  ens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy pillow requests eccodes eccodeslib
+      - run: '[ -f outils/relief_ens.json ] || python outils/relief_ens.py'
+      - run: python outils/cartes_ensembles.py pub/ens --familles gefs,ifs,aifs 2>&1 | tail -40
+      - run: |
+          mkdir r && cp outils/relief_ens.json pub/ens/jours133.npz pub/ens/index.json r/ && cd r && ls -la && git init -q -b agent-ens133-donnees && git add -A && git -c user.name=essai -c user.email=essai@users.noreply.github.com commit -qm "Essai 133 scénarios (temporaire)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" agent-ens133-donnees
