@@ -24,7 +24,7 @@ PARTIES = ('arome', 'ifs', 'arpege', 'icon', 'noaa', 'montagne', 'ens', 'ch2')
 FORMAT = 1                                    # à changer si le contenu d'une partie change de forme (les reprises d'un autre format sont écartées)
 DOS = os.environ.get('PARTIES', 'parties')
 AGE_MAX = dict(arome=15, ifs=48, arpege=36, icon=36, noaa=42, montagne=48, ens=36, ch2=30)   # âge maximal (h, depuis l'heure du run) d'une partie reprise ; ch2 : un run de 30 h couvre encore J+2 et J+3 (120 h)
-CODE = ('collecte.py', 'modeles.py', 'ens.py', 'ich2.py', 'sondes.py', 'montagne.py', 'gradient.py', 'lpn.py', 'parallele.py', 'villes.json', 'site/communes.json', 'site/sommets.json', 'stations3d.json', 'grilles.json',
+CODE = ('collecte.py', 'modeles.py', 'ens.py', 'ich2.py', 'sondes.py', 'montagne.py', 'gradient.py', 'lpn.py', 'parallele.py', 'villes.json', 'site/communes.json', 'site/sommets.json', 'stations3d.json', 'grilles.json', 'stations_ski.json', 'outils/relief_carte.npz',
         'site/complements/sommets-bas.json', 'site/complements/be.json', 'site/complements/ch.json', 'site/complements/lu.json')   # lieux lus à la demande (collecte.complements)
 ENVS = ('HEURES', 'ZONE', 'ISO0', 'ISO0_IFS', 'GRADIENT', 'ARCHIVE_STATIONS')
 log = lambda *a: print(*a, flush=True)
@@ -148,7 +148,7 @@ def partie(nom):
         complet = all(v is not None for v in d.values())
     elif nom == 'montagne':
         import montagne as M
-        ir = M.ifs(np.array([s['la'] for s in M.ST]), np.array([s['lo'] for s in M.ST])); so = M.sol()
+        ir = M.ifs(*M.points()); so = M.sol()
         d = dict(ifs=ir, sol=so); rt = ir[0]; rid = f"{heure(ir[0]):%Y%m%d%H}+{dt.datetime.now(UTC):%Y%m%d}"; complet = True
     elif nom == 'ch2':   # ICON-CH2 (MeteoSwiss, 2 km) : mélange des jours de J+2 à J+4 (modeles.melange) ; absent -> mélange d'avant
         import ich2; r = ich2.lire(la, lo)
@@ -321,6 +321,7 @@ def melange():
     C.phase_fin(A['run'], A['NH'], V, CO, SO, la, lo, g0, GRr, GRc, OB, A['S'], types.SimpleNamespace(ok=A['ok']), A['mont'], jours, t0, info=info, montpre=montpre)
     if not os.path.exists(f'{C.OUT}/montagne.json') and os.path.exists('precedent/montagne.json'):
         shutil.copy2('precedent/montagne.json', f'{C.OUT}/montagne.json'); log('montagne : page du passage précédent gardée')
+        if os.path.isdir('precedent/ski'): shutil.copytree('precedent/ski', f'{C.OUT}/ski', dirs_exist_ok=True)   # et les stations en plus du même passage
     resume(M, t0); controle(M)
 def republier(M, t0, raison='AROME absent (ni calcul, ni reprise du passage précédent)'):
     """Sans AROME (ni calcul, ni reprise) : la prévision précédente est republiée telle quelle, avec les annexes fraîches (obs, UV, neige).
