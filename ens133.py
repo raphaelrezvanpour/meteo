@@ -2,7 +2,8 @@
 Accord de Raph du 28/12, après « ça crée des incohérences, non ? » : la température (moyenne de tous les modèles, même secs) et la pluie (vote) venaient
 de temps différents, qu'aucun modèle ne prévoyait ensemble (pluie à 0°). Ici, tout vient des mêmes scénarios :
   - pluie : pour chaque tranche de 6 h, part des scénarios qui font tomber au moins SEC mm. Journée (UTC) pluvieuse si la moitié des scénarios donnent
-    1 mm ou plus : les tranches vues par 40 % des scénarios sont pluvieuses (au moins la plus probable) ; sinon seulement celles vues par la moitié.
+    1 mm ou plus : au moins la tranche la plus probable est pluvieuse ; dans tous les cas, celles que la moitié des scénarios voient (à 40 %, plus de pluies
+    retrouvées, 59 % au lieu de 48, mais 19 % de journées « pluie du matin au soir » pour 4 % en réalité, 11 % à 50 %).
     Quantité : médiane des scénarios pluvieux de la tranche. Risque (pq) : la part des scénarios ;
   - température : moyenne des 133, ramenée à l'altitude du lieu par le relief de chaque ensemble, rapprochée à MARGE °C du groupe qui l'emporte (pluvieux
     ou sec) ; passage progressif sur les 24 premières heures (FONDU) ; entre deux tranches de 6 h, l'écart est interpolé (la forme de la journée reste) ;
@@ -13,7 +14,7 @@ en neige 41 -> 67 %, erreurs franches pluie / neige 11,5 -> 4,5 %. La neige des 
 Fichier absent, trop vieux ou illisible : rien ne change (mélange des modèles et glissement GEFS, comme avant). ENS133=0 : coupé."""
 import datetime as dt, io, os, warnings
 import numpy as np
-SEC, PJ, PC1, PC2, MARGE, GR = .3, .5, .4, .5, 1., .0065
+SEC, PJ, PC1, PC2, MARGE, GR = .3, .5, .5, .5, 1., .0065
 FONDU = (.4, .6, .8, 1.)     # part des 133 scénarios aux 4 premières tranches de 6 h
 DEBUT = 114                  # h après le run d'IFS : premier 0 h UTC à partir de là (ICON s'arrête à 120 h, ARPEGE à 102 h)
 RETARD_H = 30                # au plus : âge du run des scénarios par rapport à celui d'IFS
