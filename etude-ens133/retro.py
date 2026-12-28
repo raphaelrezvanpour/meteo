@@ -11,7 +11,7 @@ import cartes_ensembles_ecmwf as EC
 D, OUT = sys.argv[1], sys.argv[2]; R = dt.datetime.strptime(D, '%Y%m%d')
 PAS = list(range(114, 265, 6)); LAN, LAS, LOW, LOE = 51.5, 41., -5.5, 10.
 la = np.arange(LAN, LAS - .1, -.5); lo = np.arange(LOW, LOE + .1, .5); JX = [int(round((x % 360) / .5)) for x in lo]; IY0 = int((90 - LAN) / .5)
-ST = json.load(open('etude-icon-fin/stations_etude.json', encoding='utf-8')); T0 = time.time()
+ST = json.load(open('etude-ens133/st_montagne.json', encoding='utf-8')); T0 = time.time()
 log = lambda *a: print(f'[{time.time() - T0:5.0f} s]', *a, flush=True)
 TLS = threading.local(); DEC = threading.Lock()
 def get(u, rng=None):
@@ -66,6 +66,18 @@ gt, gp, gs = noaa(lambda m, s: f'{B}/{M[m]}.t00z.pgrb2a.0p50.f{s:03d}', 31); log
 ft, fp, fs = noaa(lambda m, s: f'https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.{D}/00/atmos/gfs.t00z.pgrb2.0p50.f{s:03d}', 1); log('GFS', np.isfinite(fp[:, 1:, 0, 0]).mean())
 E = EC.recolte(LE, log)
 t = np.concatenate([gt] + [E[f]['t2m'] for f in ('ifs', 'aifs')]); p = np.concatenate([gp] + [E[f]['p6'] for f in ('ifs', 'aifs')]); s = np.concatenate([gs] + [E[f]['p6'] * E[f]['snow'] for f in ('ifs', 'aifs')])
+t8 = E['ifs']['t850'], E['aifs']['t850']
 q = lambda x: np.where(np.isfinite(y := pts(x)), np.rint(np.nan_to_num(y) * 10), -9999).astype('i2')
-np.savez_compressed(OUT, run=D, pas=np.array(PAS), ids=np.array([x['id'] for x in ST]), t=q(t), p=q(p), s=q(s), g_t=q(ft)[0], g_p=q(fp)[0], g_s=q(fs)[0])
+np.savez_compressed(OUT, run=D, pas=np.array(PAS), ids=np.array([x['id'] for x in ST]), t8=q(np.concatenate(t8)), t=q(t), p=q(p), s=q(s), g_t=q(ft)[0], g_p=q(fp)[0], g_s=q(fs)[0])
 z = np.load(OUT); log(OUT, os.path.getsize(OUT) // 1024, 'Ko', {k: round(float((z[k][:, 1:] == -9999).mean()), 3) for k in ('t', 'p', 's')})
+
+if D == '20261208':   # relief des modèles (IFS, AIFS : z au sol à 0 h ; GEFS : HGT)
+    Z = {}
+    for nom, ch in dict(ifs=f'{D}/00z/ifs/0p25/oper/{D}000000-0h-oper-fc', aifs=f'{D}/00z/aifs-ens/0p25/enfo/{D}000000-0h-enfo-cf').items():
+        try:
+            L = [json.loads(l) for l in EC.get(ch + '.index')[0].decode().splitlines()]; print(nom, sorted({(e['param'], e['levtype']) for e in L if e['levtype'] == 'sfc'}))
+            e = next(e for e in L if e['param'] == 'z' and e['levtype'] == 'sfc'); v, u, _ = EC.decode(EC.get(ch + '.grib2', (e['_offset'], e['_offset'] + e['_length'] - 1))[0], la, lo); Z[nom] = pts(v / 9.80665).tolist()
+        except Exception as x: print(nom, repr(x)[:300])
+    b = f'{B}/gec00.t00z.pgrb2a.0p50.f000'; L = [l.split(':') for l in get(b + '.idx').decode().strip().splitlines()]; k = next(i for i, l in enumerate(L) if ':'.join(l[3:5]) == 'HGT:surface')
+    g = eccodes.codes_new_from_message(get(b, (int(L[k][1]), int(L[k + 1][1]) - 1))); v = eccodes.codes_get_values(g).reshape(361, 720)[IY0:IY0 + len(la)][:, JX]; Z['gefs'] = pts(v).tolist()
+    json.dump(Z, open('r-relief.json', 'w'))
