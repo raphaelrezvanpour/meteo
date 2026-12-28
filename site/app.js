@@ -24,7 +24,8 @@ const slug = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().repla
 const my = la => Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) * 180 / Math.PI, Y1 = my(51.5);
 const Ic = ({ n, s = 36, a = '', v = false }) => v ? html`<span class="icv" style=${`position:relative;display:block;flex:none;width:${s}px;height:${s}px`} title="Vent fort"><img src=${'img/' + n + '.svg'} alt=${a} width=${s} height=${s} style="display:block"/><img src="img/vent.svg" alt="vent fort" width=${Math.round(s * .45)} height=${Math.round(s * .45)} style=${`position:absolute;right:${-Math.round(s * .14)}px;bottom:${-Math.round(s * .04)}px`}/></span>` : html`<img src=${'img/' + n + '.svg'} alt=${a} width=${s} height=${s} style="display:block;flex:none"/>`;
 const VF = 70;   // rafales à partir desquelles on signale le vent fort (km/h)
-const mem = (k, d) => { try { return JSON.parse(localStorage.getItem('embellie-' + k)) ?? d; } catch { return d; } }, keep = (k, v) => { try { localStorage.setItem('embellie-' + k, JSON.stringify(v)); } catch {} };
+const mem = (k, d) => { try { return JSON.parse(localStorage.getItem('embellie-' + k)) ?? d; } catch { return d; } }, keep = (k, v) => { try { localStorage.setItem('embellie-' + k, JSON.stringify(v)); } catch {} if (APRES[k]) APRES[k](); },
+  APRES = {};   // suites à donner quand un réglage change (favoris : envoyés au compte, voir FAVC)
 /* ---------- Application mobile Embellie (Android, iOS : Capacitor 8, dossier app/ de la branche app) ----------
    L'appli ouvre ce site (embelliemeteo.com) dans sa vue web et y ajoute le natif. Tout ce bloc ne fait RIEN hors de l'appli
    (pas de window.Capacitor natif : NATIF = null) ; ailleurs dans ce fichier, chaque ajout pour l'appli est derrière « NATIF ».
@@ -2601,6 +2602,27 @@ const SOUT = (() => {
   if (ses()) setTimeout(maj, 1500);
   return { on, ses, etat, actif, garde, sort, api, maj, abonne: f => { FN.add(f); return () => FN.delete(f); } };
 })();
+/* Favoris gardés dans le compte (28/12, Raph) : villes, cols et sommets (« suivies »), stations de ski (« stations-suivies »). Sans compte, rien ne change
+   (sur l'appareil seulement). Connecté : l'appareil envoie ce qui a changé chez lui depuis son dernier passage (« favoris-compte » : listes du compte à
+   ce moment-là) et reçoit la liste complète ; deux appareils ne s'effacent donc pas l'un l'autre. À la première connexion, les favoris de l'appareil
+   s'ajoutent à ceux du compte. Autre compte sur le même appareil : seuls les favoris ajoutés depuis le suivent, pas ceux du compte précédent. */
+const FAVC = (() => { const CL = { villes: 'suivies', stations: 'stations-suivies' }, KS = Object.keys(CL), lit = k => { const l = mem(CL[k], []); return Array.isArray(l) ? l : []; }; let tm = 0, enc = false, der = 0, qui = null;
+  const pose = (k, v) => { try { localStorage.setItem('embellie-' + k, JSON.stringify(v)); } catch (e) {} };
+  const synchro = () => { clearTimeout(tm); const x = SOUT.ses(); if (!x || !x.id) return; if (enc) { bouge(); return; } enc = true; der = Date.now();
+    const b0 = mem('favoris-compte', null), b = b0 && Array.isArray(b0.villes) && Array.isArray(b0.stations) ? b0 : { villes: [], stations: [] }, mien = b.id === x.id, av = {}, ajoute = {}, retire = {}, lieux = {}, D0 = DEJA();
+    KS.forEach(k => { av[k] = lit(k); ajoute[k] = av[k].filter(i => !b[k].includes(i)); retire[k] = mien ? b[k].filter(i => !av[k].includes(i)) : []; });
+    ajoute.villes.forEach(i => { if (D0[i]) lieux[i] = D0[i]; });
+    SOUT.api('/api/compte', { action: 'favoris', ajoute, retire, lieux }).then(({ j }) => { enc = false; const y = SOUT.ses(); if (!j || !j.ok || !Array.isArray(j.villes) || !Array.isArray(j.stations) || !y || y.id !== x.id) return;
+      let neuf = false, reste = false; const D1 = DEJA(); let nd = false;
+      Object.keys(j.lieux || {}).forEach(i => { if (!D1[i]) { D1[i] = j.lieux[i]; nd = true; } }); if (nd) pose('communes', D1);
+      KS.forEach(k => { const ici = lit(k), pl = ici.filter(i => !av[k].includes(i)), mo = av[k].filter(i => !ici.includes(i)), fin = [...j[k].filter(i => !mo.includes(i)), ...pl.filter(i => !j[k].includes(i))];   // changés pendant l'envoi : gardés, et envoyés juste après
+        if (pl.length || mo.length) reste = true; if (JSON.stringify(fin) !== JSON.stringify(ici)) { pose(CL[k], fin); neuf = true; } });
+      pose('favoris-compte', { id: x.id, villes: j.villes, stations: j.stations }); if (neuf) dispatchEvent(new Event('emb-favoris')); if (reste) bouge(); }); };
+  const bouge = () => { if (!SOUT.ses()) return; clearTimeout(tm); tm = setTimeout(synchro, 1200); };
+  KS.forEach(k => { APRES[CL[k]] = bouge; });
+  const vu = () => { const x = SOUT.ses(), i = x && x.id || null; if (i !== qui) { qui = i; if (i) bouge(); } }; SOUT.abonne(vu); setTimeout(vu, 1500);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - der > 5 * 6e4) bouge(); });
+  return { synchro }; })();
 // site (AdSense) : dès que le soutien est actif (paiement, connexion), plus aucune demande de pub et les pubs déjà posées par Google sont retirées
 const coupeAdsense = () => { if (!SANS_PUB()) return; try { window.adsbygoogle = window.adsbygoogle || []; window.adsbygoogle.pauseAdRequests = 1; window.EMB_SANS_ADSENSE = 1;
   document.querySelectorAll('ins.adsbygoogle, .google-auto-placed, iframe[id^="aswift_"], iframe[src*="googlesyndication"], div[id^="google_ads_"]').forEach(e => e.remove()); } catch (e) {} };
@@ -7405,8 +7427,8 @@ const JUR = {
       ['•', html`<b>Mise à jour</b> : l’appli lit sur embelliemeteo.com un petit fichier qui indique la version la plus récente, pour te proposer de la mettre à jour. Rien n’est envoyé pour cela.`]]],
     ...(SOUT.on ? [['Le soutien et ton compte (facultatif)', [
       'Tu peux soutenir Embellie, en échange de la suppression de la publicité. Seulement dans ce cas, tu crées un compte. La météo, elle, reste sans compte.',
-      ['•', html`<b>Ce que nous gardons</b> : ton adresse e-mail et ton mot de passe (enregistré chiffré, nous ne pouvons pas le lire), l’état de ton soutien (montant, rythme, date de fin) et l’historique de tes paiements (montant, date, statut, référence du paiement). Jamais les numéros de ta carte. Si tu reçois aussi nos alertes avec la même adresse, nous pouvons voir la ville choisie à côté de ton soutien.`],
-      ['•', html`<b>Pourquoi</b> : te connecter sur tous tes appareils, retirer la publicité pendant la durée payée, gérer ton soutien et répondre à nos obligations comptables. Base légale : le contrat que tu passes en soutenant Embellie.`],
+      ['•', html`<b>Ce que nous gardons</b> : ton adresse e-mail et ton mot de passe (enregistré chiffré, nous ne pouvons pas le lire), l’état de ton soutien (montant, rythme, date de fin), l’historique de tes paiements (montant, date, statut, référence du paiement) et tes favoris (villes, cols, sommets et stations de ski que tu suis). Jamais les numéros de ta carte. Si tu reçois aussi nos alertes avec la même adresse, nous pouvons voir la ville choisie à côté de ton soutien.`],
+      ['•', html`<b>Pourquoi</b> : te connecter et retrouver tes favoris sur tous tes appareils, retirer la publicité pendant la durée payée, gérer ton soutien et répondre à nos obligations comptables. Base légale : le contrat que tu passes en soutenant Embellie.`],
       ['•', html`<b>Qui les traite pour nous</b> : Supabase, chez notre hébergeur (voir les mentions légales), pour le compte et le soutien ; Amazon Web Services (Amazon SES, Irlande) pour les e-mails (mot de passe oublié, remerciement et reçu, paiement refusé, fin du soutien et rétractation) ; Mollie B.V. (Keizersgracht 126, Amsterdam, Pays-Bas), prestataire de paiement agréé, pour les paiements sur le site (carte, PayPal, Apple Pay : les champs de carte sont ceux de Mollie, Embellie ne voit jamais ta carte) ; RevenueCat, Inc. (États-Unis) pour les achats faits dans l’appli, qui passent par Apple ou Google sous leur propre responsabilité. Les transferts vers les États-Unis reposent sur le Data Privacy Framework et des clauses contractuelles types.`],
       ['•', html`<b>Conservation</b> : tant que ton compte existe. Si tu le supprimes depuis « Mon soutien », ton compte et ton e-mail sont effacés aussitôt ; les traces de paiement exigées par la loi sont gardées 10 ans, sans ton e-mail.`],
       ['•', html`<b>Sur ton appareil</b> : la session de ton compte (pour rester connecté) et l’état de ton soutien, dans la mémoire du navigateur ou de l’appli.`]]]] : []),
@@ -7416,14 +7438,14 @@ const JUR = {
       '• Meta (connect.facebook.net et facebook.com), seulement sur embelliemeteo.com, dès ton arrivée, sauf si tu as refusé le traceur ;',
       '• Google Analytics (googletagmanager.com et google-analytics.com), seulement sur embelliemeteo.com, dès ton arrivée (voir plus haut).']],
     ['Supprimer ton compte Embellie', ['Embellie se consulte sans compte. Si tu as créé un compte Embellie (adresse e-mail et mot de passe, pour soutenir Embellie), sur le site ou dans l’appli Embellie : connecte-toi, ouvre « Mon soutien », puis touche « Supprimer mon compte » et confirme. Tu peux aussi le demander par e-mail à contact@embelliemeteo.com, depuis l’adresse du compte.',
-      'Sont effacés aussitôt : ton compte, ton adresse e-mail, ton mot de passe et l’état de ton soutien ; un soutien mensuel en cours est arrêté. Sont conservées, sans ton e-mail, les seules traces de paiement que la loi oblige à garder (10 ans). Un soutien pris dans l’appli se gère aussi dans ton compte Google Play ou Apple.']],
+      'Sont effacés aussitôt : ton compte, ton adresse e-mail, ton mot de passe, tes favoris et l’état de ton soutien ; un soutien mensuel en cours est arrêté. Sont conservées, sans ton e-mail, les seules traces de paiement que la loi oblige à garder (10 ans). Un soutien pris dans l’appli se gère aussi dans ton compte Google Play ou Apple.']],
     ['Tes droits', [html`Responsable : Happy Tribe (voir les <a href="#mentions">mentions légales</a>). Pour toute question sur tes données ou pour exercer tes droits : ${MAIL}, ou par courrier à l’adresse du siège. Pour les données reçues par Meta, tu peux aussi t’adresser à Meta (${LK('https://www.facebook.com/privacy/policy/', 'facebook.com/privacy')}). Tu peux adresser une réclamation à la CNIL (${LK('https://www.cnil.fr', 'cnil.fr')}).`]]]
 };
 // opposition à la mesure d'audience d'Embellie (bloc SUIVI) : refus gardé sur l'appareil (embellie-suivi-non), effet immédiat (plus aucun envoi)
 const SuiviChoix = () => { const [n, setN] = useState(() => { try { return !!localStorage.getItem('embellie-suivi-non'); } catch (e) { return false; } });
   const bascule = () => { try { if (n) localStorage.removeItem('embellie-suivi-non'); else localStorage.setItem('embellie-suivi-non', '1'); } catch (e) {} setN(!n); };
   return html`${n ? html`<b>tes visites ne sont plus comptées</b> sur cet appareil.` : html`touche ce bouton, tes visites ne seront plus comptées sur cet appareil.`} <button type="button" class="jur-ck" onClick=${bascule}>${n ? 'Compter de nouveau mes visites' : 'Ne pas compter mes visites'}</button>`; };
-const JUR_MAJ = { confidentialite: '22 décembre 2026', mentions: '14 décembre 2026', 'a-propos': '16 décembre 2026', methode: '17 décembre 2026', sources: '17 décembre 2026', contact: '14 décembre 2026' };
+const JUR_MAJ = { confidentialite: '28 décembre 2026', mentions: '14 décembre 2026', 'a-propos': '16 décembre 2026', methode: '17 décembre 2026', sources: '17 décembre 2026', contact: '14 décembre 2026' };
 // texte des pages de confiance (seo/pages.json, « corps ») : **gras**, [texte](/page | https://… | mailto:…), « • » en tête = élément de liste (même règle que le serveur)
 const jurMd = s => { if (typeof s !== 'string') return s; const out = [], re = /\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g; let i = 0, m;
   while ((m = re.exec(s))) { if (m.index > i) out.push(s.slice(i, m.index)); const h = m[3];
@@ -7525,6 +7547,8 @@ function App() {
   const choisir = () => { touche.current = true; setCho(true); setAcc(false); keep('choisie', true); }, vers = v => { setCid(v.id); keep('ville', v.id); if (/^ville-/.test(ANCR())) go('ville-' + v.id); };
   const setCity = (v, stay, dep) => { MESURE.ville('choisie', dep || 'autre', v); choisir(); setCid(v.id); keep('ville', v.id); if (!stay && mv) go('ville-' + v.id); }, setFavs = f => { setF(f); keep('suivies', f); };
   EMB.favs = { l: favs, set: setFavs };
+  // favoris reçus du compte (FAVC) : la liste change tout de suite, puis les prévisions des villes nouvelles sur cet appareil arrivent
+  useEffect(() => { const f = () => { const l = mem('suivies', []), o = DEJA(); setF(l); l.filter(i => IDL.test(i) && o[i] && !V.some(v => v.id === i)).forEach(i => commune({ ...o[i], calme: true }).then(() => bump(x => x + 1)).catch(() => {})); }; addEventListener('emb-favoris', f); return () => removeEventListener('emb-favoris', f); }, []);
   EMB.villeChoisie = (v, dep) => setCity(v, true, dep || 'noel');   // page Noël : même chemin qu'un lien « Autour de » (ville retenue, puis go) ; panache de l'ensemble (dep 'modeles') : la ville change, la page reste
   const pick = r => { if (r.st) go('montagne-' + r.k); else { MESURE.ville('choisie', r.dep || 'autre', r.v); choisir(); retiens(r.v); setMode('pluie'); setCid(r.v.id); keep('ville', r.v.id); go('ville-' + r.v.id); } };
   // données en direct (relevés, UV et air, pluie dans l'heure) : chargées sans bloquer, puis dès qu'une nouvelle pluie dans l'heure est en ligne (HEAD sur

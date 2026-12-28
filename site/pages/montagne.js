@@ -1241,6 +1241,7 @@ html.mp-fige,html.mp-fige body{overflow:hidden}
         ${L.length > 3 && html`<button type="button" class=${'mp-pl' + (tout ? ' mp-up' : '')} aria-expanded=${tout} onClick=${() => { setTout(!tout); if (tout) saute('mp-autour', true); }}>${tout ? 'Réduire' : NM}${I('bas', 18)}</button>`}</div>
       ${gr === 1 && couche === 'ouv' ? html`<small class="mp-no">Les ouvertures concernent uniquement les stations.</small>` : ''}
       ${(n => n.length ? html`<small class="mp-no">${n.join(' · ')}</small>` : '')([couche === 'neige' && gr !== 1 && A.some(x => estSt(x.L) && auSol(x.L).q === 'estime') && '≈ cm : pas de bulletin, épaisseur estimée par la carte en haut des pistes', !(gr === 1 && couche === 'ouv') && A.some(x => valC(x.L, couche, jour).v === '—') && '— donnée non communiquée', A.some(x => { const t = trajet(x.L); return t && !t.min && !t.ici && !t.att; }) && '≈ km : à vol d’oiseau'].filter(Boolean))}
+      ${gr === 2 && L.length > 0 && E.mem && E.mem('compte', null) ? html`<small class="mp-no">Gardés dans ton compte : tu les retrouves sur tous tes appareils.</small>` : ''}
       ${V && gr === 0 && !chg && !couvert(V) && html`<button type="button" class="mp-lk mp-lk2" onClick=${() => ouvre(null, { t: 'cherche' })}>${I('loupe', 16)}Chercher un lieu de montagne</button>`}
       ${tout && gr === 0 && html`<button type="button" class="mp-lk mp-lk2" onClick=${() => ouvre(null, { t: 'annuaire' })}>Toutes les stations de France, par massif</button>`}
       ${couche !== 'soleil' && couche !== 'avenir' && gr !== 1 && skL(A.filter(x => estSt(x.L)).map(x => x.L.s))}</section>`; };
@@ -1439,11 +1440,11 @@ html.mp-fige,html.mp-fige body{overflow:hidden}
     // jour partagé : s'il n'a plus de prévision (minuit passé, calcul en retard), le jour disponible le plus proche
     const k = K(), dispo = k.JOURS.filter(j => k.iAV(j) >= 0 || k.iSO(j) >= 0), jour = !dispo.length || dispo.includes(jour0) ? jour0 : jour0 < dispo[0] ? dispo[0] : dispo[dispo.length - 1], setJour = j => setJour0(j);
     MEMO.et = { couche, jour, sel, cons, niv, gr, tout, act, max, mC, dep };
-    useEffect(() => { css(); const f = () => up(x => x + 1); ABO.add(f); chargeTout(); document.body.classList.add('mtp'); const sr = history.scrollRestoration; try { history.scrollRestoration = 'manual'; } catch (e) { /* vieux navigateur */ }
+    useEffect(() => { css(); const f = () => up(x => x + 1); ABO.add(f); addEventListener('emb-favoris', dis); chargeTout(); document.body.classList.add('mtp'); const sr = history.scrollRestoration; try { history.scrollRestoration = 'manual'; } catch (e) { /* vieux navigateur */ }
       if (Date.now() - RETOUR < 1500 && MEMO.y) { const y = MEMO.y; requestAnimationFrame(() => requestAnimationFrame(() => scrollTo(0, y))); } else scrollTo(0, 0);
       const s = () => { MEMO.y = scrollY; }; setTimeout(() => addEventListener('scroll', s, { passive: true }), 400);
       const mn = setInterval(() => { if (!document.hidden) { chargeTout(); f(); } }, 6e4), vis = () => { if (!document.hidden) { chargeTout(); f(); } }; document.addEventListener('visibilitychange', vis);
-      return () => { ABO.delete(f); document.body.classList.remove('mtp'); document.documentElement.classList.remove('mp-fige'); removeEventListener('scroll', s); clearInterval(mn); document.removeEventListener('visibilitychange', vis); try { history.scrollRestoration = sr; } catch (e) { /* idem */ } }; }, []);
+      return () => { ABO.delete(f); removeEventListener('emb-favoris', dis); document.body.classList.remove('mtp'); document.documentElement.classList.remove('mp-fige'); removeEventListener('scroll', s); clearInterval(mn); document.removeEventListener('visibilitychange', vis); try { history.scrollRestoration = sr; } catch (e) { /* idem */ } }; }, []);
     // favoris hors des stations suivies : l'index des lieux est lu une fois, seulement s'il y en a
     useEffect(() => { if (favV().some(id => /^p/.test(id)) && gr === 2) index(); }, [gr]);
     // ---------- volets et bouton retour : chaque volet ouvert est un pas dans l'historique, le retour du téléphone ferme le dernier ----------
