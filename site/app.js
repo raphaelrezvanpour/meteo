@@ -64,8 +64,9 @@ const PUB = {
   bandeau: 'ca-app-pub-6047115060954947/9878390718', bandeauEssai: 'ca-app-pub-3940256099942544/9214589741', bandeauPart: 1,
   ecart: 3 * 60e3, seuils: [3 * 60e3, 10 * 60e3], ouvParJour: 1, ouvAttente: 4000, retourMin: 30e3, ouvValide: 3.9 * 36e5,
   /* pub d'ouverture demandée par l'appli Android elle-même dès son lancement, derrière son logo (versions de l'appli du 23/12 et après, accord de Raph) :
-     natif false = l'appli ne le fait plus à partir du lancement d'après ; natifAttente = temps maximum du logo, en ms (entre 1500 et 8000) */
-  natif: true, natifAttente: 3500,
+     natif false = l'appli ne le fait plus à partir du lancement d'après ; natifAttente = temps maximum du logo, en ms (entre 1500 et 8000) ;
+     3500 → 4500 le 30/12 (accord de Raph) : un tiers environ des pubs arrivaient à temps, un peu plus de la moitié attendues à 4,5 s */
+  natif: true, natifAttente: 4500,
 };
 PUB.parJour = PUB.seuils.length;
 /* INSTALL:debut — réponse du plugin (EmbelliePlugin.installation) → événement appli_installee ; null : à redemander au prochain lancement (essai : node outils/installation_test.js) */
@@ -281,7 +282,7 @@ const NATIF = (() => {
      renvoyé dès que quelque chose change (soutien pris, pub vue…) */
   if (OS === 'android') firebase().then(i => { if (!i || !i.pubLancement) return; let der = '';
     const arme = () => pubEssai().then(es => { const c = lit('pub-ouv', {}), e = { ok: !!PUB.actif && PUB.natif !== false && !SANS_PUB() && lit('pub-accord', false) === true,
-        id: es ? PUB.ouvEssai.android : PUB.ouv.android, attente: PUB.natifAttente || 3500, ecart: PUB.ecart, parJour: PUB.ouvParJour, derniere: lit('pub-derniere', 0), ouvJour: c.d || '', ouvN: c.n || 0 }, x = JSON.stringify(e);
+        id: es ? PUB.ouvEssai.android : PUB.ouv.android, attente: PUB.natifAttente || 4500, ecart: PUB.ecart, parJour: PUB.ouvParJour, derniere: lit('pub-derniere', 0), ouvJour: c.d || '', ouvN: c.n || 0 }, x = JSON.stringify(e);
       if (x === der) return; der = x; return appel('Embellie', 'pubArme', e).catch(() => { der = ''; }); }).catch(() => {});
     setTimeout(arme, 1200); setInterval(arme, 4000); }).catch(() => {});
   /* au démarrage, une fois le consentement vérifié : montrée si elle est prête à temps, sinon gardée pour le retour */
