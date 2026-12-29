@@ -671,10 +671,13 @@ const AVIS_BLOQUE = () => { try { return [...document.querySelectorAll('section.
 const AVIS_CACHE = () => { try { if (!MQM.matches) return false; const h = innerHeight; return [...document.querySelectorAll('.lec')].some(n => { if (n.closest('.vm-vign')) return false; const r = n.getBoundingClientRect(); return r.height > 0 && r.bottom > h - 200 && r.top < h; }); } catch (e) { return false; } };
 const AVIS = (() => { try { return AVIS_FAB(window, { suivi: SUIVI, bloque: () => AVIS_BLOQUE() || !!window.EMB_APPLI_VU, cache: AVIS_CACHE }); } catch (e) { return { montre: () => false, abonne: () => () => {}, maj() {}, page() {}, ouvre() {}, ferme() {}, envoye() {}, etat: () => 'erreur' }; } })();
 /* AVIS:fin */
-/* ---------- APPLI:debut — faire connaître l'appli Android (choix de Raph, 18/12 : propositions 1 à 4 de la planche) ----------
+/* ---------- APPLI:debut — faire connaître l'appli, Android et iPhone (choix de Raph, 18/12 : propositions 1 à 4 de la planche) ----------
    1 bulle en bas d'écran, 2 lien dans le menu ☰, 3 bloc du pied de page (badge Google Play + « iPhone : bientôt » grisé), 4 encart de la page Alertes.
    Visible seulement sur le site (jamais dans l'appli : NATIF) ; bulle, menu et Alertes : appareils Android seulement ; pied de page : aussi sur ordinateur,
    jamais sur iPhone/iPad (rien à proposer pour l'instant).
+   iPhone (30/12, accord de Raph pour la préparer) : mêmes quatre endroits, mêmes règles, vers l'App Store. APPLI_IOS_PRETE = false : rien ne change pour
+   personne ; à passer à true le jour où Apple publie l'appli (vérifier d'abord que APPLI_IOS_URL s'ouvre). Essai : ?appli=ios (sur un iPhone ou en l'imitant).
+   Endroits comptés à part : bulle-iphone, menu-iphone, pied-iphone, alertes-iphone (les installations iPhone, elles, ne sont pas comptées par endroit).
    Bulle : une seule à la fois avec « Ton avis » (l'avis attend une autre visite si la bulle de l'appli s'est montrée : window.EMB_APPLI_VU) ;
    dès la 2e page vue ou après 15 s d'utilisation active, jamais avant 8 s, ni pendant le bandeau cookies / le message de Google / un menu plein écran,
    ni quand la frise d'une carte est en bas de l'écran ; croix = plus rien pendant 30 jours ; clic sur Installer = plus jamais (embellie-appli).
@@ -682,14 +685,18 @@ const AVIS = (() => { try { return AVIS_FAB(window, { suivi: SUIVI, bloque: () =
    le lien Google Play porte la source (referrer utm_source=site, utm_medium=<source>) : la Play Console compte les installations par source. */
 const APPLI_PKG = 'com.embelliemeteo.app';
 const APPLI_IOS = (() => { try { return /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); } catch (e) { return false; } })();
+const APPLI_IOS_PRETE = false, APPLI_IOS_URL = 'https://apps.apple.com/app/id6848576132';
+const APPLI_IOS_OK = (() => { try { return APPLI_IOS_PRETE || /[?&]appli=ios(&|$)/.test(location.search); } catch (e) { return APPLI_IOS_PRETE; } })();
+const APPLI_IPHONE = !NATIF && APPLI_IOS && APPLI_IOS_OK;   // visiteur du site sur iPhone ou iPad, appli disponible
 const APPLI_ANDROID = (() => { try { return !NATIF && /Android/i.test(navigator.userAgent); } catch (e) { return false; } })();
-const appliLien = src => 'https://play.google.com/store/apps/details?id=' + APPLI_PKG + '&referrer=' + encodeURIComponent('utm_source=site&utm_medium=' + src + '&utm_campaign=appli_android');
-const appliClic = src => { try { MESURE.ev('appli_clic', { source: src }); } catch (e) {} try { localStorage.setItem('embellie-appli', JSON.stringify({ fin: 'clic', t: Date.now() })); } catch (e) {} if (typeof APB !== 'undefined' && APB) APB.finit(); };
+const APPLI_TEL = APPLI_ANDROID || APPLI_IPHONE, appliSrc = src => APPLI_IPHONE ? src + '-iphone' : src;
+const appliLien = src => APPLI_IPHONE ? APPLI_IOS_URL + '?mt=8&ct=site-' + src : 'https://play.google.com/store/apps/details?id=' + APPLI_PKG + '&referrer=' + encodeURIComponent('utm_source=site&utm_medium=' + src + '&utm_campaign=appli_android');
+const appliClic = src => { try { MESURE.ev('appli_clic', { source: appliSrc(src) }); } catch (e) {} try { localStorage.setItem('embellie-appli', JSON.stringify({ fin: 'clic', t: Date.now() })); } catch (e) {} if (typeof APB !== 'undefined' && APB) APB.finit(); };
 const APPLI_FAB = (W, o = {}) => {
   const D = W.document, now = () => Date.now(), S = o.suivi || {}, FN = new Set(), dit = () => FN.forEach(f => f());
   let e = null; try { e = JSON.parse(W.localStorage.getItem('embellie-appli')); } catch (x) {}
-  const t0 = now(), hote = /(^|\.)embelliemeteo\.com$/.test(W.location.hostname || '') || /[?&]appli=1/.test(W.location.search || '');
-  let fin = !APPLI_ANDROID || !hote || SUIVI_ROBOT(W) || !!(e && (e.fin === 'clic' || (e.fin === 'croix' && now() - e.t < 30 * 864e5))), vue = false, vis = false, pages = 1, actif = 0, geste = t0, dern = t0;
+  const t0 = now(), hote = /(^|\.)embelliemeteo\.com$/.test(W.location.hostname || '') || /[?&]appli=(1|ios)/.test(W.location.search || '');
+  let fin = !APPLI_TEL || !hote || SUIVI_ROBOT(W) || !!(e && (e.fin === 'clic' || (e.fin === 'croix' && now() - e.t < 30 * 864e5))), vue = false, vis = false, pages = 1, actif = 0, geste = t0, dern = t0;
   const duTraceur = S.etat === 'on' && typeof S.actif === 'function';
   if (!duTraceur && !fin) for (const ev of ['pointerdown', 'keydown', 'touchstart', 'scroll']) W.addEventListener(ev, () => { geste = now(); }, { passive: true, capture: true });
   const tempsActif = () => { if (duTraceur) return S.actif(); const t = now(), dt = Math.min(Math.max(t - dern, 0), 2000); dern = t; if (D.visibilityState === 'visible' && t - geste <= 6e4) actif += dt; return actif; };
@@ -698,11 +705,11 @@ const APPLI_FAB = (W, o = {}) => {
   const maj = () => { const v = montre(); if (v !== vis) { vis = v; dit(); } };
   const tick = () => { if (fin || vue) return maj(); const ta = tempsActif();
     if (now() - t0 < 8e3 || !(ta >= 15e3 || pages >= 2) || (o.bloque && o.bloque()) || (o.cache && o.cache()) || avis()) return;
-    vue = true; W.EMB_APPLI_VU = true; try { MESURE.ev('appli_vue', { source: 'bulle' }); } catch (x) {} maj(); };
+    vue = true; W.EMB_APPLI_VU = true; try { MESURE.ev('appli_vue', { source: appliSrc('bulle') }); } catch (x) {} maj(); };
   const it = fin ? 0 : W.setInterval(tick, 1000);
   const finit = () => { fin = true; if (it) W.clearInterval(it); maj(); };
   return { montre: () => vis, abonne: f => { FN.add(f); return () => FN.delete(f); }, maj, page: () => { pages += 1; tick(); }, finit,
-    ferme: () => { try { W.localStorage.setItem('embellie-appli', JSON.stringify({ fin: 'croix', t: now() })); } catch (x) {} try { MESURE.ev('appli_fermee', { source: 'bulle' }); } catch (x) {} finit(); } }; };
+    ferme: () => { try { W.localStorage.setItem('embellie-appli', JSON.stringify({ fin: 'croix', t: now() })); } catch (x) {} try { MESURE.ev('appli_fermee', { source: appliSrc('bulle') }); } catch (x) {} finit(); } }; };
 const APB = (() => { try { return APPLI_FAB(window, { suivi: SUIVI, bloque: AVIS_BLOQUE, cache: AVIS_CACHE }); } catch (e) { return null; } })();
 /* APPLI:fin */
 /* ---------- mesure du parcours : pages vues et événements (Google Analytics ; pixel Meta s'il est chargé et pas refusé) ----------
@@ -6613,7 +6620,7 @@ function MenuM({ c, pres = [] }) { const [o, set] = useState(false);
       ${pres.length > 0 && html`<div class="vm-pres"><p>Près de chez toi</p>${pres.map(e => html`<a href=${e.h} onClick=${f} target=${/^http/.test(e.h) ? '_blank' : undefined} rel=${/^http/.test(e.h) ? 'noopener' : undefined}><i style=${`background:${e.col}`} aria-hidden="true"/><span><b>${e.t}</b>${e.s}</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></a>`)}</div>`}
       <a class="vm-al" href="#alertes" onClick=${f}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 1h-15zM10.500 20.500h3"/></svg><span><b>Alertes</b>pluie, orage, neige : reçois une alerte pour ta ville</span></a>
       ${NATIF && NATIF.widgetDispo && NATIF.widgetDispo() && html`<a class="vm-ap" href="#" onClick=${e => { e.preventDefault(); f(); NATIF.widgetAjoute(); }}>${APPLI_ICO}<span><b>Widget météo</b>La météo de ta ville sur ton écran d’accueil</span></a>`}
-      ${APPLI_ANDROID && html`<a class="vm-ap" href=${appliLien('menu')} target="_blank" rel="noopener" onClick=${() => { appliClic('menu'); f(); }}>${APPLI_ICO}<span><b>Télécharger l’appli</b>Gratuite sur Google Play · alertes en notification</span></a>`}
+      ${APPLI_TEL && html`<a class="vm-ap" href=${appliLien('menu')} target="_blank" rel="noopener" onClick=${() => { appliClic('menu'); f(); }}>${APPLI_ICO}<span><b>Télécharger l’appli</b>Gratuite sur ${APPLI_IPHONE ? 'l’App Store' : 'Google Play'} · alertes en notification</span></a>`}
       ${(T => T && html`<a class="vm-tp" href="#tempete" onClick=${f}><i aria-hidden="true" style=${`background:${T.col}`}/><span><b>${T.titre}</b>${T.sous}</span></a>`)(tempeteIci(c))}
       ${noelSaison() && html`<div class="vm-mg"><p style="color:#5B8DC9">En ce moment</p><${SvItem} k="sapin" t=${noelCle() === 'noel' ? 'Neige à Noël' : 'Neige au Nouvel An'} h="#noel" c="#5B8DC9" onClick=${f}/></div>`}
       ${[['Cartes météo', '#2563C9', CARTES_M.map(([k, t, h]) => [k, t, h.slice(1)])], ...SUIVIS].map(([g, col, its]) => html`<div class="vm-mg"><p style=${`color:${col}`}>${g}</p>${its.map(([k, t, id]) => html`<${SvItem} k=${k} t=${t} h=${'#' + id} c=${col} onClick=${f}/>`)}</div>`)}<div class="vm-ml">${[...CONF, ...LEGAL].map(([id, t]) => html`<a href=${'#' + id} onClick=${f} aria-current=${ANCR() === id ? 'page' : undefined}>${t}</a>`)}</div></nav>`}</div>`; }
@@ -7143,16 +7150,17 @@ function AppliBulle() {
   useEffect(() => { if (!APB) return; let a = 0; const f = () => { if (!a) a = requestAnimationFrame(() => { a = 0; APB.maj(); }); };
     addEventListener('scroll', f, { passive: true, capture: true }); return () => removeEventListener('scroll', f, { capture: true }); }, []);
   if (!APB || !APB.montre()) return null;
-  return html`<aside class="ap-bulle" aria-label="Appli Embellie pour Android">${APPLI_ICO}
+  return html`<aside class="ap-bulle" aria-label=${'Appli Embellie pour ' + (APPLI_IPHONE ? 'iPhone' : 'Android')}>${APPLI_ICO}
     <div class="ap-t"><strong>Embellie sur ton téléphone</strong><span>Appli gratuite · alertes en notification, radar, 10 jours</span></div>
     <a class="ap-go" href=${appliLien('bulle')} target="_blank" rel="noopener" onClick=${() => appliClic('bulle')}>Installer</a>
     <button type="button" class="ap-x" aria-label="Fermer" onClick=${() => APB.ferme()}>✕</button></aside>`;
 }
-const AppliAlertes = () => APPLI_ANDROID && html`<section class="ap-al">${APPLI_ICO}<div><strong>Les alertes en notification, avec l’appli</strong>
-  <p>Sur Android, installe l’appli Embellie${NB}: pluie dans l’heure, neige, gel, vent et vigilance, directement sur ton téléphone.</p>
+const AppliAlertes = () => APPLI_TEL && html`<section class="ap-al">${APPLI_ICO}<div><strong>Les alertes en notification, avec l’appli</strong>
+  <p>Sur ${APPLI_IPHONE ? 'iPhone' : 'Android'}, installe l’appli Embellie${NB}: pluie dans l’heure, neige, gel, vent et vigilance, directement sur ton téléphone.</p>
   <a class="ap-go" href=${appliLien('alertes')} target="_blank" rel="noopener" onClick=${() => appliClic('alertes')}>Installer l’appli</a></div></section>`;
-const AppliPied = () => !NATIF && !APPLI_IOS && html`<div class="ap-pied"><p><b>L’appli Embellie</b>${NB}: ta météo et tes alertes en notification.</p>
-  <div class="ap-pr"><${AppliBadge} src="pied"/><span class="ap-ios">iPhone${NB}: bientôt</span></div></div>`;
+const IosBadge = ({ src }) => html`<a class="ap-badge" href=${APPLI_IOS_URL + '?mt=8&ct=site-' + src} target="_blank" rel="noopener" onClick=${() => { try { MESURE.ev('appli_clic', { source: src + '-iphone' }); } catch (e) {} if (APPLI_IPHONE && APB) { try { localStorage.setItem('embellie-appli', JSON.stringify({ fin: 'clic', t: Date.now() })); } catch (e) {} APB.finit(); } }} aria-label="Télécharger l’appli Embellie dans l’App Store"><span><small>POUR IPHONE, DANS L’</small>App Store</span></a>`;
+const AppliPied = () => !NATIF && (!APPLI_IOS || APPLI_IPHONE) && html`<div class="ap-pied"><p><b>L’appli Embellie</b>${NB}: ta météo et tes alertes en notification.</p>
+  <div class="ap-pr">${!APPLI_IOS && html`<${AppliBadge} src="pied"/>`}${APPLI_IOS_OK ? !APPLI_ANDROID && html`<${IosBadge} src="pied"/>` : html`<span class="ap-ios">iPhone${NB}: bientôt</span>`}</div></div>`;
 function Cookies() {
   useCk(); const r = useRef(null);
   const lu = ckLu(), vis = !(GFC && GFC_OK) && CK.pixel() && (CK.ouvert || (!lu && !CK.vu()));   // embelliemeteo.com : le message de Google remplace ce bandeau
