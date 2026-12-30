@@ -553,6 +553,7 @@ def accord_iso(T, Z0, TP, pas, alt):
     les deux peuvent se contredire. Étude du 30/12 (47 dates de l'hiver 2026 et de l'automne, 161 stations de montagne, +18 à +96 h, IFS, GFS et ICON-EU) :
     en moyenne ils sont d'accord ; quand la température est au moins 0,8° trop froide (ou trop douce) pour l'iso 0, la mesure tombe à mi-chemin. Écart
     moyen à la mesure : 1 200-1 600 m, 0,62 -> 0,56° (cols, stations) et 0,76 -> 0,64° (villages) ; 1 600 m et plus, 0,70 -> 0,58° et 0,99 -> 0,82°.
+    Jours 5 à 10 (133 scénarios contre l'iso 0 d'IFS et GFS, mêmes dates) : 1,60 -> 1,49°, 1,73 -> 1,50°, puis 1,94 -> 1,93°.
     T (°C), Z0 (iso 0, m), TP (cumul, mm) : points x pas ; pas (h) ; alt (m, points). Part de 50 % quand il tombe au moins 0,2 mm/h sur le pas qui finit
     ou qui commence, iso 0 de 100 m sous le lieu à 500 m au-dessus ; nulle à 200 m dessous et à 800 m dessus. Renvoie T corrigée. ACCORD_ISO0=0 : coupé."""
     T, Z0, TP, alt = np.asarray(T, 'f4'), np.asarray(Z0, 'f4'), np.asarray(TP, 'f4'), np.asarray(alt, 'f4').reshape(-1, 1)
