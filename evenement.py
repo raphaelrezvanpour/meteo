@@ -20,19 +20,26 @@ iso = lambda t: t.strftime('%Y-%m-%dT%H:%MZ')
 b64 = lambda a: base64.b64encode(np.clip(np.asarray(a), 0, 255).astype('u1').tobytes()).decode()
 
 
-def creneaux(P, d0, d1):
+def creneaux(P, d0, d1, now):
     """Colonnes de c/<dép>.webp qui couvrent l'épisode : [(début, fin, colonne, 'h' ou 'j', rang)]"""
     K, NH = P['communes'], P['heures']; J = P.get('jours') or {}; pas = J.get('pas') or []
     run = D(P['run']); jr = D(J.get('run') or P['run']); h = dt.timedelta(hours=1); C = []; fh = run
     ih = K['cles'].index('g') * NH; ij = len(K['cles']) * NH + (K['jcles'].index('g') * len(pas) if 'g' in K['jcles'] else 0)
+    # même règle que le tableau des lieux (jourS, site/app.js) : un jour à venir passe heure par heure quand AROME en couvre au moins 18 h, complété par les
+    # pas de 3 h ; sinon le mélange de modèles seul (30/12 : Brest 106 km/h ici, 93 sur sa page, tant que cette règle manquait)
+    from zoneinfo import ZoneInfo; jp = lambda t: t.astimezone(ZoneInfo('Europe/Paris')).date(); nh = {}
+    for i in range(1, NH): nh[jp(run + (i - 1) * h)] = nh.get(jp(run + (i - 1) * h), 0) + 1
+    ok = lambda t: nh.get(jp(t), 0) >= 18 or jp(t) <= jp(now)
+    fin = {}   # par jour : dernière heure donnée heure par heure
     for i in range(1, NH):
         a, b = run + (i - 1) * h, run + i * h
+        if not ok(a): continue
+        fin[jp(a)] = b
         if a >= d0 and b <= d1: C.append((a, b, ih + i, 'h', i))
-        fh = b
     for i in range(1, len(pas)):
         a, b = jr + pas[i - 1] * h, jr + pas[i] * h
-        if a >= max(d0, fh) and b <= d1: C.append((a, b, ij + i, 'j', i))
-    return C
+        if a >= max(d0, fin.get(jp(a), d0)) and b <= d1 and (jp(a) in fin or all(j < jp(a) for j in fin)): C.append((a, b, ij + i, 'j', i))
+    return sorted(C)
 
 
 def grille(la, lo, G):
@@ -53,7 +60,7 @@ def calcule(sortie='sortie', site='site', prec='precedent', now=None):
     E = json.load(open(f'{site}/evenement.json')); now = now or dt.datetime.now(dt.timezone.utc)
     if not E.get('id') or not D(E['actif'][0]) <= now <= D(E['actif'][1]): print('épisode : aucun en cours', flush=True); return None
     from PIL import Image
-    P = json.load(open(f'{sortie}/previsions.json')); d0, d1 = D(E['debut']), D(E['fin']); C = creneaux(P, d0, d1)
+    P = json.load(open(f'{sortie}/previsions.json')); d0, d1 = D(E['debut']), D(E['fin']); C = creneaux(P, d0, d1, now)
     CO = json.load(open(f'{site}/communes.json')); LIT = set(json.load(open(f'{site}/littoral.json'))); par = {}
     for i, c in enumerate(CO): par.setdefault(c[2], []).append(i)
     VI = {v['id']: k for k, v in enumerate(P['villes'])}; VC = {}
