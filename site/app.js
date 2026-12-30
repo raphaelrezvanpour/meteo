@@ -1096,7 +1096,10 @@ function serie(c) {
       ajoute('a', m.a); ajoute('h', m.h); ajoute('cl', null); ajoute('eb', m.eb); ajoute('em', m.em); ajoute('eh', m.eh); ajoute('pq', m.pq); ajoute('pp', null); ajoute('pr', null); ajoute('p3', null); ajoute('pm', m.pm); ajoute('z0', m.z0); ajoute('l7', m.l7); ajoute('lb', m.lb); ajoute('lh', m.lh);
       if (g.so) g.so = [...g.so, ...(m.so || Array(nq).fill(-1))];
       g.dt = [...Array(nA).fill(1), ...m.dt]; src = `Météo-France, AROME jusqu’à ${g.hr[nA - 1] + 1}${NB}h, puis mélange de modèles`; } }
-    else { g = mel(melX(p)); src = 'Mélange de modèles'; }
+    else { g = mel(melX(p)); src = 'Mélange de modèles';
+      // rafales : là où l'heure par heure existe déjà (AROME), le pas de 3 h prend la plus forte de ses heures (30/12, Raph : 83 km/h dans le bandeau, moins dans
+      // les 10 jours). La moyenne des modèles arrondit les pointes. Pas couvert en partie : la plus forte des heures connues et de la moyenne
+      g.g = g.g.map((v, k) => { const a = g.ts[k], b = a + (g.dt[k] || 3) * 36e5, H = s.g.map((x, q) => x != null && ms(q) >= a && ms(q) < b ? x : null).filter(x => x != null); if (!H.length) return v; const m = Math.max(...H); return H.length >= (g.dt[k] || 3) || v == null ? m : Math.max(m, v); }); }
     // neige comptée (g.sn, mm d'eau) : seulement les heures ou pas de neige (typeP : 2) ; la neige mêlée (1) compte en pluie (elle tient peu)
     if (!g.ty) g.ty = g.r.map(() => null);
     g.sn = g.r.map((r, k) => g.ty[k] === 2 ? (g.n ? Math.min(r, g.n[k] || 0) : r) : 0);
