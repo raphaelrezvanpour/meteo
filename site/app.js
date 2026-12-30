@@ -3593,7 +3593,7 @@ const evtIci = c => { try { if (!c || c.la == null) return null; const S = serie
 const evtQuand = (t, d) => { const a = paris(t), b = paris(t + d * 36e5), n = Date.now(), j = a.k === paris(n).k ? 'aujourd’hui' : a.k === paris(n + 864e5).k ? 'demain' : a.j, h = x => x === 0 ? 'minuit' : x + NB + 'h'; return [j, a.h === 0 ? `minuit à ${h(b.h)}` : `${a.h} à ${h(b.h)}`]; };
 const evtBandeau = (c, gen) => { if (!evtOn()) return null; if (gen) return { titre: `Tempête ${TEV.nom}, ${paris(TEV.midi).k === paris(Date.now()).k ? 'aujourd’hui' : paris(TEV.midi).j}`, sous: 'Où et à quelle heure ça va souffler' };
   if (!evtFr(c)) return null; const x = evtIci(c), v = tpVigi(DEP(c)), vg = v && Date.parse(v[3]) > TEV.deb && Date.parse(v[2]) < TEV.fin; if (!x || !LITT || (x.m < x.s && !vg)) return null; const qd = evtQuand(x.p0, (x.p1 - x.p0) / 36e5);
-  return { titre: `Tempête ${TEV.nom}, ${qd[0]} ${qd[1]}`, sous: `Rafales jusqu’à ${x.m}${NB}km/h ${('à ' + c.n).replace(/^à Les /, 'aux ').replace(/^à Le /, 'au ')}`, col: vg ? VCOL[v[1]] : TP_COL[Math.max(1, tpNiv(x.m, x.s))] }; };
+  return { titre: `Tempête ${TEV.nom}, ${qd[0]}`, sous: `De ${qd[1]}${NB}: ${x.m}${NB}km/h ${('à ' + c.n).replace(/^à Les /, 'aux ').replace(/^à Le /, 'au ')}`, col: vg ? VCOL[v[1]] : TP_COL[Math.max(1, tpNiv(x.m, x.s))] }; };
 // ligne du lieu dans d/evt/v.json (même rang que dans c/<dép>.webp), avec sa série
 const evtLieu = async id => { const v = V.find(x => x.id === id); if (!v) return {}; if (!LITT) await LITTP; const i = evtIci(v), o = { i, seuil: i && i.s }; if (v.com && v.com.k === 's') return o;
   if (v.com) { const f = await cherche(v.com.id, v.com.dep, v.com.n); return { ...o, dep: f ? f.dep : v.com.dep, row: f ? f.row : null }; }
