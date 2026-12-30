@@ -4,7 +4,7 @@ import sys, os, json, re, time, threading, datetime as dt, numpy as np, requests
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, 'outils'); import cartes_ensembles_ecmwf as EC
 from scipy.ndimage import map_coordinates
-D, OUT = sys.argv[1:3]; PAS = list(range(18, 97, 6)); NIV = (1000, 925, 850, 700, 600, 500); ST = json.load(open('etude-accord/st_montagne.json'))
+D, OUT = sys.argv[1:3]; PAS = list(range(108, 241, 6)); NIV = (1000, 925, 850, 700, 600, 500); ST = json.load(open('etude-accord/st_montagne.json'))
 la, lo = (np.array([s[k] for s in ST]) for k in ('lat', 'lon')); N = len(ST); DEC = threading.Lock(); R = {}
 def put(k, j, v): R.setdefault(k, np.full((len(PAS), N), np.nan, 'f4'))[j] = v
 def dec(b, dep):   # dep : longitude de la première colonne (-180 IFS, 0 GFS)
