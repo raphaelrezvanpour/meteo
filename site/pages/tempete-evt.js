@@ -111,7 +111,8 @@
     const [r, setR] = useState(null);
     useEffect(() => { let ok = true; setR(null); if (lieu) E.evtLieu(lieu.id).then(x => ok && setR(x || {})).catch(() => ok && setR({})); return () => { ok = false; }; }, [lieu && lieu.id]);
     let F = null; const v = r && VC && r.dep && VC[r.dep]; if (v && r.row != null) { const [m, q, lo, hi] = v.map(s => s.length ? b64(s)[r.row] : null); F = { m, s: J.t[q], lo, hi }; }
-    if (!F && r && r.i) F = { m: r.i.m, s: [r.i.t, r.i.t + r.i.d * H] };
+    if (!F && r && r.i) F = { m: r.i.m, s: [r.i.p0, r.i.p1] };
+    if (F && r && r.i && r.i.m === F.m) F.s = [r.i.p0, r.i.p1];   // heures les plus fortes, pas seulement celle du maximum
     const s = r && r.seuil || 80, fort = F && F.m >= s, passe = F && F.s && F.s[1] < Date.now(), S = r && r.i ? r.i.serie.filter(x => x[0] >= V.deb && x[0] < V.fin) : [], mx = Math.max(60, ...S.map(x => x[2]));
     const barres = []; if (S.length < 14) S.forEach(x => barres.push([x[0], x[2]])); else S.forEach(x => { const b = barres[barres.length - 1]; if (b && x[1] < 3 && x[0] - b[0] < 3 * H) b[1] = Math.max(b[1], x[2]); else barres.push([x[0], x[2]]); });   // au-delà de 14 heures : barres de 3 h
     return html`<section class="te-b" style="--o:2"><h2>Et chez toi${NB}?</h2><${Cherche} pick=${setLieu}/>
