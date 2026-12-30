@@ -232,7 +232,7 @@ P.soutenir = E => { const L = lib(E); const { html, useState, useEffect, SOUT, N
     useEffect(() => { document.title = 'Soutenir Embellie'; L.EV('page_vue'); }, []);
     const ch = { formule: mode === 'mois' ? 'mensuel' : 'ponctuel', montant: m, mois: mode === 'mois' ? 1 : duree };
     const [mel, setMel] = useState(''), express = !NATIF && !SOUT.ses();
-    const go2 = async ev => { if (ev && ev.preventDefault) ev.preventDefault(); setE(null); keep('sx-choix', ch); L.EV('montant_choisi', { formule: ch.formule, montant: String(ch.montant), mois: String(ch.mois || 1), compte: SOUT.ses() ? 'oui' : 'non' });
+    const go2 = async ev => { if (ev && ev.preventDefault) ev.preventDefault(); setE(null); keep('sx-choix', { ...ch, q: Date.now() }); L.EV('montant_choisi', { formule: ch.formule, montant: String(ch.montant), mois: String(ch.mois || 1), compte: SOUT.ses() ? 'oui' : 'non' });
       if (!SOUT.ses() && NATIF) { go('compte'); return; }
       if (!SOUT.ses()) { const email = mel.trim(); if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) { setE('Indique ton adresse e-mail.'); return; }
         setOcc(true); const r0 = await SOUT.api('/api/compte', { action: 'express', email });
@@ -327,24 +327,25 @@ P.compte = E => { const L = lib(E); const { html, useState, useEffect, SOUT, go,
   return function Compte({ jeton }) { E.useSout();
     // lien « Choisir mon mot de passe » de l'e-mail de remerciement (compte express) : /compte?oubli=<e-mail> ouvre « mot de passe oublié », e-mail rempli
     const [o0] = useState(() => { const o = mem('sx-ong', null); keep('sx-ong', null); const q = E.QS.get('oubli'); if (q && !jeton) return { onglet: 'oubli', email: q.includes('@') ? q : '' }; return o || {}; });
-    const [onglet, setOng] = useState(jeton ? 'nouveau' : o0.onglet || (mem('sx-choix', null) ? 'inscription' : 'connexion'));
+    // soutien choisi il y a moins d'une heure : la personne est en train de soutenir. Plus ancien (abandonné), ou page ouverte par l'icône du compte : simple
+    // compte, sans parler de paiement ni y conduire (30/12, Raph : « ceux qui veulent créer un compte sans passer par la bannière de soutien ? »)
+    const [choix] = useState(() => { const c = jeton ? null : mem('sx-choix', null); return c && Date.now() - (c.q || 0) < 36e5 ? c : null; });
+    const [onglet, setOng] = useState(jeton ? 'nouveau' : o0.onglet || (choix ? 'inscription' : 'connexion'));
     const [email, setEmail] = useState(o0.email || ''), [mdp, setMdp] = useState(''), [voir, setVoir] = useState(false), [occ, setOcc] = useState(false), [e, setE] = useState(null), [ok, setOk] = useState(null);
     useEffect(() => { document.title = 'Mon compte Embellie'; if (SOUT.ses() && !jeton) go('mon-soutien', true); }, []);
     // 22/12 : à la connexion sur un 2e appareil, l'achat choisi était relancé alors que la personne soutenait déjà (35 € redemandés) : on relit d'abord
     // l'état du soutien ; s'il est actif, le choix est oublié et rien n'est acheté (un compte tout juste créé n'a pas encore de soutien)
     const suite = async () => { if (onglet !== 'inscription') await SOUT.maj(); if (onglet !== 'inscription' && SOUT.actif()) { keep('sx-choix', null); go('mon-soutien'); return; }
-      const ch = mem('sx-choix', null); if (ch) { const r = await payer(ch); if (r) { go('soutenir'); return; } keep('sx-choix', null); return; } go('mon-soutien'); };
+      const ch = choix; if (ch) { const r = await payer(ch); if (r) { go('soutenir'); return; } if (L.NATIF) keep('sx-choix', null); return; } go('mon-soutien'); };   // sur le site, la page de paiement lit encore le choix : effacé ici, elle renvoyait au choix du montant (30/12)
     const envoie = async ev => { ev.preventDefault(); setE(null); setOk(null); setOcc(true);
       const a = onglet === 'oubli' ? { action: 'oubli', email } : onglet === 'nouveau' ? { action: 'nouveau-mdp', jeton, mdp } : { action: onglet, email, mdp };
       const r = await SOUT.api('/api/compte', a); setOcc(false);
       if (!r.j || !r.j.ok) return setE(err(r.j));
       if (onglet === 'oubli') return setOk('Si un compte existe avec cette adresse, tu vas recevoir un e-mail pour choisir un nouveau mot de passe (pense à regarder dans les indésirables).');
       SOUT.garde(r.j, email); if (onglet === 'inscription') SOUT.maj(); setOcc(true); await suite(); setOcc(false); };
-    // soutien déjà choisi : la page le rappelle et dit pourquoi il faut un compte (30/12 : « Pas besoin de compte pour la météo » faisait croire le contraire)
-    const choix = jeton ? null : mem('sx-choix', null);
     const titre = { connexion: 'Connecte-toi', inscription: 'Crée ton compte', oubli: 'Mot de passe oublié', nouveau: 'Nouveau mot de passe' }[onglet];
     return html`<main class="sx-pg"><${L.Tete} ic=${PERSO} bl>${titre}</${L.Tete}>
-      <p class="sx-in">${onglet === 'oubli' ? 'Indique ton e-mail : on t’envoie un lien pour choisir un nouveau mot de passe.' : onglet === 'nouveau' ? 'Choisis ton nouveau mot de passe (8 caractères au moins).' : choix ? (onglet === 'inscription' ? 'Dernière étape avant le paiement : ton compte garde ton soutien et coupe la pub sur tous tes appareils.' : 'Connecte-toi pour continuer vers le paiement : ton choix est gardé.') : 'Ton compte garde ton soutien et coupe la pub sur tous tes appareils.'}</p>
+      <p class="sx-in">${onglet === 'oubli' ? 'Indique ton e-mail : on t’envoie un lien pour choisir un nouveau mot de passe.' : onglet === 'nouveau' ? 'Choisis ton nouveau mot de passe (8 caractères au moins).' : choix ? (onglet === 'inscription' ? 'Dernière étape avant le paiement : ton compte garde ton soutien et coupe la pub sur tous tes appareils.' : 'Connecte-toi pour continuer vers le paiement : ton choix est gardé.') : onglet === 'inscription' ? 'Tes favoris te suivent sur tous tes appareils. C’est gratuit.' : 'Retrouve tes favoris sur tous tes appareils, et ton soutien si tu en as un.'}</p>
       ${choix && (onglet === 'connexion' || onglet === 'inscription') && html`<p class="sx-chx"><span>Ton soutien</span><b>${L.prixDe(choix)} ${L.rythmeDe(choix)}</b><a href="#soutenir">Modifier</a></p>`}
       ${(onglet === 'connexion' || onglet === 'inscription') && html`<div class="sx-ong" role="group">${[['connexion', 'Se connecter'], ['inscription', 'Créer un compte']].map(([k, t]) => html`<button type="button" aria-pressed=${onglet === k} onClick=${() => { setOng(k); setE(null); }}>${t}</button>`)}</div>`}
       <form class="sx-f" onSubmit=${envoie}>
@@ -356,7 +357,7 @@ P.compte = E => { const L = lib(E); const { html, useState, useEffect, SOUT, go,
       ${ok && html`<p class="sx-ok" role="status">${ok}</p>`}
       ${onglet === 'connexion' && html`<p style="margin-top:12px"><button type="button" class="sx-lk" onClick=${() => { setOng('oubli'); setE(null); }}>Mot de passe oublié ?</button></p>`}
       ${(onglet === 'oubli' || onglet === 'nouveau') && html`<p style="margin-top:12px"><button type="button" class="sx-lk" onClick=${() => { setOng('connexion'); setE(null); setOk(null); if (onglet === 'nouveau') go('compte', true); }}>Retour à la connexion</button></p>`}
-      ${onglet === 'inscription' && html`<p class="sx-rs">En créant un compte, tu acceptes la <a href="#confidentialite">politique de confidentialité</a>. Ton e-mail ne sert qu’à ton compte et à ton soutien.</p>`}</main>`; };
+      ${onglet === 'inscription' && html`<p class="sx-rs">En créant un compte, tu acceptes la <a href="#confidentialite">politique de confidentialité</a>. Ton e-mail ne sert qu’à ton compte${choix ? ' et à ton soutien' : ''}.</p>`}</main>`; };
 };
 
 // ---------- #mon-soutien ----------
