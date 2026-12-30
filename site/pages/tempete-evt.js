@@ -97,7 +97,7 @@
   // ---------- la scène : carte de nuit sur tout l'écran, vent en mouvement, heure qui défile ----------
   function Scene({ J, G, DV, O, vk, lieu, mob, haut, fini }) {
     const ref = useRef(null), cv = useRef(null), wv = useRef(null), S = useRef({ k: null, vis: true, p: new Map() }), [T0, setT] = useState(null), [v, setV] = useState({ s: 1, x: 0, y: 0 }), [ges, setGes] = useState(false), [C, setC] = useState(null), [E2, setE2] = useState(null), [bu, setBu] = useState(null);
-    const [mode, setMode] = useState(Date.now() > V.deb + 6 * H ? 'mesure' : 'prevu'), [sous, setSous] = useState('max'), [k, setK] = useState(null), [joue, setJoue] = useState(false), lance = useRef(false);
+    const [mode, setMode] = useState(Date.now() > V.deb + 6 * H ? 'mesure' : 'prevu'), [sous, setSous] = useState('max'), [k, setK] = useState(null), [joue, setJoue] = useState(false);
     useEffect(() => { const f = () => { const e = ref.current; if (!e) return; const W = e.clientWidth, Ht = e.clientHeight, hb = e.querySelector('.te-hx'), bb = e.querySelector('.te-bx'), t = hb ? hb.offsetTop + hb.offsetHeight : 0, b = bb ? Ht - bb.offsetTop : 0;
         // France : sous le titre sur téléphone, à droite du titre sur ordinateur
         const bx = mob ? [8, t + 4, W - 16, Ht - t - b - 8] : [Math.max(430, W * .34), 26, W - Math.max(430, W * .34) - 40, Ht - 52], w = Math.min(bx[2], bx[3] / RAT), h = w * RAT; setT(x => { const n = { W, Ht, x: bx[0] + (bx[2] - w) / 2, y: bx[1] + (bx[3] - h) / 2, w, h }; return x && ['W', 'Ht', 'x', 'y', 'w'].every(q => Math.abs(x[q] - n[q]) < 1) ? x : n; }); };
@@ -121,25 +121,35 @@
     useEffect(() => { vr.current = borne(vr.current); setV(vr.current); }, [T0]);
     S.current.T = T;
     useEffect(() => setBu(null), [mode, sous, k, v]);
-    // premier passage : la tempête traverse la carte toute seule, puis le maximum de la journée reste affiché
-    useEffect(() => { if (lance.current || !G || !C || !T || mode !== 'prevu' || fini || CALME) return; lance.current = true; const t = setTimeout(() => setJoue(true), 700); return () => clearTimeout(t); }, [G, C, T]);
+    // pas de lancement automatique (30/12, Raph) : la carte s'ouvre sur le maximum de la journée, les heures défilent avec le bouton lecture
     useEffect(() => { if (!joue || !G) return; let id = 0, t0 = 0; const n = J.t.length, dep = k == null || k >= n - 1 ? 0 : k, D = J.t.map(s => (s[1] - s[0]) / H >= 2 ? 1300 : 620);
-      const f = t => { if (!t0) t0 = t; let q = Math.floor(dep), r = t - t0 + (dep - q) * D[q]; while (q < n - 1 && r >= D[q]) { r -= D[q]; q++; } if (q >= n - 1) { setK(n - 1); if (r > 1200) { setJoue(false); setK(null); return; } } else setK(q + Math.round(r / D[q] * 8) / 8); id = requestAnimationFrame(f); };
-      id = requestAnimationFrame(f); return () => cancelAnimationFrame(id); }, [joue, G]);
+      // fondu continu entre deux heures (30/12, Raph : « c'est saccadé ») : la carte est redessinée à chaque image de l'écran, sans repasser par l'affichage de la page ; les chiffres changent une fois par heure
+      const vers = S.current.k == null ? 450 : 0, dess = (a, b, f) => { S.current.fr = [a, b, f]; S.current.dess && S.current.dess(); };
+      const f = t => { if (!t0) t0 = t; id = requestAnimationFrame(f); if (t - t0 < vers) return dess(null, dep, (t - t0) / vers); let q = Math.floor(dep), r = t - t0 - vers + (dep - q) * D[q]; while (q < n - 1 && r >= D[q]) { r -= D[q]; q++; }
+        if (q >= n - 1) { setK(n - 1); if (r > 1500) { cancelAnimationFrame(id); S.current.fr = null; setJoue(false); setK(null); return; } dess(n - 1, null, Math.max(0, Math.min(1, (r - 900) / 600))); } else { setK(Math.round(q + r / D[q])); dess(q, q + 1, r / D[q]); } };
+      id = requestAnimationFrame(f); return () => { cancelAnimationFrame(id); S.current.fr = null; }; }, [joue, G]);
     S.current.k = k; S.current.mode = mode;
     const val = s => sous === 'max' ? (vk ? s[7] : s[5]) : s[4], ST = mode === 'mesure' && O ? O.st.filter(s => val(s) != null).sort((a, b) => val(a) - val(b)) : [];
     const pt = (la, lo) => { const [x, y] = px(la, lo); return [T.x + x * T.w, T.y + y * T.h]; };
-    // fond, pays, rafales ou stations
+    // fond, pays, rafales ou stations. Décor, masque et limites des départements gardés en images : pendant l'animation seules les rafales changent
+    const toile = (n, w, h) => { const L = S.current.L || (S.current.L = {}), c = L[n] || (L[n] = document.createElement('canvas')); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, w, h); return [c, x]; };
+    const image = (k, fin) => { const a = Math.min(fin ? 620 : 340, Math.round(T0.w * (fin ? 2 : 1))), M = S.current.im || (S.current.im = new Map()), cle = [a, k == null ? 'm' : k].join(); if (S.current.imG !== G || S.current.imJ !== J) { M.clear(); S.current.imG = G; S.current.imJ = J; } let t = M.get(cle); if (!t) { const b = Math.round(a * RAT); t = document.createElement('canvas'); t.width = a; t.height = b; const y = t.getContext('2d'); y.putImageData(peint(y, a, b, J, G, k), 0, 0); if (fin) for (const q of M.keys()) if (q.startsWith(a + ',')) M.delete(q); M.set(cle, t); } return t; };
     useEffect(() => { const c = cv.current; if (!c || !T || !C) return; const dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(T.W * dpr), h = Math.round(T.Ht * dpr); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-      const x = c.getContext('2d'), tr = () => x.setTransform(T.w * dpr, 0, 0, T.h * dpr, T.x * dpr, T.y * dpr), un = 1 / (T.w * dpr); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, w, h);
-      if (E2) { tr(); x.fillStyle = 'rgba(42,62,98,.42)'; x.fill(E2, 'evenodd'); x.lineWidth = un * dpr; x.strokeStyle = 'rgba(140,165,205,.22)'; x.stroke(E2); }
-      tr(); x.save(); if (!ges) x.shadowColor = mode === 'prevu' ? 'rgba(244,130,60,.35)' : 'rgba(90,140,220,.35)'; x.shadowBlur = 26 * dpr; x.fillStyle = '#14223E'; x.fill(C.tout); x.restore();
-      if (mode === 'prevu' && G) { const a = Math.min(v.s > 1.8 ? 620 : 340, Math.round(T0.w * (v.s > 1.8 ? 2 : 1))), b = Math.round(a * RAT), t = c._t || (c._t = document.createElement('canvas')), cle = [a, k, J.maj].join(); if (t._c !== cle || t._g !== G) { if (t.width !== a || t.height !== b) { t.width = a; t.height = b; } const y = t.getContext('2d'); y.putImageData(peint(y, a, b, J, G, k), 0, 0); t._c = cle; t._g = G; }
-        x.save(); tr(); x.clip(C.tout); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(t, 0, 0, 1, 1); x.restore(); }
-      tr(); x.lineWidth = .8 * dpr * un; x.strokeStyle = 'rgba(9,18,36,.5)'; for (const d in C.D) x.stroke(C.D[d]);
-      x.setTransform(1, 0, 0, 1, 0, 0);
+      const x = c.getContext('2d'), un = 1 / (T.w * dpr), tr = y => y.setTransform(T.w * dpr, 0, 0, T.h * dpr, T.x * dpr, T.y * dpr), cle = [w, h, T.x, T.y, T.w, mode, !!E2, ges].join(), prevu = mode === 'prevu' && !!G;
+      if (S.current.cle !== cle || S.current.cleC !== C) { S.current.cle = cle; S.current.cleC = C; const [, d] = toile('decor', w, h); if (E2) { tr(d); d.fillStyle = 'rgba(42,62,98,.42)'; d.fill(E2, 'evenodd'); d.lineWidth = un * dpr; d.strokeStyle = 'rgba(140,165,205,.22)'; d.stroke(E2); }
+        tr(d); d.save(); if (!ges) { d.shadowColor = mode === 'prevu' ? 'rgba(244,130,60,.35)' : 'rgba(90,140,220,.35)'; d.shadowBlur = 26 * dpr; } d.fillStyle = '#14223E'; d.fill(C.tout); d.restore();
+        const [, m] = toile('masque', w, h); tr(m); m.fillStyle = '#fff'; m.fill(C.tout);
+        const [, l] = toile('limites', w, h); tr(l); l.lineWidth = .8 * dpr * un; l.strokeStyle = 'rgba(9,18,36,.5)'; for (const q in C.D) l.stroke(C.D[q]); }
+      // pendant l'animation, seul le rectangle de la France est redessiné, un peu moins finement
+      const L = S.current.L, X0 = Math.max(0, Math.floor(T.x * dpr) - 1), Y0c = Math.max(0, Math.floor(T.y * dpr) - 1), LW = Math.min(w, Math.ceil((T.x + T.w) * dpr) + 1) - X0, LH = Math.min(h, Math.ceil((T.y + T.h) * dpr) + 1) - Y0c;
+      const dess = () => { const fr = S.current.fr, part = fr && S.current.plein === cle && LW > 0 && LH > 0, zone = im => x.drawImage(im, X0, Y0c, LW, LH, X0, Y0c, LW, LH); x.setTransform(1, 0, 0, 1, 0, 0);
+        if (part) { x.clearRect(X0, Y0c, LW, LH); zone(L.decor); } else { x.clearRect(0, 0, w, h); x.drawImage(L.decor, 0, 0); }
+        if (prevu && LW > 0 && LH > 0) { const fin = v.s > 1.8 && !fr && !ges, q = fr ? Math.min(1, 1.35 / dpr) : 1, rw = Math.round(LW * q), rh = Math.round(LH * q), [ra, y] = toile(fr ? 'rafales1' : 'rafales', rw, rh), pose1 = t => y.drawImage(t, (T.x * dpr - X0) * q, (T.y * dpr - Y0c) * q, T.w * dpr * q, T.h * dpr * q); y.imageSmoothingEnabled = true; y.imageSmoothingQuality = fr || ges ? 'low' : 'high';
+          if (fr) { pose1(image(fr[0])); if (fr[2] > 0) { y.globalAlpha = fr[2]; pose1(image(fr[1])); y.globalAlpha = 1; } } else pose1(image(k, fin)); y.globalCompositeOperation = 'destination-in'; y.drawImage(L.masque, X0, Y0c, LW, LH, 0, 0, rw, rh); y.globalCompositeOperation = 'source-over'; x.drawImage(ra, 0, 0, rw, rh, X0, Y0c, LW, LH); }
+        if (part) zone(L.limites); else x.drawImage(L.limites, 0, 0); S.current.plein = cle; };
+      S.current.dess = prevu ? dess : null; if (!(prevu && S.current.fr && joue)) dess();
       const z = v.s; if (mode === 'mesure') for (const s of ST) { const [a, b] = pt(s[1], s[2]), v = val(s), R = (v >= 70 ? 5.5 : v >= 50 ? 4.4 : 2.8) * Math.min(1.7, Math.sqrt(z)) * dpr * (mob ? .9 : 1.15); if (v >= 70) { x.beginPath(); x.arc(a * dpr, b * dpr, R * 2.1, 0, 7); x.fillStyle = `rgba(${deg(v).join()},.28)`; x.fill(); } x.beginPath(); x.arc(a * dpr, b * dpr, R, 0, 7); x.fillStyle = v < 45 ? '#5B7196' : DEGC(v); x.fill(); }
-    }, [T0, v, ges, C, E2, G, J, O, mode, sous, k, mob]);
+    }, [T0, v, ges, C, E2, G, J, O, mode, sous, k, mob, joue]);
     // traits de vent : direction et force de l'heure affichée
     useEffect(() => { const c = wv.current; if (!c || !T0 || !DV || !G || CALME) return; const W = T0.W, Ht = T0.Ht, dpr = Math.min(1.5, devicePixelRatio || 1); c.width = Math.round(W * dpr); c.height = Math.round(Ht * dpr); const x = c.getContext('2d'); x.scale(dpr, dpr); x.lineCap = 'round';
       const N = Math.round(Math.max(220, Math.min(1100, W * Ht / 620))), P = [], g = J.grille, my1 = MY(g.lat[1]), my0 = MY(g.lat[0]), nq = Math.max(0, J.fr.n.indexOf(Math.max(...J.fr.n)));
