@@ -3851,7 +3851,7 @@ function phraseBase(S, c, k0) {
     // modèle seul (radar absent, ou bruine qu'il ne voit pas) : la fin de la pluie est dite avant son retour (avant : « Il pleut pour l’instant, la pluie revient vers 12 h »)
     if (enCours) { const e0 = finP(k0), k2 = kj.find(k => k > e0 && wet(k)), kg2 = kj.find(k => k > e0 && gt(k));
       if (e0 > kj[kj.length - 1]) return `${avant}, ${pl.filter(ne).length >= pl.length * .6 ? 'de la neige' : pl.some(ne) ? 'de la pluie et de la neige' : 'de la pluie'} jusqu’au soir${fin}`;
-      if (k2 != null) return `${avant.replace(/ pour l’instant$/, '')} jusque ${MOM(e0, k0)}, ${kg2 < deb(k2, gt, e0) ? `encore quelques gouttes possibles ${MOM(kg2, k0)}` : `retour de ${ne(k2) ? 'la neige' : 'la pluie'} ${MOM(deb(k2, gt, e0), k0)}`}${fin}`;
+      if (k2 != null) return `${avant.replace(/ pour l’instant$/, '')} jusque ${MOM(e0, k0)}, ${kg2 < deb(k2, gt, e0) ? `encore quelques gouttes possibles ${MOM(kg2, k0)}` : `${!!ne(k2) === !!ne(k0) ? 'retour' : 'puis'} de ${ne(k2) ? 'la neige' : 'la pluie'} ${MOM(deb(k2, gt, e0), k0)}`}${fin}`;
       return `${avant}, ${calme(e0, kj.filter(k => k >= e0))} ${MOM(e0, k0)}${fin}`; }
     if (pl.length >= kj.length * .6) return `${mt + (/Brouillard/.test(mt) ? '' : ' pour l’instant')}, ${hj ? risque(pp_, MOM(a1, k0)) : (pl.filter(ne).length >= pl.length * .6 ? 'la neige' : 'la pluie') + ' arrive ' + MOM(a1, k0) + ' et s’installe'}${fin}`;
     return `${mt}, ${hj || (pl.length <= 2 && rOk(pp_)) ? risque(pp_, MOM(a1, k0)) : (pl.length <= 2 ? 'une averse possible' : 'la pluie arrive') + ' ' + MOM(a1, k0)}${fin}`; }
@@ -3899,11 +3899,16 @@ const noelCiel = () => { if (!window.CIELV || !CIELV.traineau) return false; if 
 const EPTY = ['Pluie', 'Pluie et neige', 'Neige'];
 // vient-il de pleuvoir ici (dans l'heure) ? vu au radar juste avant maintenant, ou prévu depuis au moins 20 min dans l'heure en cours, ou affiché « en cours » sur cet
 // appareil il y a moins de 90 min. Sert à dire « La pluie revient » plutôt que « La pluie arrive » (27/12, Raph : pluie arrêtée depuis quelques minutes)
-const PLUV = { k: 'embellie-pluie-vue' }, pluVu = (c, pose) => { try { const id = String(c.id ?? c.n), o = JSON.parse(localStorage.getItem(PLUV.k) || '{}'), n = Date.now();
-  if (pose) { if (o.id === id && n - o.t < 6e4) return true; localStorage.setItem(PLUV.k, JSON.stringify({ id, t: n })); return true; } return o.id === id && n - o.t < 54e5 && n >= o.t; } catch (e) { return false; } };
+const PLUV = { k: 'embellie-pluie-vue' }, pluVu = (c, pose, y) => { try { const id = String(c.id ?? c.n), o = JSON.parse(localStorage.getItem(PLUV.k) || '{}'), n = Date.now();
+  if (pose) { if (o.id === id && n - o.t < 6e4 && o.y === y) return true; localStorage.setItem(PLUV.k, JSON.stringify({ id, t: n, y })); return true; } return o.id === id && n - o.t < 54e5 && n >= o.t; } catch (e) { return false; } };
 const vientPlu = (S, c, k0) => { if (pluVu(c)) return true; if ((S.r[k0] || 0) >= .2 && Date.now() - ms(k0) >= 12e5 && Date.now() - ms(k0) < 36e5) return true;
   const i = P1H && ixc(c), n = P1H && P1H.n || 12; if (i == null || !P1H) return false; const t0 = Date.parse(P1H.t) + (P1H.debut ?? 0) * 6e4, o = Math.min(n, Math.floor((Date.now() - t0) / ((P1H.pas || 5) * 6e4)));
   return o > 0 && o < n && Array.from(P1H.u.subarray(i * n, i * n + o)).some(x => x / 10 >= P1S); };
+// ce qui vient de tomber était-il de la neige ? (vu « en cours » sur cet appareil, sinon l'heure en cours) ; « la neige revient » seulement après de la neige
+const vuNeige = (S, c, k0) => { if (pluVu(c)) try { const y = JSON.parse(localStorage.getItem(PLUV.k)).y; if (y != null) return y === 2; } catch (e) {} return typH(S, k0) === 2; };
+// ce qui suit l'accalmie : « retour de la neige » seulement s'il neige avant, sinon « de la neige » (31/12, Raph, Saint-Pierre-de-Chartreuse : « La pluie continue. Accalmie
+// vers 12 h, puis retour de la neige vers 16 h » alors que la dernière neige datait de 10 jours) ; même chose pour la pluie après la neige
+const suiteT = (x, ty) => `${(x.ty === 2) === (ty === 2) ? 'retour ' : ''}${x.ty === 2 ? 'de la neige' : 'de la pluie'}`;
 const episodes = (S, c, k0) => { const R = S.r || [], abs = !R.length || k0 >= N || R.slice(k0, k0 + 6).some(v => v == null || !isFinite(v)); if (abs) return { abs, L: [], gout: [] };
   const p1 = pluie1h(c, S, k0), gt = k => k < N && (R[k] || 0) >= .1, wet = k => (R[k] || 0) >= .2 || (gt(k) && (R[k + 1] || 0) >= .2), E = [], gout = [];
   for (let k = k0; k < N; k++) { if (!gt(k)) continue; const a = k; let e = k + 1, tr = 0; while (e < N && (gt(e) || gt(e + 1))) { if (!gt(e)) tr++; e++; }
@@ -3971,18 +3976,18 @@ function resume(S, c, k0) {
   const tMs = t => { const p = paris(t), rond = Math.round((t - ms(0)) / 36e5), pl = Math.abs(t - ms(rond)) < 6e4, x = pl ? (p.h === 0 ? 'minuit' : p.h + NB + 'h') : hmn(t); return p.k === now.k || p.h === 0 && t - Date.now() < 864e5 ? `vers ${x}` : p.h < 6 && p.k === dm ? `cette nuit vers ${x}` : p.k === dm ? `demain vers ${x}` : `${p.j} vers ${x}`; };
   // « accalmie » seulement si ça reprend dans les 24 h ; sinon c'est la fin : « retour au sec » (27/12, Raph)
   const mFin = f => Q.L.some(x => ms(x.a) >= f && ms(x.a) - f < 864e5 && (x.p == null || x.p >= 40)) ? 'Accalmie' : 'Retour au sec';
-  const acc = () => Q.cours.fin == null ? 'Pas d’accalmie en vue.' : `${mFin(Q.cours.fin)} ${tMs(Q.cours.fin)}${pr && pr.sur && ms(pr.a) - Q.cours.fin <= (P(pr.a).k === paris(Q.cours.fin).k ? 8 : 4) * 36e5 ? `, puis retour ${pr.ty === 2 ? 'de la neige' : 'de la pluie'} vers ${hTxt(pr.a)}` : ''}.`;
+  const acc = () => Q.cours.fin == null ? 'Pas d’accalmie en vue.' : `${mFin(Q.cours.fin)} ${tMs(Q.cours.fin)}${pr && pr.sur && ms(pr.a) - Q.cours.fin <= (P(pr.a).k === paris(Q.cours.fin).k ? 8 : 4) * 36e5 ? `, puis ${suiteT(pr, Q.cours.ty)} vers ${hTxt(pr.a)}` : ''}.`;
   const ko = S.or ? ks.slice(0, 24).find(k => (S.or[k] || 0) >= 50 && (S.r[k] || 0) >= .1) : null;
   if (ko === k0) return ['L’orage gronde, reste à l’abri.', Q.cours ? acc() : 'Accalmie à suivre au radar.'];
   if (ko != null) return [enc || sec, `Orages possibles ${MOM(ko, k0)}.`];
   const G = (S.g || []).slice(k0, k0 + 24), raf = Math.max(...G), kr = k0 + G.indexOf(raf);
   if (raf >= VF) { let plus = ''; try { const T = tempeteIci(c); if (T && T.niv > 0 && T.m >= raf + 5) plus = `, jusqu’à ${T.m}${NB}km/h ${T.q}`; } catch (e) {} return [enc ? enc.replace(/\.$/, '') + ', et du vent fort.' : `Ça va souffler fort ${kr === k0 ? 'dans l’heure' : MOM(kr, k0)}.`, `Rafales jusqu’à ${raf}${NB}km/h${plus}.`]; }
   // 2. ce qui tombe maintenant, ou dans l'heure (radar)
-  if (Q.cours) { if (Q.rad) pluVu(c, true); return [enc, acc()]; }
-  if (Q.dans && Q.dans.ty !== 1 && vientPlu(S, c, k0)) Q.dans.re = true;
+  if (Q.cours) { if (Q.rad) pluVu(c, true, Q.cours.ty); return [enc, acc()]; }
+  if (Q.dans && Q.dans.ty !== 1 && vientPlu(S, c, k0) && vuNeige(S, c, k0) === (Q.dans.ty === 2)) Q.dans.re = true;
   // pluie dans l'heure : l'encart juste dessous dit quoi et dans combien de temps ; ici, ce qui arrive et jusqu'à quand (27/12, Raph)
   if (Q.dans) { const d = Q.dans, bref = d.fin != null && d.fin - d.at <= 24e5, rt = d.fin != null && Q.L.find(x => ms(x.a) > d.fin), arr = d.re ? `${d.it === 'forte' ? (d.ty === 2 ? 'La neige revient, forte' : 'La pluie revient, forte') : d.ty === 2 ? 'La neige revient' : 'La pluie revient'}.` : d.ty === 2 ? (d.it === 'forte' ? 'De fortes chutes de neige arrivent.' : bref ? 'Une averse de neige arrive.' : 'La neige arrive.') : d.ty === 1 ? 'Pluie et neige arrivent.' : bref ? (d.it === 'forte' ? 'Une forte averse arrive.' : 'Une averse arrive.') : d.it === 'forte' ? 'Une forte pluie arrive.' : 'La pluie arrive.';
-    return [arr, d.fin == null ? 'Pas d’accalmie en vue.' : `${bref ? 'Retour au sec' : mFin(d.fin)} ${tMs(d.fin)}${rt && rt.sur && ms(rt.a) - d.fin <= (P(rt.a).k === paris(d.fin).k ? 8 : 4) * 36e5 ? `, puis retour ${rt.ty === 2 ? 'de la neige' : 'de la pluie'} vers ${hTxt(rt.a)}` : ''}.`]; }
+    return [arr, d.fin == null ? 'Pas d’accalmie en vue.' : `${bref ? 'Retour au sec' : mFin(d.fin)} ${tMs(d.fin)}${rt && rt.sur && ms(rt.a) - d.fin <= (P(rt.a).k === paris(d.fin).k ? 8 : 4) * 36e5 ? `, puis ${suiteT(rt, d.ty)} vers ${hTxt(rt.a)}` : ''}.`]; }
   // 3. week-end : vendredi dès 16 h, si rien n'arrive avant samedi 8 h
   if (now.j === 'vendredi' && h >= 16 && !(pr && ms(pr.a) < ms(k0) + (32 - h) * 36e5)) { const W = S.week || [], sa = W.find(d => d.p.k === dm), di = W.find(d => d.p.k === paris(Date.now() + 2 * 864e5).k);
     if (sa && di) { const m = d => (d.rn || 0) + (d.sn || 0) >= 1 ? ((d.sn || 0) > (d.rn || 0) ? 'neige' : 'pluie') : '', a = m(sa), b = m(di), pos = d => d.conf ? ' possible' : '', tx = Math.max(sa.hi, di.hi);

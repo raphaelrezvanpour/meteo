@@ -45,6 +45,10 @@ V('26 23:00', {}, { t: { '27 5-8': -3 } }, 'Nuit au sec. / Gel au réveil, −3�
 V('26 16:45', { '26 18': .1 }, {}, 'Soirée presque au sec. / Quelques gouttes possibles en soirée.', null, 'quelques gouttes');
 V('26 16:45', {}, {}, 'Soirée au sec. / Beaucoup de nuages demain matin, 5° au réveil.', 'Pluie · Au sec · Jusqu’à lundi soir', 'sec partout');
 V('26 12:00', { '26 12-22': 1, '27 0-20': 1 }, {}, 'La pluie continue. / Accalmie vers 22 h, puis retour de la pluie vers minuit.', null, 'longue pluie');
+// 31/12 (Raph) : « retour » seulement si c'est la même chose qui tombe avant
+V('26 08:10', { '26 8-12': 1, '26 16-22': 2 }, { t: { '26 15-23': -2 }, n: { '26 16-22': 2 } }, 'La pluie continue. / Accalmie vers 12 h, puis de la neige vers 16 h.', null, 'pluie puis neige');
+V('26 08:10', { '26 8-12': 1, '26 16-22': 2 }, { t: -2, n: { '26 8-12': 1, '26 16-22': 2 } }, 'La neige continue. / Accalmie vers 12 h, puis retour de la neige vers 16 h.', null, 'neige puis neige');
+V('26 08:10', { '26 8-12': 1, '26 16-22': 2 }, { t: { '26 0-14': -2 }, n: { '26 8-12': 1 } }, 'La neige continue. / Accalmie vers 12 h, puis de la pluie vers 16 h.', null, 'neige puis pluie');
 console.log('neige :', sp(R('26 16:45', { '27 6-9': 4 }, { t: -2, n: { '27 6-9': 4 } })), '|', sp(I('26 16:45', { '27 6-9': 4 }, { t: -2, n: { '27 6-9': 4 } })));
 console.log('vent :', sp(R('26 16:45', {}, { g: { '27 3-6': 95 } })));
 // radar (pluie dans l'heure) : fin et arrivée à la minute, avant le modèle
