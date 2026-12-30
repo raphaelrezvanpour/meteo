@@ -799,6 +799,19 @@ def par_modele(FH, FJ, n, glis=None):
             if len(it) >= 4 and sum(float(dts[i]) for i in ir) >= 21: blocs.append((D, 'j', 0, it, ir, [jm[i].hour for i in ir]))
     blocs.sort()
     cache = {}
+    try:   # rafale la plus forte du jour selon chaque modèle (épisode suivi : fourchette) : pas du mélange, puis heures d'AROME, ARPEGE et ICON quand elles couvrent le jour
+        out['gx'] = {}; GMj = (FJ or {}).get('gm') or []
+        if GMj:
+            for D in sorted(set(x.date().isoformat() for x in jm)):
+                ir = [i for i, x in enumerate(jm) if x.date().isoformat() == D and i < len(GMj) and GMj[i]]
+                if sum(float(dts[i]) for i in ir) < 18: continue
+                for k in ('ifs', 'arp', 'icon', 'gfs'):
+                    L = [GMj[i][k] for i in ir if GMj[i].get(k) is not None]
+                    if len(L) == len(ir): out['gx'][(D, k)] = np.nanmax(np.nan_to_num(np.array(L, 'f4')), 0)
+        for D, mode, nh, it, ir, hr in blocs:
+            for k in ('aro', 'arp', 'icon'):
+                if mode == 'h' and FH.get('g', {}).get(k) is not None: out['gx'][(D, k)] = np.nanmax(np.nan_to_num(tab(FH['g'][k])[ir]), 0)
+    except Exception as e: print('par modèle : rafales du jour indisponibles :', repr(e)[:150], flush=True)
     def series(F, k):
         if (id(F), k) not in cache:
             T_ = tab(F['t'][k]) if F['t'].get(k) is not None else None
@@ -1794,6 +1807,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         WC = ich2_poids_points(CH2) * fa('ch2') if CH2 is not None else None   # x facteur de retard du run (18/12)
         if WC is not None and not (WC > 0).any(): WC = CH2 = None
         C2T, C2P, C2W, C2WP, TS0, PLV = [], [], [], [], [], {}   # ICON-CH2 brut (température, pluie du pas), parts appliquées (température, pluie), mélange sans ICON-CH2
+        GMM = []
         ch2_ko = None   # erreur pendant le mélange d'ICON-CH2 : tout est défait après la boucle (mélange d'avant), jamais d'échec de la collecte
         if CH2r is not None:
             try:   # partie lisible : mêmes points, valeurs par heure
@@ -1806,12 +1820,14 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             PJ = poids_appris('jours', 't', s, zA, POIDS_FIXES['j_t'])   # température : poids appris par échéance (biais/poids.json), sinon fixes
             PX = poids_maxi(PJ, part_apres_midi(T)) if vers(I, 't', T) is not None else PJ   # l'après-midi (le maxi), ICON-EU pèse plus là où il est (réglage du 16/12, voir ICON_MAXI)
             temps = [(PX['ifs'], tI[j])]; temps0 = [(PJ['ifs'], tI[j])]; pl = [(wi, tpI[j] - (tpI[j - 1] if j else 0))]; pd = {'ifs': np.clip(pl[0][1], 0, None)}; vw = [(wi, wI[j])]; vg = [(wi, gI[j])]; vc = [(.4 * fa('ifs'), cI[j])]; ve = {k: ([(.4 * fa('ifs'), EI[k][j].astype('f4'))] if k in EI else []) for k in ETJ}
+            gm = {'ifs': gI[j]}   # rafale du pas selon chaque modèle (épisode suivi, evenement.py : fourchette)
             for src, nom, wt in srcs:
                 ts = vers(src, 't', T); temps.append((PX[nom], ts)); temps0.append((PJ[nom], ts)); mt[nom] = ts; c1, c0 = cumul(src, T), cumul(src, Tp)
                 if c1 is not None and c0 is not None: pl.append((wt, np.clip(c1 - c0, 0, None))); pd[nom] = pl[-1][1]
                 for L, k in ((vw, 'w'), (vg, 'g')):
                     v = vers(src, k, T)
                     if v is not None: L.append((wt, np.nan_to_num(v, nan=0)))
+                    if v is not None and k == 'g': gm[nom] = np.asarray(v, 'f4')
                 # GFS : par étage comme les autres (nuages hauts comptés à 45 %) : avec sa seule couverture totale, un simple voile de cirrus comptait
                 # comme un ciel couvert et tirait le mélange vers « nuageux ». Jamais plus que sa couverture totale (les étages se recouvrent) ;
                 # nuages bas toujours comptés en entier. Couverture totale seule si les étages manquent.
@@ -1836,7 +1852,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                             if (wp_ > 0).any(): pd['ch2'] = np.where(wp_ > 0, p2r, np.nan); PLV[j] = [v for _, v in pl]
                 except Exception as e: ch2_ko = repr(e)[:200]; Tj = Tsans; t2r = p2r = None; wt_ = wp_ = z_; mt.pop('ch2', None); pd.pop('ch2', None)
             C2T.append(t2r if t2r is not None else NC); C2P.append(p2r if p2r is not None else NC); C2W.append(wt_); C2WP.append(wp_); TS0.append(Tsans)
-            T2.append(Tj); T20.append(moy(temps0)); PL.append(pd); W2.append(moy(vw)); G2.append(moy(vg))
+            T2.append(Tj); T20.append(moy(temps0)); PL.append(pd); W2.append(moy(vw)); G2.append(moy(vg)); GMM.append(gm if s <= 96 else {})
             if ZvI is not None:
                 zl = [(PJ['ifs'], ZvI[j])] + [(PJ[nom], z) for src, nom, _ in srcs if (z := z0m(src, T)) is not None]
                 Z2.append(moyn(zl)); NZ.append(len(zl))
@@ -2035,6 +2051,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         # iso 0 propre des modèles (IFS, ICON-EU, GFS) et iso 0 de référence (mélangé, avant glissement ; sinon IFS) : par_modele en tire l'écart de chaque
         # modèle à notre iso 0 affiché ; pas d'origine (FJ['pas']) pour retrouver, à la fin, l'iso 0, la limite l7, l'humidité et la température affichés
         FJ['pas'] = list(pas)
+        FJ['gm'] = GMM
         if len(SPL) == len(pas):   # neige de chaque modèle lui-même (mm d'eau du pas) et son relief (m)
             FJ['sp'] = {k: [x.get(k) for x in SPL] for k in MJ if any(x.get(k) is not None for x in SPL)}
             FJ['zm'] = {k: np.asarray(z_, 'f4') for k, z_ in (('ifs', zI), ('arp', A.get('oro') if A else None), ('icon', I.get('oro') if I else None), ('gfs', G.get('oro') if G else None),

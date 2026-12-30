@@ -27,6 +27,7 @@ for f in ('obs.json', 'plus.json', 'air.json', 'fetes.json', 'stmod.json', 'lpn.
 if os.path.isdir('sortie/c'): shutil.copytree('sortie/c', 'public/d/c', dirs_exist_ok=True)
 if os.path.isdir('sortie/s'): shutil.copytree('sortie/s', 'public/d/s', dirs_exist_ok=True)
 if os.path.isdir('sortie/m'): shutil.copytree('sortie/m', 'public/d/m', dirs_exist_ok=True)   # ce que voit chaque modèle, par département (fenêtre Scénarios, fiabilité des jours)
+if os.path.isdir('sortie/evt'): shutil.copytree('sortie/evt', 'public/d/evt', dirs_exist_ok=True, ignore=shutil.ignore_patterns('*.npz'))   # épisode suivi (evenement.py, page /tempete-eric)
 if os.path.isdir('sortie/ski'): shutil.copytree('sortie/ski', 'public/d/ski', dirs_exist_ok=True)   # stations de ski en plus des 43 (montagne.py), par carreau d'un demi-degré
 if os.path.exists('sortie/montagne.json'): shutil.copy('sortie/montagne.json', 'public/d')
 else:     # en cas de panne, on garde la dernière prévision de neige publiée
