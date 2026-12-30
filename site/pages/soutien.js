@@ -43,10 +43,7 @@ const lib = E => LIB || (LIB = (() => {
   let rcFini = false;
   const rcP = NATIF ? SOUT.api('/api/compte').then(r => { if (r.j && r.j.rc) { Object.assign(RC, r.j.rc); keep('sx-rc', r.j.rc); window.EMB_IAP = iapPret(); } }).finally(() => { rcFini = true; }) : Promise.resolve();
   const ERR = {
-    email: 'Cette adresse e-mail ne semble pas valide.', 'mdp-court': 'Le mot de passe doit faire au moins 8 caractères.', 'mdp-faible': 'Ce mot de passe est trop facile à deviner. Allonge-le ou choisis-en un autre, par exemple trois mots à la suite.',
-    // refus de la vérification des mots de passe déjà volés ailleurs (30/12 : « ajoute des chiffres ou des lettres » alors qu'il y en avait)
-    'mdp-connu': 'Ce mot de passe est trop courant : il figure dans des listes de mots de passe piratés. Essaie plutôt trois mots à la suite.',
-    'mdp-lettres': 'Il manque un type de caractère : mets au moins une minuscule, une majuscule, un chiffre et un signe (comme ! ou ?).',
+    email: 'Cette adresse e-mail ne semble pas valide.', 'mdp-court': 'Le mot de passe doit faire au moins 8 caractères.', 'mdp-faible': 'Ce mot de passe n’a pas été accepté. Essaies-en un autre.',
     existe: 'Un compte existe déjà avec cet e-mail : connecte-toi.', identifiants: 'E-mail ou mot de passe incorrect.', 'lien-expire': 'Ce lien a expiré ou a déjà servi : redemande un e-mail.',
     reseau: 'Pas de connexion : réessaie dans un instant.', session: 'Ta session a expiré : reconnecte-toi.', 'deja-appli': 'Ton soutien passe déjà par l’appli : gère-le depuis l’App Store ou Google Play.',
     'dans-appli': 'Ce soutien a été pris dans l’appli : arrête-le depuis l’App Store ou Google Play.', mollie: 'Le paiement n’a pas pu démarrer. Réessaie dans un instant.',
@@ -54,7 +51,7 @@ const lib = E => LIB || (LIB = (() => {
     refuse: 'Le paiement a été refusé. Vérifie ta carte ou essaie un autre moyen de paiement.', jeton: 'Les informations de la carte n’ont pas pu être lues : réessaie.',
     delai: 'Le délai de 14 jours pour être remboursé est passé. Tu peux toujours arrêter ton soutien.', remboursement: 'Le remboursement n’a pas pu se faire en entier : écris-nous à contact@embelliemeteo.com, on s’en occupe.',
   };
-  const err = j => (j && j.erreur === 'mdp-faible' && ERR[{ connu: 'mdp-connu', caracteres: 'mdp-lettres' }[j.raison]]) || ERR[(j && j.erreur) || ''] || 'Un souci est survenu. Réessaie dans un instant.';
+  const err = j => ERR[(j && j.erreur) || ''] || 'Un souci est survenu. Réessaie dans un instant.';
 
   // RevenueCat configuré une seule fois (anonyme pour lire les prix, puis rattaché au compte Embellie au moment d'acheter ou de restaurer)
   let RCU = null;
@@ -353,7 +350,7 @@ P.compte = E => { const L = lib(E); const { html, useState, useEffect, SOUT, go,
       <form class="sx-f" onSubmit=${envoie}>
         ${onglet !== 'nouveau' && html`<label>Adresse e-mail<input type="email" autocomplete="email" inputmode="email" required value=${email} onInput=${x => setEmail(x.target.value)} placeholder="toi@exemple.fr"/></label>`}
         ${onglet !== 'oubli' && html`<label>Mot de passe<span class="sx-mdp"><input type=${voir ? 'text' : 'password'} autocomplete=${onglet === 'connexion' ? 'current-password' : 'new-password'} required minlength=${onglet === 'connexion' ? 1 : 8} value=${mdp} onInput=${x => setMdp(x.target.value)}/><button type="button" onClick=${() => setVoir(!voir)}>${voir ? 'Masquer' : 'Afficher'}</button></span></label>`}
-        ${onglet === 'inscription' && html`<span class="sx-rs" style="text-align:left;margin:-4px 0 0">8 caractères au moins, pas un mot de passe courant.</span>`}
+        ${onglet === 'inscription' && html`<span class="sx-rs" style="text-align:left;margin:-4px 0 0">8 caractères au moins.</span>`}
         ${e && html`<p class="sx-err" role="alert" style="margin:0">${e}</p>`}
         <button class="sx-cta" type="submit" disabled=${occ}>${occ ? 'Un instant…' : onglet === 'connexion' ? 'Se connecter' : onglet === 'inscription' ? (choix ? 'Créer mon compte et continuer' : 'Créer mon compte') : onglet === 'oubli' ? 'Recevoir le lien' : 'Enregistrer'}</button></form>
       ${ok && html`<p class="sx-ok" role="status">${ok}</p>`}
