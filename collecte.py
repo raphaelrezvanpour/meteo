@@ -1099,6 +1099,8 @@ def phase_fin(run, NH, V, CO, SO, la, lo, g0, GRr, GRc, OB, S, bord, mont, jours
     json.dump(dict(run=run, collecte=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:00Z'), heures=NH, jours=jours, tend=tend, communes=dict(cles=CC, jcles=JC, tcles=TC if tend else [], cles2=CC2, jcles2=JC2 if jours else [], **({'tj': TJ[0]} if TJ[0] else {})), source='Météo-France, modèle AROME, Licence Ouverte 2.0', four=four_villes(nV), villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k] and k != 'gam'}, **({'tj': [round(float(x), 1) for x in TJ[1][i]]} if TJ[0] and np.isfinite(TJ[1][i]).all() else {})) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))
     try: import tempete; tempete.calcule(OUT, 'site')   # page Tempête : rafales de toutes les communes, lieux les plus exposés (d/tempete.json)
     except Exception as e: print('tempête : résumé non écrit :', repr(e)[:200], flush=True)
+    try: import evenement; evenement.calcule(OUT, 'site')   # épisode suivi (page /tempete-eric) : rafales prévues commune par commune, carte par créneau (d/evt/)
+    except Exception as e: print('épisode : données non écrites :', repr(e)[:200], flush=True)
     print('fini en', round(time.time() - t0), 's', flush=True)
 def main():
     run, NH = dernier_run(); NH = int(os.environ.get('HEURES') or NH); t0 = time.time(); V, CO, SO = lieux_base()
