@@ -1,0 +1,19 @@
+name: Étude accord température et iso 0 en montagne (archives, ne publie rien sur le site)
+on: { push: { branches: [agent-accord-mont], paths: ['etude-accord/**', '.github/workflows/etude-accord.yml'] } }
+permissions: { contents: write }
+concurrency: { group: etude-accord, cancel-in-progress: true }
+jobs:
+  un:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy requests eccodes eccodeslib s3fs omfiles
+      - run: python etude-accord/icon.py 2>&1 | tee r-icon.txt || true
+      - run: |
+          for d in $(python -c "import json;print(*json.load(open('etude-accord/runs.json')))"); do echo $d; done | xargs -P 4 -I{} python etude-accord/retro.py {} r-{}.npz 2>&1 | tee r-journal.txt
+      - run: |
+          mkdir res && mv r-* res/ && cd res && ls -la | head && git init -q -b agent-accord-res && git add -A && git -c user.name=etude -c user.email=etude@users.noreply.github.com commit -qm "Étude accord : résultats (temporaire)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" agent-accord-res
