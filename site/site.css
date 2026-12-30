@@ -3120,3 +3120,14 @@ button.dx-lg,button.dx-dh{cursor:pointer}
   .dx-o{padding:16px 20px 4px}.dx-tx{font-size:15.5px}.dx-f,.dx-b{font-size:13.5px}.dx-t{--g:88px;margin:0 -8px}.dx-l{font-size:13px;padding-left:8px}.dx-l{white-space:nowrap}.dx-l br{display:none}.dx-c,.dx-h .dx-c{font-size:13.5px}.dx-i .dx-c{height:38px}.dx-i img,.dx-i .icv{width:36px!important;height:36px!important}.dx-pt b{font-size:15px}.dx-e i{width:min(46%,34px)}.dx-e b,.dx-g b{font-size:13.5px}.dx-q1 .dx-c{font-size:12.5px}.dx-n u{width:min(80%,64px)}
   .dx-gr{padding:16px 20px 0}.dx-gj{font-size:13.5px}.dx-gc>img,.dx-gc>.icv{width:36px!important;height:36px!important}.dx-gf{height:36px}}
 @media (prefers-reduced-motion:reduce){.dx-ch{transition:none}}
+
+/* « Comprendre la météo » : trois articles sur chaque page ville, dans le menu Suivis, et lien vers la méthode sous les 10 jours (30/12, Raph) */
+.lir-m{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:6px 2px 0;font-size:14px;font-weight:600;line-height:1.35;color:#1F56C4;text-decoration:none}.lir-m:hover{text-decoration:underline}
+.lir-v{margin-top:22px}.lir-v .acc-at{justify-content:center}.lir-v .acc-at>span{font-size:13px;color:var(--mu)}.lir-v .acc-art{min-height:104px}.lir-v .ba-tout{text-decoration:none}
+.vd-corps.lir-d{padding-top:0}.lir-n{margin-top:18px}.lir-nt{margin:0 0 8px;font-size:12px;font-weight:700;color:#1F56C4}.lir-ng{display:grid;gap:10px}
+.lir-ng a{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:center;color:#13224A;text-decoration:none}.lir-ng img{width:72px;height:54px;border-radius:10px;object-fit:cover;background:#E3E6EC}
+.lir-ng b{display:block;font-size:14.5px;line-height:1.3;font-weight:600}.lir-ng small{font-size:12.5px;color:var(--mu)}.lir-na{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:14px;font-weight:600;color:#1F56C4;text-decoration:none}
+.nd-p .lir-n{margin-top:14px;padding-top:14px;border-top:1px solid #EFEBE3}@media(min-width:901px){.lir-ng{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.lir-v .acc-art{grid-template-rows:150px auto}}
+.nd-p .lir-n a,.vm-md .lir-n a{padding:0;border:0;background:none;text-shadow:none;white-space:normal;border-radius:0}.nd-p .lir-ng a,.vm-md .lir-ng a{color:#13224A;min-height:0;height:auto}.nd-p .lir-n a.lir-na,.vm-md .lir-n a.lir-na{color:#1F56C4;height:auto;margin-top:6px}
+.nd-p .lir-nt{margin:0 0 10px}.nd-p .lir-n{margin-left:0;padding:14px 8px 4px}@media(min-width:901px){.lir-v .acc-at{justify-content:flex-start}}
+.nd .nd-p .lir-n .lir-ng a,.cield .nd-p .lir-n .lir-ng a,body .nd-p .lir-n .lir-ng a{padding:0!important;color:#13224A!important;height:auto;text-shadow:none!important}body .nd-p .lir-n a.lir-na{padding:0!important;color:#1F56C4!important;height:auto;margin-top:10px;text-shadow:none!important}

@@ -278,7 +278,7 @@
     [
      "Publicité et mesure d’audience",
      [
-      "Embellie est gratuit grâce à la publicité de Google (AdSense) sur embelliemeteo.com. Pour se faire connaître, il publie des annonces sur Facebook et Instagram, et mesure ses visites avec le traceur de Meta, Google Analytics et sa propre mesure d’audience, anonyme : la page [Confidentialité et cookies](/confidentialite) explique ce qui est collecté et comment t’y opposer."
+      "Embellie est gratuit grâce à la publicité de Google (AdSense) sur embelliemeteo.com. Pour se faire connaître, il publie des annonces sur Facebook et Instagram, et mesure ses visites avec sa propre mesure d’audience, anonyme, et, seulement si tu l’acceptes, avec le traceur de Meta et Google Analytics : la page [Confidentialité et cookies](/confidentialite) explique ce qui est collecté et comment t’y opposer."
      ]
     ],
     [
@@ -408,9 +408,9 @@
   "confidentialite": {
    "chemin": "/confidentialite",
    "titre": "Confidentialité et cookies | Embellie",
-   "description": "Embellie n’a ni compte ni publicité : tes réglages restent sur ton appareil. Les mesures d’audience (Meta, Google Analytics, la nôtre) et comment t’y opposer.",
+   "description": "Qui reçoit quelles données sur Embellie, ce qui demande ton accord, combien de temps c’est gardé et comment changer d’avis.",
    "h1": "Confidentialité et cookies",
-   "intro": "La météo se consulte sans compte ; un compte est créé seulement si tu choisis de soutenir Embellie. Tes villes et tes réglages restent sur ton appareil. Sur embelliemeteo.com, le site est financé par la publicité de Google (AdSense), avec ton accord demandé par un message de Google, et deux outils mesurent les visites : le traceur de Meta (le « pixel » de Facebook et Instagram), pour les visites venues de nos publicités, que tu peux refuser à tout moment (il s’arrête aussitôt et ses cookies sont effacés), Google Analytics, qui compte les visites et les pages vues pour améliorer le site, et la mesure d’audience d’Embellie, anonyme, sans cookie et gardée chez nous. Cette page explique qui reçoit quelles données et pourquoi, combien de temps elles sont gardées, comment t’opposer à chacun de ces outils, ce qui est enregistré si tu actives les alertes, et quels sont tes droits. Embellie n’utilise aucun autre cookie ni outil de mesure d’audience.",
+   "intro": "La météo se consulte sans compte ; un compte est créé seulement si tu choisis de soutenir Embellie. Tes villes et tes réglages restent sur ton appareil. Sur embelliemeteo.com, le site est financé par la publicité de Google (AdSense), avec ton accord demandé par un message de Google, et deux outils ne servent que si tu les acceptes : le traceur de Meta (le « pixel » de Facebook et Instagram), pour les visites venues de nos publicités, et Google Analytics, qui compte les visites et les pages vues pour améliorer le site. Embellie a aussi sa propre mesure d’audience, anonyme, sans cookie et gardée chez nous. Cette page explique qui reçoit quelles données et pourquoi, combien de temps elles sont gardées, comment t’opposer à chacun de ces outils, ce qui est enregistré si tu actives les alertes, et quels sont tes droits. Embellie n’utilise aucun autre cookie ni outil de mesure d’audience.",
    "image": "/og/confidentialite.png"
   }
  },
