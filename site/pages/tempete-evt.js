@@ -95,7 +95,7 @@
     return html`<p class="te-ey"><i/>${dans}</p><h1>Tempête ${V.nom}</h1><p class="te-ch">${E.MAJ(paris(V.midi).j)} ${J1(paris(V.midi).d)} ${paris(V.midi).m}, surtout ${iv(pi)}</p><div class="te-kf"><span><b>${gm}</b>km/h au plus fort</span><span><b>${tou}</b>départements touchés</span>${top && top[7] >= 60 ? html`<span><b>${top[7]}</b>déjà mesurés à ${top[0].replace(/ \(.*/, '')}</span>` : ''}</div>`; }
 
   // ---------- la scène : carte de nuit sur tout l'écran, vent en mouvement, heure qui défile ----------
-  function Scene({ J, G, DV, O, vk, lieu, mob, haut, fini }) {
+  function Scene({ J, G, DV, O, vk, lieu, chez, mob, haut, fini }) {
     const ref = useRef(null), cv = useRef(null), wv = useRef(null), S = useRef({ k: null, vis: true, p: new Map() }), [T0, setT] = useState(null), [v, setV] = useState({ s: 1, x: 0, y: 0 }), [ges, setGes] = useState(false), [C, setC] = useState(null), [E2, setE2] = useState(null), [bu, setBu] = useState(null);
     const [mode, setMode] = useState(Date.now() > V.deb + 6 * H ? 'mesure' : 'prevu'), [sous, setSous] = useState('max'), [k, setK] = useState(null), [joue, setJoue] = useState(false);
     useEffect(() => { const f = () => { const e = ref.current; if (!e) return; const W = e.clientWidth, Ht = e.clientHeight, hb = e.querySelector('.te-hx'), bb = e.querySelector('.te-bx'), t = hb ? hb.offsetTop + hb.offsetHeight : 0, b = bb ? Ht - bb.offsetTop : 0;
@@ -168,7 +168,8 @@
     const ici = lieu && T && lieu.la > 41 && lieu.la < 51.3 && lieu.lo > -5.4 && lieu.lo < 9.8 ? pt(lieu.la, lieu.lo) : null; if (ici) libre(Math.max(50, Math.min(T.W - 50, ici[0])), ici[1] - 26, 96);
     const lab = !T ? [] : mode === 'prevu' ? [...VILLES.map(q => J.villes.find(v => v[0] === q)).filter(Boolean), ...(v.s > 1.5 ? J.villes.filter(q => !VILLES.includes(q[0])) : [])].map(q => { const [x, y] = pt(q[3], q[4]); return { x, y, t: q[0].replace('-en-Cotentin', ''), v: kM == null ? q[6] : vG(q[3], q[4]) }; }).filter(e => !(ici && Math.hypot(ici[0] - e.x, ici[1] - e.y) < 22) && libre(e.x, e.y, e.t.length * 6.8 + 8)).slice(0, (mob ? 11 : 20) + (v.s > 1.5 ? 14 : 0))
       : [...ST].reverse().filter(s => s[3] < 1200).filter(s => { if (!loin) return true; const [x, y] = pt(s[1], s[2]); return x > 0 && x < T.W && y > 0 && y < T.Ht; }).slice(0, 90).map(s => { const [x, y] = pt(s[1], s[2]); return { x, y: y - 15, v: val(s), s: 1 }; }).filter(e => libre(e.x, e.y, 28)).slice(0, (mob ? 14 : 26) + (loin ? 22 : 0));
-    const oT = O && Date.parse(O.t), iciV = lieu && G ? (kM == null ? lieu.max || vG(lieu.la, lieu.lo) : vG(lieu.la, lieu.lo)) : null;
+    const oT = O && Date.parse(O.t), // ta commune : mêmes chiffres que « Et chez toi » et que son tableau (30/12 : 67 sur la carte, 71 dessous) ; la grille, moyenne du coin, ne sert que si la commune n'a pas de série
+      cz = chez && lieu && chez.id === lieu.id ? chez : null, hK = cz && kM != null ? cz.serie.filter(x => x[0] < J.t[kM][1] && x[0] + x[1] * H > J.t[kM][0]).map(x => x[2]) : [], iciV = !lieu || !G || !cz ? null : kM == null ? cz.m || vG(lieu.la, lieu.lo) : hK.length ? Math.max(...hK) : vG(lieu.la, lieu.lo);
     const tap = e => { if (!T || S.current.bouge || e.target.closest('button,input,a,.te-bx')) return; const r = ref.current.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
       const der = S.current.der, mt = performance.now(); S.current.der = { t: mt, x, y }; if (der && mt - der.t < 340 && Math.hypot(der.x - x, der.y - y) < 34) { S.current.der = null; return doux(2.2, x, y); }   // double toucher : zoom
       if (mode === 'mesure') { let b = null, d = 30; for (const s of ST) { const [a, c] = pt(s[1], s[2]), q = Math.hypot(a - x, c - y); if (q < d) { d = q; b = s; } } if (!b) return setBu(null); const [a, c] = pt(b[1], b[2]), t = sous === 'max' ? (vk ? b[8] && Date.parse(b[8]) : b[6]) : null;
@@ -195,13 +196,14 @@
   // recherche de lieu du site, posée une seule fois ; hors du rendu en cours (setTimeout) : un render() imbriqué pendant qu'un effet est vidé brouille les hooks
   const Cherche = ({ pick }) => { const r = useRef(null), p = useRef(pick); p.current = pick; useEffect(() => { let fin = null; const t = setTimeout(() => { if (r.current) fin = E.rechercheLieu(r.current, v => p.current(v), { rid: 'res-te', ph: 'Ta commune ou ton code postal', depuis: 'recherche' }); }, 0); return () => { clearTimeout(t); if (fin) setTimeout(fin, 0); }; }, []); return html`<div class="te-f" ref=${r}/>`; };
 
-  function ChezToi({ J, VC, mob, lieu, setLieu }) {
+  function ChezToi({ J, VC, mob, lieu, setLieu, setChez }) {
     const [r, setR] = useState(null);
     useEffect(() => { let ok = true; setR(null); if (lieu) E.evtLieu(lieu.id).then(x => ok && setR(x || {})).catch(() => ok && setR({})); return () => { ok = false; }; }, [lieu && lieu.id]);
     let F = null; const v = r && VC && r.dep && VC[r.dep]; if (v && r.row != null) { const [m, q, lo, hi] = v.map(s => s.length ? b64(s)[r.row] : null); F = { m, s: J.t[q], lo, hi }; }
     if (!F && r && r.i) F = { m: r.i.m, s: [r.i.p0, r.i.p1] };
     if (F && r && r.i && r.i.m === F.m) F.s = [r.i.p0, r.i.p1];   // heures les plus fortes, pas seulement celle du maximum
     const s = r && r.seuil || 80, fort = F && F.m >= s, passe = F && F.s && F.s[1] < Date.now(), S = r && r.i ? r.i.serie.filter(x => x[0] >= V.deb && x[0] < V.fin) : [], mx = Math.max(60, ...S.map(x => x[2]));
+    useEffect(() => { if (r && lieu) setChez({ id: lieu.id, m: F ? F.m : null, serie: r.i ? r.i.serie : [] }); }, [r, F && F.m, lieu && lieu.id]);
     const barres = []; if (S.length < 14) S.forEach(x => barres.push([x[0], x[2]])); else S.forEach(x => { const b = barres[barres.length - 1]; if (b && x[1] < 3 && x[0] - b[0] < 3 * H) b[1] = Math.max(b[1], x[2]); else barres.push([x[0], x[2]]); });   // au-delà de 14 heures : barres de 3 h
     return html`<section class="te-b" style="--o:1"><h2>Et chez toi${NB}?</h2><${Cherche} pick=${setLieu}/>
       ${lieu && F && html`<div class=${'te-v' + (fort ? '' : ' te-ok')}><h3>${lieu.nom}</h3><p class="te-gv"><b>${F.m}${NB}km/h</b><span class="te-mu">rafale la plus forte prévue</span></p>
@@ -229,7 +231,7 @@
       <div style="margin-top:8px">${L.map(s => { const t = vk ? s[8] && Date.parse(s[8]) : null; return html`<div class="te-ob"><b>${s[0]}<small>actuellement ${s[4] == null ? '—' : s[4] + NB + 'km/h'}</small></b><span>${vk ? t ? `${quand(t)} ${hm(t)}` : '' : s[6] ? `à ${+s[6].slice(0, 2)}${NB}h${NB}${s[6].slice(3)}` : ''}</span>${pastille(vk ? s[7] : s[5])}</div>`; })}</div></section>`; }
 
   return function TempeteEvt() {
-    css(); const mob = useMob(), [DV, setDV] = useState(null), [haut, setHaut] = useState(60), [J, setJ] = useState(null), [err, setErr] = useState(false), [G, setG] = useState(null), [VC, setVC] = useState(null), [O, setO] = useState(undefined), [lieu, setLieu] = useState(() => E.ville()), [, tic] = useState(0);
+    css(); const mob = useMob(), [DV, setDV] = useState(null), [haut, setHaut] = useState(60), [J, setJ] = useState(null), [err, setErr] = useState(false), [G, setG] = useState(null), [VC, setVC] = useState(null), [O, setO] = useState(undefined), [lieu, setLieu] = useState(() => E.ville()), [chez, setChez] = useState(null), [, tic] = useState(0);
     const vu = useRef('');
     useEffect(() => { let ok = true; const lit = () => E.charge('evt').then(j => { if (!ok || j.id !== V.id) { ok && setErr(true); return; } setErr(false); if (vu.current === j.maj) return; vu.current = j.maj; j = { ...j, t: j.t.map(x => x.map(y => Date.parse(y))) }; setJ(j); lisG(j).then(g => ok && setG(g)).catch(() => {}); lisD(j).then(d => ok && setDV(d)); fetch(B('v.json?v=' + j.maj.replace(/\D/g, ''))).then(r => r.json()).then(v => ok && setVC(v)).catch(() => {}); }).catch(() => ok && !vu.current && setErr(true));
       const obs = () => fetch(B('obs.json?r=' + Math.floor(Date.now() / 12e4)), { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(o => ok && setO(x => o && o.st ? o : x || null)).catch(() => ok && setO(x => x || null));
@@ -243,12 +245,12 @@
     const reg = Object.values(RG).map(r => ({ ...r, k: +Object.entries(r.q).sort((a, b) => b[1] - a[1])[0][0] })).map(r => ({ ...r, i: pl(J, J.regs && J.regs[r.r], r.k) })).sort((a, b) => b.m - a.m).slice(0, 10).sort((a, b) => a.i[0] - b.i[0] || a.i[1] - b.i[1] || b.m - a.m);
     const fini = now > V.fin, proch = Date.parse(J.maj) + 75 * 6e4, oT = O && Date.parse(O.t);
     const vgs = Object.keys((E.vigi() || {}).dep || {}).map(d => [d, vigDep(d)]).filter(x => x[1] >= 2).sort((a, b) => b[1] - a[1]);
-    return html`<main class="te"><${Scene} J=${J} G=${G} DV=${DV} O=${O} vk=${vk} lieu=${lieu} mob=${mob} haut=${haut} fini=${fini}/>
+    return html`<main class="te"><${Scene} J=${J} G=${G} DV=${DV} O=${O} vk=${vk} lieu=${lieu} chez=${chez} mob=${mob} haut=${haut} fini=${fini}/>
       <p class="te-mj">Prévision mise à jour <b>${quand(Date.parse(J.maj))} à ${hm(Date.parse(J.maj))}</b>${fini ? '' : now > proch ? ', la prochaine est en cours de calcul' : html`, prochaine vers <b>${hm(Math.ceil(proch / 6e5) * 6e5)}</b>`}.${oT ? html` Vent mesuré à <b>${hm(oT)}</b>, actualisé toutes les 10${NB}min environ.` : ''}</p>
       <div class="te-in te-g"><div class="te-co">
         ${reg.length > 0 && html`<section class="te-b" style="--o:3"><h2>À quelle heure, région par région</h2><p class="te-mu">${E.MAJ(paris(V.midi).j)} ${J1(paris(V.midi).d)} ${paris(V.midi).m}, dans l’ordre du passage</p><ul class="te-rg">${reg.map(r => { const a = J.t[0][0], z = J.t[J.t.length - 1][1]; return html`<li><b>${r.r}</b><span class="te-rb"><i style=${`left:${(r.i[0] - a) / (z - a) * 100}%;width:${(r.i[1] - r.i[0]) / (z - a) * 100}%;background:${DEGC(r.m)}`}/></span><span>${ivc(r.i)}</span>${pastille(r.m)}</li>`; })}</ul></section>`}
         <${Deps} J=${J}/></div><div class="te-co">
-        <${ChezToi} J=${J} VC=${VC} mob=${mob} lieu=${lieu} setLieu=${setLieu}/>
+        <${ChezToi} J=${J} VC=${VC} mob=${mob} lieu=${lieu} setLieu=${setLieu} setChez=${setChez}/>
         <${Mesures} O=${O} vk=${vk}/>
         <section class="te-b" style="--o:5"><h2>Vigilance de Météo-France</h2>${vgs.length ? html`<p class="te-mu">Vent violent, pour l’épisode : seule cette vigilance fait foi.</p><ul class="te-vg">${vgs.map(([d, v]) => html`<li><i style=${`background:${E.VCOL[v]}`}/>${E.DEPN[d] || d}</li>`)}</ul>` : html`<p class="te-mu">${now < V.vig ? `La première carte qui couvre ${paris(V.midi).j} paraît ${quand(V.vig)} à 6${NB}h. Les départements en vigilance s’afficheront ici.` : 'Aucun département en vigilance vent pour l’épisode dans le dernier bulletin.'}</p>`}
           <div class="te-ln"><a href="https://vigilance.meteofrance.fr/fr" target="_blank" rel="noopener">Bulletin officiel ↗</a></div></section>
