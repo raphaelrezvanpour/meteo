@@ -2811,6 +2811,28 @@ function LireFR() { const [L, setL] = useState(ARTL && ARTL.articles); useEffect
   const mo = +isoP(Date.now()).slice(5, 7), sel = !L ? [] : [...new Set([...L.filter(a => a.mois.includes(mo) && a.rubrique !== 'Comprendre').slice(0, 2), ...L.filter(a => a.rubrique === 'Comprendre').slice(0, 1), ...L])].slice(0, 3);
   return html`<section class="acc-lire" aria-labelledby="acc-liret"><div class="ba-h"><h2 id="acc-liret">À lire</h2><a class="ba-tout" href="#articles">Tous les articles</a></div>
   <div class="acc-arts">${sel.map(a => html`<a class="acc-art" href=${'#article-' + a.slug}><span class="acc-av"><img src=${a.photo} alt="" loading="lazy" decoding="async"/></span><span class="acc-at"><small>${a.rubrique}</small><b>${a.titre}</b><span>${a.court}</span></span></a>`)}</div></section>`; }
+/* « Comprendre la météo » sur chaque page ville (Raph, 30/12) : trois articles choisis pour la commune. Deux selon le lieu (« ou » dans seo/articles.json :
+   départements, altitude, ou distance à un point ; p = poids), la saison (« mois ») et le temps prévu à trois jours ; le troisième, de la rubrique Comprendre,
+   change d'une commune à l'autre. Mêmes règles de lieu et de saison côté serveur, pour les liens lus par Google. */
+const artLieu = (a, o) => { const u = a.ou; if (!u) return 0; if (u.dep && !u.dep.includes(o.dep)) return 0; if (u.pres && !(o.la != null && dkm(o.la, o.lo, u.pres[0], u.pres[1]) <= u.pres[2])) return 0;
+  if (u.zmin != null && !(o.z >= u.zmin) || u.zmax != null && !(o.z <= u.zmax)) return 0; return 2 * u.p; };
+const artTemps = (S, k0) => { const o = {}; try { let r = 0, g = 0; for (let k = k0; k < Math.min(k0 + 72, S.r.length); k++) { r += S.r[k] || 0; g = Math.max(g, S.g[k] || 0); if (S.n[k] > .1) o.neige = 1; if (S.r[k] > .1 && !(S.n[k] > .1) && S.tt[k] <= .5) o.verglas = 1; } o.pluie = r; o.vent = g; } catch (e) {} return o; };
+const artVille = (L, o, W) => { const mo = +isoP(Date.now()).slice(5, 7), B = L.filter(a => a.rubrique === 'Comprendre' && !a.mois.length), h = [...String(o.id)].reduce((n, x) => (n * 31 + x.charCodeAt(0)) >>> 0, 7);
+  const pts = a => { const l = artLieu(a, o), k = a.slug; let n = l + (a.mois.length ? a.mois.includes(mo) ? 1 : -3 : -9);
+    if (k === 'limite-pluie-neige' && W.neige || l && k === 'mistral-tramontane-bise' && W.vent >= 70 || l && k === 'episode-mediterraneen' && W.pluie >= 40) n += 2; if (k === 'verglas-pluie-verglacante' && W.verglas) n += 3; return a.ou && !l && k !== 'limite-pluie-neige' ? -9 : n; };   // un article de lieu ne sort que chez lui (pas le brouillard de Grenoble à Brest)
+  const X = L.filter(a => a.slug !== 'gelees-tardives-jardin' || mo > 2).map((a, i) => ({ a, n: pts(a), i })).filter(x => x.n > 0).sort((a, b) => b.n - a.n || a.i - b.i).slice(0, 2).map(x => x.a);
+  return [...new Set([...X, ...B.map((_, i) => B[(h + i) % B.length])])].slice(0, 3); };
+const ArtCarte = ({ a, onClick }) => html`<a class="acc-art" href=${'#article-' + a.slug} onClick=${onClick}><span class="acc-av"><img src=${a.photo} alt="" loading="lazy" decoding="async"/></span><span class="acc-at"><small>${a.rubrique}</small><b>${a.titre}</b><span>${a.min}${NB}min de lecture</span></span></a>`;
+const useArt = () => { const [L, setL] = useState(ARTL && ARTL.articles); useEffect(() => { if (!L) artListe().then(j => j && setL(j.articles)); }, []); return L; };
+function LireVille({ c, S }) { const L = useArt(), [, maj] = useState(0); useEffect(() => { if (!CI && !(c.com && c.com.z != null)) indexC().then(() => maj(x => x + 1)).catch(() => {}); }, [c]);
+  if (!L) return html`<section class="acc-lire lir-v" style="min-height:300px"/>`; const z = c.com && c.com.z != null ? c.com.z : zde(c);
+  return html`<section class="acc-lire lir-v" aria-labelledby="lir-t"><div class="ba-h"><h2 id="lir-t">Comprendre la météo</h2><a class="ba-tout" href="#articles">Tous les articles</a></div>
+  <div class="acc-arts">${artVille(L, { id: c.id, dep: DEP(c), la: c.la, lo: c.lo, z }, artTemps(S, KN())).map(a => html`<${ArtCarte} key=${a.slug} a=${a}/>`)}</div></section>`; }
+const LienMeth = () => html`<a class="lir-m" href="#methode">Comment Embellie calcule ses prévisions et leur fiabilité <span aria-hidden="true">→</span></a>`;
+// menu Suivis : les articles, avec leur photo (trois de saison), puis tous
+function LireMenu({ f, c }) { const L = useArt(); if (!L) return null; let W = {}, o = { id: 'menu', dep: '' }; try { if (c) { o = { id: c.id, dep: DEP(c), la: c.la, lo: c.lo, z: c.com && c.com.z != null ? c.com.z : zde(c) }; W = artTemps(serie(c), KN()); } } catch (e) {}
+  return html`<div class="lir-n"><p class="lir-nt">Comprendre la météo</p><div class="lir-ng">${artVille(L, o, W).map(a => html`<a key=${a.slug} href=${'#article-' + a.slug} onClick=${f}><img src=${a.photo} alt="" loading="lazy" decoding="async"/><span><b>${a.titre}</b><small>${a.min}${NB}min de lecture</small></span></a>`)}</div>
+    <a class="lir-na" href="#articles" onClick=${f}>Tous les articles <span aria-hidden="true">→</span></a></div>`; }
 const MethFR = () => html`<section class="acc-meth" aria-labelledby="acc-metht"><h2 id="acc-metht">Comment Embellie calcule ta météo</h2>
   <p>Embellie part de cinq modèles des grands services météo : AROME et ARPEGE de Météo-France, IFS du Centre européen, ICON et GFS. Il les combine, puis ramène le résultat à l’altitude réelle de ta commune, de ton col ou de ton sommet.</p>
   <p>Les premières heures sont recalées sur les mesures des stations proches. Et quand la prévision est incertaine, c’est écrit.</p>
@@ -6467,7 +6489,7 @@ function NavD({ c, vh = 'ville-' + c.id, base, hash, pres = [] }) {
         ${(pres.length > 0 || TP) && html`<div class="nd-haut">
           ${TP && html`<a class="nd-tpb" href="#tempete" onClick=${ferme}><i aria-hidden="true" style=${`background:${TP.col}`}/><span><b>${TP.titre}</b>${TP.sous}</span></a>`}
           ${pres.length > 0 && html`<div class="nd-pres"><p>Près de chez toi</p><div>${pres.map(e => html`<a href=${e.h} onClick=${ferme} target=${/^http/.test(e.h) ? '_blank' : undefined} rel=${/^http/.test(e.h) ? 'noopener' : undefined}><i style=${`background:${e.col}`} aria-hidden="true"/><span><b>${e.t}</b>${e.s}</span></a>`)}</div></div>`}</div>`}
-        <div class="nd-cols">${SUIVIS.map(([g, col, its]) => html`<div class="nd-col"><p class="nd-g" style=${`color:${col}`}>${g}</p>${its.map(([k, t, id]) => html`<${SvItem} k=${k} t=${t} h=${'#' + id} c=${col} onClick=${ferme}/>`)}</div>`)}</div></div>`}</div></nav>`;
+        <div class="nd-cols">${SUIVIS.map(([g, col, its]) => html`<div class="nd-col"><p class="nd-g" style=${`color:${col}`}>${g}</p>${its.map(([k, t, id]) => html`<${SvItem} k=${k} t=${t} h=${'#' + id} c=${col} onClick=${ferme}/>`)}</div>`)}</div><${LireMenu} f=${ferme} c=${c}/></div>`}</div></nav>`;
 }
 // bas de l'accueil : raccourcis des cartes, puis la nouvelle du jour de chaque page de suivi (chargée quand on approche)
 // cyclones : la une suit le monde entier (calcul) ; si le calcul a plus de 18 h, on ne la montre pas (une liste périmée pourrait dire « aucun cyclone » à tort) ; de même pour les feux (la page dit alors « mise à jour en retard »)
@@ -6618,7 +6640,7 @@ function MenuM({ c, pres = [] }) { const [o, set] = useState(false);
       ${APPLI_ANDROID && html`<a class="vm-ap" href=${appliLien('menu')} target="_blank" rel="noopener" onClick=${() => { appliClic('menu'); f(); }}>${APPLI_ICO}<span><b>Télécharger l’appli</b>Gratuite sur Google Play · alertes en notification</span></a>`}
       ${(T => T && html`<a class="vm-tp" href="#tempete" onClick=${f}><i aria-hidden="true" style=${`background:${T.col}`}/><span><b>${T.titre}</b>${T.sous}</span></a>`)(tempeteIci(c))}
       ${noelSaison() && html`<div class="vm-mg"><p style="color:#5B8DC9">En ce moment</p><${SvItem} k="sapin" t=${noelCle() === 'noel' ? 'Neige à Noël' : 'Neige au Nouvel An'} h="#noel" c="#5B8DC9" onClick=${f}/></div>`}
-      ${[['Cartes météo', '#2563C9', CARTES_M.map(([k, t, h]) => [k, t, h.slice(1)])], ...SUIVIS].map(([g, col, its]) => html`<div class="vm-mg"><p style=${`color:${col}`}>${g}</p>${its.map(([k, t, id]) => html`<${SvItem} k=${k} t=${t} h=${'#' + id} c=${col} onClick=${f}/>`)}</div>`)}<div class="vm-ml">${[...CONF, ...LEGAL].map(([id, t]) => html`<a href=${'#' + id} onClick=${f} aria-current=${ANCR() === id ? 'page' : undefined}>${t}</a>`)}</div></nav>`}</div>`; }
+      ${[['Cartes météo', '#2563C9', CARTES_M.map(([k, t, h]) => [k, t, h.slice(1)])], ...SUIVIS].map(([g, col, its]) => html`<div class="vm-mg"><p style=${`color:${col}`}>${g}</p>${its.map(([k, t, id]) => html`<${SvItem} k=${k} t=${t} h=${'#' + id} c=${col} onClick=${f}/>`)}</div>`)}<${LireMenu} f=${f} c=${c}/><div class="vm-ml">${[...CONF, ...LEGAL].map(([id, t]) => html`<a href=${'#' + id} onClick=${f} aria-current=${ANCR() === id ? 'page' : undefined}>${t}</a>`)}</div></nav>`}</div>`; }
 /* ---------- autour du lieu (référencement et navigation, en bas des pages ville) : fil d'Ariane Accueil › département › lieu, communes voisines
    (les 12 plus proches, toutes limites de département confondues), sommets, cols et stations proches, page du département (/departement/<nom>-<code>).
    Données : seo/lieux/<préfixe du code postal>.json et p-<dép>.json, les mêmes petits fichiers que le serveur, chargés quand le bloc approche de l'écran ;
@@ -6684,7 +6706,9 @@ function VilleM({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
     <div class="vm-corps" data-nosnippet><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><${HeuresV} S=${S} c=${c} t=${t} setT=${setT}/>${(!DIX || FIL_TEST) && html`<${EvoP} S=${S} c=${c}/>`}<${TrioM} c=${c}/></div>
     <div class="vm-corps" data-nosnippet><div class="vm-vignette"><${CarteVue} city=${c} setCity=${setCity} t=${t} setT=${setT} L="ciel" setL=${setL} auto=${true} cls="mapa vm-carte vm-vign"/>
     <a href="#carte" class="vm-vlien" onClick=${() => carteMes('carte_utilisee', (ANCR() ? 'ville' : 'accueil') + '_mobile', 'plein_ecran', { mode: 'prevision', couche: 'ciel' })}><span>Pluie et radar autour de toi</span><b>Ouvrir la carte</b></a></div>
-    <${Sept7} S=${S} c=${c}/><${BasV2} c=${c} S=${S} setL=${setL} mob/><${Autour} c=${c} setCity=${setCity} mob/></div>`;
+    <${Sept7} S=${S} c=${c}/></div>
+    <div class="vm-corps"><${LienMeth}/><${LireVille} c=${c} S=${S}/></div>
+    <div class="vm-corps" data-nosnippet><${BasV2} c=${c} S=${S} setL=${setL} mob/><${Autour} c=${c} setCity=${setCity} mob/></div>`;
 }
 
 // accueil sur ordinateur : le même ciel vivant, la carte posée dedans à droite (version A validée)
@@ -6695,7 +6719,9 @@ function VilleD({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   return html`<${CielM} large c=${c} S=${S} k0=${k0} fav=${fav} favs=${favs} setFavs=${setFavs} setCity=${setCity}><${Carte} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${La} setL=${v => { setLa(v); setL(v); }} auto=${true} cls="mapa vd-carte"/></${CielM}>
     <div class="vd-corps" data-nosnippet><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><div class="vd-duo"><${HeuresV} S=${S} c=${c} t=${t} setT=${setT} grand/>
       <${TrioM} c=${c} quatre/></div>${(!DIX || FIL_TEST) && html`<${EvoP} S=${S} c=${c}/>`}
-      <${BasCote} c=${c} S=${S} setL=${setL} sept=${html`<${Sept7} S=${S} c=${c}/>`}/><${Autour} c=${c} setCity=${setCity}/></div>`;
+      <${BasCote} c=${c} S=${S} setL=${setL} sept=${html`<${Sept7} S=${S} c=${c}/><${LienMeth}/>`}/></div>
+    <div class="vd-corps lir-d"><${LireVille} c=${c} S=${S}/></div>
+    <div class="vd-corps lir-d" data-nosnippet><${Autour} c=${c} setCity=${setCity}/></div>`;
 }
 
 // les 10 jours en résumé (page à part, menu et pied de page) ; au-delà de 10 jours, les tendances ne sont plus affichées
