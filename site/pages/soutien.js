@@ -43,7 +43,10 @@ const lib = E => LIB || (LIB = (() => {
   let rcFini = false;
   const rcP = NATIF ? SOUT.api('/api/compte').then(r => { if (r.j && r.j.rc) { Object.assign(RC, r.j.rc); keep('sx-rc', r.j.rc); window.EMB_IAP = iapPret(); } }).finally(() => { rcFini = true; }) : Promise.resolve();
   const ERR = {
-    email: 'Cette adresse e-mail ne semble pas valide.', 'mdp-court': 'Le mot de passe doit faire au moins 8 caractères.', 'mdp-faible': 'Ce mot de passe est trop simple : ajoute des chiffres ou des lettres.',
+    email: 'Cette adresse e-mail ne semble pas valide.', 'mdp-court': 'Le mot de passe doit faire au moins 8 caractères.', 'mdp-faible': 'Ce mot de passe est trop facile à deviner. Allonge-le ou choisis-en un autre, par exemple trois mots à la suite.',
+    // refus de la vérification des mots de passe déjà volés ailleurs (30/12 : « ajoute des chiffres ou des lettres » alors qu'il y en avait)
+    'mdp-connu': 'Ce mot de passe est trop courant : il figure dans des listes de mots de passe piratés. Essaie plutôt trois mots à la suite.',
+    'mdp-lettres': 'Il manque un type de caractère : mets au moins une minuscule, une majuscule, un chiffre et un signe (comme ! ou ?).',
     existe: 'Un compte existe déjà avec cet e-mail : connecte-toi.', identifiants: 'E-mail ou mot de passe incorrect.', 'lien-expire': 'Ce lien a expiré ou a déjà servi : redemande un e-mail.',
     reseau: 'Pas de connexion : réessaie dans un instant.', session: 'Ta session a expiré : reconnecte-toi.', 'deja-appli': 'Ton soutien passe déjà par l’appli : gère-le depuis l’App Store ou Google Play.',
     'dans-appli': 'Ce soutien a été pris dans l’appli : arrête-le depuis l’App Store ou Google Play.', mollie: 'Le paiement n’a pas pu démarrer. Réessaie dans un instant.',
@@ -51,7 +54,7 @@ const lib = E => LIB || (LIB = (() => {
     refuse: 'Le paiement a été refusé. Vérifie ta carte ou essaie un autre moyen de paiement.', jeton: 'Les informations de la carte n’ont pas pu être lues : réessaie.',
     delai: 'Le délai de 14 jours pour être remboursé est passé. Tu peux toujours arrêter ton soutien.', remboursement: 'Le remboursement n’a pas pu se faire en entier : écris-nous à contact@embelliemeteo.com, on s’en occupe.',
   };
-  const err = j => ERR[(j && j.erreur) || ''] || 'Un souci est survenu. Réessaie dans un instant.';
+  const err = j => (j && j.erreur === 'mdp-faible' && ERR[{ connu: 'mdp-connu', caracteres: 'mdp-lettres' }[j.raison]]) || ERR[(j && j.erreur) || ''] || 'Un souci est survenu. Réessaie dans un instant.';
 
   // RevenueCat configuré une seule fois (anonyme pour lire les prix, puis rattaché au compte Embellie au moment d'acheter ou de restaurer)
   let RCU = null;
@@ -107,6 +110,7 @@ const lib = E => LIB || (LIB = (() => {
   const CSS = `.sx-pg{max-width:520px;margin:0 auto;padding:22px 20px 40px;font-family:Geist,system-ui,sans-serif;color:#13224A}
 .sx-pg h1{font-family:Fraunces,Georgia,serif;font-size:30px;line-height:1.12;letter-spacing:-.01em;margin:10px 0 8px}
 .sx-pg .sx-in{color:#33405C;font-size:15px;line-height:1.5}
+.sx-chx{display:flex;align-items:center;gap:8px;margin:14px 0 0;padding:12px 14px;border-radius:14px;background:#FFF6E3;font-size:14.5px;color:#33405C}.sx-chx b{color:#0F1D40;font-weight:700}.sx-pg .sx-chx{margin:14px 0 0;line-height:1.3}.sx-chx a{margin-left:auto;color:#1F5BC4;font-weight:600}
 .sx-pi{width:44px;height:44px;border-radius:999px;background:#FDEBC8;color:#C7660A;display:inline-flex;align-items:center;justify-content:center}.sx-pi svg{width:22px;height:22px}
 .sx-pi.bl{background:#E8EEFC;color:#1F5FD6}
 .sx-tog{display:flex;padding:4px;margin:20px 0 14px;border-radius:14px;background:#F1F4F9}
@@ -339,16 +343,20 @@ P.compte = E => { const L = lib(E); const { html, useState, useEffect, SOUT, go,
       if (!r.j || !r.j.ok) return setE(err(r.j));
       if (onglet === 'oubli') return setOk('Si un compte existe avec cette adresse, tu vas recevoir un e-mail pour choisir un nouveau mot de passe (pense à regarder dans les indésirables).');
       SOUT.garde(r.j, email); if (onglet === 'inscription') SOUT.maj(); setOcc(true); await suite(); setOcc(false); };
+    // soutien déjà choisi : la page le rappelle et dit pourquoi il faut un compte (30/12 : « Pas besoin de compte pour la météo » faisait croire le contraire)
+    const choix = jeton ? null : mem('sx-choix', null);
     const titre = { connexion: 'Connecte-toi', inscription: 'Crée ton compte', oubli: 'Mot de passe oublié', nouveau: 'Nouveau mot de passe' }[onglet];
     return html`<main class="sx-pg"><${L.Tete} ic=${PERSO} bl>${titre}</${L.Tete}>
-      <p class="sx-in">${onglet === 'oubli' ? 'Indique ton e-mail : on t’envoie un lien pour choisir un nouveau mot de passe.' : onglet === 'nouveau' ? 'Choisis ton nouveau mot de passe (8 caractères au moins).' : 'Pour retrouver ton soutien sur tous tes appareils. Pas besoin de compte pour la météo.'}</p>
+      <p class="sx-in">${onglet === 'oubli' ? 'Indique ton e-mail : on t’envoie un lien pour choisir un nouveau mot de passe.' : onglet === 'nouveau' ? 'Choisis ton nouveau mot de passe (8 caractères au moins).' : choix ? (onglet === 'inscription' ? 'Dernière étape avant le paiement : ton compte garde ton soutien et coupe la pub sur tous tes appareils.' : 'Connecte-toi pour continuer vers le paiement : ton choix est gardé.') : 'Ton compte garde ton soutien et coupe la pub sur tous tes appareils.'}</p>
+      ${choix && (onglet === 'connexion' || onglet === 'inscription') && html`<p class="sx-chx"><span>Ton soutien</span><b>${L.prixDe(choix)} ${L.rythmeDe(choix)}</b><a href="#soutenir">Modifier</a></p>`}
       ${(onglet === 'connexion' || onglet === 'inscription') && html`<div class="sx-ong" role="group">${[['connexion', 'Se connecter'], ['inscription', 'Créer un compte']].map(([k, t]) => html`<button type="button" aria-pressed=${onglet === k} onClick=${() => { setOng(k); setE(null); }}>${t}</button>`)}</div>`}
       <form class="sx-f" onSubmit=${envoie}>
         ${onglet !== 'nouveau' && html`<label>Adresse e-mail<input type="email" autocomplete="email" inputmode="email" required value=${email} onInput=${x => setEmail(x.target.value)} placeholder="toi@exemple.fr"/></label>`}
         ${onglet !== 'oubli' && html`<label>Mot de passe<span class="sx-mdp"><input type=${voir ? 'text' : 'password'} autocomplete=${onglet === 'connexion' ? 'current-password' : 'new-password'} required minlength=${onglet === 'connexion' ? 1 : 8} value=${mdp} onInput=${x => setMdp(x.target.value)}/><button type="button" onClick=${() => setVoir(!voir)}>${voir ? 'Masquer' : 'Afficher'}</button></span></label>`}
-        ${onglet === 'inscription' && html`<span class="sx-rs" style="text-align:left;margin:-4px 0 0">8 caractères au moins.</span>`}
-        <button class="sx-cta" type="submit" disabled=${occ}>${occ ? 'Un instant…' : onglet === 'connexion' ? 'Se connecter' : onglet === 'inscription' ? 'Créer mon compte' : onglet === 'oubli' ? 'Recevoir le lien' : 'Enregistrer'}</button></form>
-      ${e && html`<p class="sx-err" role="alert">${e}</p>`}${ok && html`<p class="sx-ok" role="status">${ok}</p>`}
+        ${onglet === 'inscription' && html`<span class="sx-rs" style="text-align:left;margin:-4px 0 0">8 caractères au moins, pas un mot de passe courant.</span>`}
+        ${e && html`<p class="sx-err" role="alert" style="margin:0">${e}</p>`}
+        <button class="sx-cta" type="submit" disabled=${occ}>${occ ? 'Un instant…' : onglet === 'connexion' ? 'Se connecter' : onglet === 'inscription' ? (choix ? 'Créer mon compte et continuer' : 'Créer mon compte') : onglet === 'oubli' ? 'Recevoir le lien' : 'Enregistrer'}</button></form>
+      ${ok && html`<p class="sx-ok" role="status">${ok}</p>`}
       ${onglet === 'connexion' && html`<p style="margin-top:12px"><button type="button" class="sx-lk" onClick=${() => { setOng('oubli'); setE(null); }}>Mot de passe oublié ?</button></p>`}
       ${(onglet === 'oubli' || onglet === 'nouveau') && html`<p style="margin-top:12px"><button type="button" class="sx-lk" onClick=${() => { setOng('connexion'); setE(null); setOk(null); if (onglet === 'nouveau') go('compte', true); }}>Retour à la connexion</button></p>`}
       ${onglet === 'inscription' && html`<p class="sx-rs">En créant un compte, tu acceptes la <a href="#confidentialite">politique de confidentialité</a>. Ton e-mail ne sert qu’à ton compte et à ton soutien.</p>`}</main>`; };
