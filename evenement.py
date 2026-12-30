@@ -38,6 +38,14 @@ def creneaux(P, d0, d1):
     return sorted(C)
 
 
+def plage(fo, seuil=.93):
+    """Créneaux qui se suivent autour du plus fort où le vent reste à au moins 93 % du maximum : « entre 10 h et 14 h » plutôt qu'une seule heure, plus précise que la prévision"""
+    q = a = b = int(np.argmax(fo)); m = fo[q] * seuil
+    while a > 0 and fo[a - 1] >= m: a -= 1
+    while b < len(fo) - 1 and fo[b + 1] >= m: b += 1
+    return [a, b]
+
+
 def grille(la, lo, G):
     """Rafales des communes -> grille Mercator (4 communes les plus proches, pondérées par la distance), 0 loin de toute commune"""
     from scipy.spatial import cKDTree
@@ -101,21 +109,26 @@ def calcule(sortie='sortie', site='site', prec='precedent', now=None):
         try: lo_, hi_ = np.minimum(Z['lo'], mx), np.maximum(Z['hi'], mx); four = bool(Z['four'])
         except Exception: pass
     lieu = lambda i: [CO[i][0], CO[i][1], CO[i][2], round(la[i], 3), round(lo[i], 3), ty[i], int(mx[i]), int(qm[i]), int(lo_[i]), int(hi_[i])]
-    deps = {}
+    deps, FO = {}, {}
     for d, ix in par.items():
         if d not in TP.REGION: continue
         ix = np.array(ix); g = G[ix]; s = S[ix][:, None]; A = (g >= s).mean(0); m = mx[ix]; k = ix[int(np.argmax(m))]
         # heures les plus fortes du département : moyenne des 20 % de communes les plus ventées, créneau par créneau
         fo = np.sort(g, 0)[-max(1, len(ix) // 5):].mean(0)
-        deps[d] = dict(r=TP.REGION[d], tot=len(ix), n=int((m >= S[ix]).sum()), n2=int((m >= S[ix] + 20).sum()), max=int(m.max()), med=int(np.median(m)), q=int(np.argmax(fo)),
+        FO[d] = fo
+        deps[d] = dict(p2=plage(fo), r=TP.REGION[d], tot=len(ix), n=int((m >= S[ix]).sum()), n2=int((m >= S[ix] + 20).sum()), max=int(m.max()), med=int(np.median(m)), q=int(np.argmax(fo)),
                        p=[int(round(100 * x)) for x in A], h=[int(x) for x in g.max(0)], c=lieu(k), hi=int(np.percentile(hi_[ix], 95)))
+    regs = {}   # heures les plus fortes de chaque région : moyenne de ses départements largement touchés
+    for r_ in set(x['r'] for x in deps.values()):
+        L = [FO[d] for d, x in deps.items() if x['r'] == r_ and x['n'] >= .3 * x['tot']]
+        if L: regs[r_] = plage(np.mean(L, 0))
     conc = np.where((mx >= S) & vu)[0]; tri = conc[np.argsort(-mx[conc], kind='stable')][:40]
     gv = [i for i in np.argsort(-pop, kind='stable')[:160] if vu[i]]
     ev = f'{sortie}/evt'; os.makedirs(ev, exist_ok=True)
     Image.fromarray(np.repeat(grille(la[vu], lo[vu], G[vu])[..., None], 3, 2)).save(f'{ev}/g.webp', 'WEBP', lossless=True, quality=100, method=5)
     o = dict(id=E['id'], nom=E['nom'], jour=E['jour'], maj=iso(now), run=P['run'], jrun=(P.get('jours') or {}).get('run'), collecte=P.get('collecte'), four=four,
              t=[[iso(a), iso(b)] for a, b in T], grille=dict(f='g.webp', w=GL, h=GH, lon=LON, lat=LAT), seuils=TP.SEUIL, communes=int(vu.sum()), conc=int(len(conc)),
-             fr=dict(n=[int(((G[:, k] >= S) & vu).sum()) for k in range(len(T))], max=[int(x) for x in G.max(0)]), deps=deps, lieux=[lieu(i) for i in tri], villes=[lieu(i) + [int(pop[i])] for i in gv])
+             fr=dict(p2=plage(((G >= S[:, None]) & vu[:, None]).sum(0), .6), n=[int(((G[:, k] >= S) & vu).sum()) for k in range(len(T))], max=[int(x) for x in G.max(0)]), deps=deps, regs=regs, lieux=[lieu(i) for i in tri], villes=[lieu(i) + [int(pop[i])] for i in gv])
     json.dump(o, open(f'{ev}/jour.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     json.dump({d: [b64(mx[ix]), b64(qm[ix]), b64(lo_[ix]), b64(hi_[ix])] for d, ix in par.items()}, open(f'{ev}/v.json', 'w'), separators=(',', ':'))
     np.savez_compressed(f'{ev}/etat.npz', id=E['id'], G=G, a=[iso(a) for a, _ in T], b=[iso(b) for _, b in T], lo=lo_, hi=hi_, four=four)
