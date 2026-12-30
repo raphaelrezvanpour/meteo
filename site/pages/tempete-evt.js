@@ -129,7 +129,7 @@
     return html`<section class="te-b" style="--o:4"><h2>Département par département</h2><p class="te-mu">${E.MAJ(paris(V.midi).j)} ${J1(paris(V.midi).d)} ${paris(V.midi).m} : heures les plus fortes, part des communes en vent fort et rafale maximale</p>
       ${L.length ? html`<div class="te-l te-t"><span/><span>Au plus fort</span><span>Communes</span><span style="text-align:center">km/h</span></div>` : html`<p class="te-mu" style="margin-top:12px">Aucun département touché dans la dernière prévision.</p>`}
       ${vus.map(([r, D]) => html`<h3 class="te-r">${r}</h3>${D.map(([d, x]) => { const v = vigDep(d); return html`<div class="te-l"><b>${E.DEPN[d] || d}${v >= 2 && html`<u style=${`background:${E.VCOL[v]}`} title=${'Vigilance ' + E.COUL[v]}/>`}</b><span>${ivc(J.t[x.q])}</span><span>${part(x)}</span>${pastille(x.max)}</div>`; })}`)}
-      ${L.length > 4 && html`<button type="button" class="te-pls" onClick=${() => setTout(!tout)}>${tout ? 'Voir moins' : `Voir les ${nb} départements touchés`}</button>`}</section>`; }
+      ${L.length > 4 && html`<button type="button" class="te-pls" onClick=${() => setTout(!tout)}>${tout ? 'Voir moins' : `Voir tous les départements (${nb})`}</button>`}</section>`; }
 
   function Mesures({ O, vk }) { if (!O) return html`<section class="te-b" style="--o:3"><h2>Rafales mesurées</h2><p class="te-mu">Les relevés des stations ne se chargent pas pour le moment.</p></section>`;
     const L = O.st.filter(s => s[3] < 1000 && (vk ? s[7] : s[5]) != null).sort((a, b) => vk ? b[7] - a[7] : b[5] - a[5]).slice(0, 8);
@@ -154,7 +154,7 @@
     const RG = {}; tou.forEach(([d, x]) => { const r = RG[x.r] = RG[x.r] || { r: x.r, m: 0, n: 0, q: {} }; r.m = Math.max(r.m, x.max); r.n += x.n; r.q[x.q] = (r.q[x.q] || 0) + x.n; });
     const reg = Object.values(RG).map(r => ({ ...r, k: +Object.entries(r.q).sort((a, b) => b[1] - a[1])[0][0] })).sort((a, b) => b.m - a.m).slice(0, mob ? 4 : 6).sort((a, b) => a.k - b.k || b.m - a.m);
     const pic = J.fr.n.indexOf(Math.max(...J.fr.n)), fini = now > V.fin, proch = Date.parse(J.maj) + 75 * 6e4, oT = O && Date.parse(O.t);
-    const cond = tou.length ? `${tou.length} départements touchés. Rafales jusqu’à ${gm}${NB}km/h. Le plus fort est attendu ${paris(J.t[pic][0]).k === V.jourK ? paris(V.midi).j + ' ' : ''}${iv(J.t[pic])}.` : `Rafales jusqu’à ${gm}${NB}km/h dans la dernière prévision.`;
+    const cond = tou.length ? `${tou.length} départements largement touchés. Rafales jusqu’à ${gm}${NB}km/h. Le plus fort est attendu ${paris(J.t[pic][0]).k === V.jourK ? paris(V.midi).j + ' ' : ''}${iv(J.t[pic])}.` : `Rafales jusqu’à ${gm}${NB}km/h dans la dernière prévision.`;
     const obsM = vk && O.st.filter(s => s[3] < 1000 && s[7] != null).sort((a, b) => b[7] - a[7])[0];
     const vgs = Object.keys((E.vigi() || {}).dep || {}).map(d => [d, vigDep(d)]).filter(x => x[1] >= 2).sort((a, b) => b[1] - a[1]);
     return html`<main class="te"><header class="te-h"><div class="te-in"><p class="te-ey">${date}</p><h1>${nom}</h1><p class="te-ch">${fini ? `La tempête est passée. Rafale prévue la plus forte : ${gm}${NB}km/h ; les rafales mesurées sont sur la carte.` : cond}${obsM && obsM[7] >= 60 ? html` <b>Déjà mesuré : ${obsM[7]}${NB}km/h à ${obsM[0]}.</b>` : ''}</p>
