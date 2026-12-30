@@ -545,6 +545,22 @@ def four_villes(nV):
     except Exception as e: print('fourchettes des villes indisponibles :', repr(e)[:150], flush=True); return None
 RELIEF = None
 TJ = (None, None)   # Min. et Max. du jour : (date, extrêmes des heures d'aujourd'hui antérieures à cette prévision), voir jour_passe.py
+ACCORD_ALT = 500.   # m : altitude à partir de laquelle la règle ci-dessous s'applique (étudiée aux stations de 500 à 2 900 m)
+ACCORD_ISO = ((-300., -100., 0., 100., 200., 300., 400., 500., 700., 1000.), (-1.7, -.5, 0., .45, .9, 1.55, 2.15, 2.65, 3.8, 5.35))   # (iso 0 − lieu en m, °C mesurés)
+def accord_iso(T, Z0, TP, pas, alt):
+    """Jours, quand il pleut ou neige en montagne : température rapprochée de moitié de celle qu'on mesure d'habitude sous cet iso 0 (Raph, 30/12 : Col de
+    Porte, samedi 2 janvier, 0° à 10 h sous un iso 0 à 1 700 m). La température vient de l'air à 2 m de modèles au relief lissé, l'iso 0 de l'air libre :
+    les deux peuvent se contredire. Étude du 30/12 (47 dates de l'hiver 2026 et de l'automne, 161 stations de montagne, +18 à +96 h, IFS, GFS et ICON-EU) :
+    en moyenne ils sont d'accord ; quand la température est au moins 0,8° trop froide (ou trop douce) pour l'iso 0, la mesure tombe à mi-chemin. Écart
+    moyen à la mesure : 1 200-1 600 m, 0,62 -> 0,56° (cols, stations) et 0,76 -> 0,64° (villages) ; 1 600 m et plus, 0,70 -> 0,58° et 0,99 -> 0,82°.
+    T (°C), Z0 (iso 0, m), TP (cumul, mm) : points x pas ; pas (h) ; alt (m, points). Part de 50 % quand il tombe au moins 0,2 mm/h sur le pas qui finit
+    ou qui commence, iso 0 de 100 m sous le lieu à 500 m au-dessus ; nulle à 200 m dessous et à 800 m dessus. Renvoie T corrigée. ACCORD_ISO0=0 : coupé."""
+    T, Z0, TP, alt = np.asarray(T, 'f4'), np.asarray(Z0, 'f4'), np.asarray(TP, 'f4'), np.asarray(alt, 'f4').reshape(-1, 1)
+    r = np.zeros_like(T); q = np.maximum(np.nan_to_num(np.diff(TP, axis=1)), 0) / np.maximum(np.diff(np.asarray(pas, 'f4')), 1)[None]
+    r[:, 1:] = q; r[:, :-1] = np.maximum(r[:, :-1], q); d = Z0 - alt
+    with np.errstate(invalid='ignore'):
+        p = .5 * np.clip(r / .2, 0, 1) * np.clip((d + 200) / 100, 0, 1) * np.clip((800 - d) / 300, 0, 1); p = np.where(np.isfinite(d) & (alt >= ACCORD_ALT), p, 0.)
+        return (T + p * (np.interp(np.nan_to_num(d), *ACCORD_ISO) - T)).astype('f4')
 def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
     t0 = time.time(); nC = len(CO)
     for dos, a, b, L in [('c', nV, nV + nC, CO), ('s', nV + nC, nV + nC + len(SO), SO)]:
@@ -613,6 +629,13 @@ def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
                         print('sommets, jours : air libre d\'IFS pour', int((wl.max(1) > 0).sum()), 'lieux sur', len(L), '; écart moyen', round(float(np.mean((J['t'] - avant)[wl > 0])) if (wl > 0).any() else 0., 2), '°C',
                               '; La Scia', [round(float(x), 1) for x in (J['t'] - avant)[[i for i, p in enumerate(L) if p[0] == 'La Scia'][:1]].ravel()[::6]] if any(p[0] == 'La Scia' for p in L) else '', flush=True)
                     except Exception as e: print('sommets : air libre non pris en compte :', repr(e)[:150], flush=True)
+        if J and J2 and os.environ.get('ACCORD_ISO0', '1') != '0':   # température et iso 0 d'accord en montagne quand il pleut ou neige (voir accord_iso)
+            try:
+                alt_ = np.array([(x[6] if len(x) > 6 and x[6] is not None else np.nan) if dos == 'c' else x[2] or np.nan for x in L], 'f4'); av_ = J['t']; J['t'] = accord_iso(av_, J2['z0'], J['tp'], jours['pas'], alt_)
+                D_ = J['t'] - av_; m_ = np.abs(D_) >= .05; i_ = [i for i, x in enumerate(L) if x[0] in ('Col de Porte', 'La Scia', 'Saint-Pierre-de-Chartreuse', 'Val Thorens')]
+                print(f'température et iso 0 accordés ({dos}) : {int(m_.sum())} pas x lieux sur {m_.size}, écart moyen {np.abs(D_[m_]).mean() if m_.any() else 0:.2f} °C, max {np.abs(D_).max():.1f}, moyenne {D_[m_].mean() if m_.any() else 0:+.2f}', flush=True)
+                for i in i_: print('  ', L[i][0], int(alt_[i]), 'm :', ' '.join(f'+{s_}h {a_:.1f}>{b_:.1f}({int(z_)})' for s_, a_, b_, z_ in zip(jours['pas'], av_[i], J['t'][i], np.nan_to_num(J2['z0'][i])) if abs(a_ - b_) >= .05), flush=True)
+            except Exception as e: print('température et iso 0 non accordés :', repr(e)[:150], flush=True)
         if J and J2 and jours.get('z0i') and run:   # cohérence température / iso 0 des jours affichés (après AROME), iso 0 mélangé contre IFS seul : dans le journal
             try:
                 RA = dt.datetime.fromisoformat(run.replace('Z', '+00:00')) + dt.timedelta(hours=NH); RJ = dt.datetime.fromisoformat(jours['run'].replace('Z', '+00:00'))
