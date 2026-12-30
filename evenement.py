@@ -60,6 +60,20 @@ def grille(la, lo, G):
     return np.clip(np.concatenate(out), 0, 255).astype('u1')
 
 
+PD = 4   # pas de la grille des directions : 4 fois plus lâche que celle des rafales
+def directions(la, lo, U, V):
+    """Sens du vent (vers où il va : est, nord ; moyenne des 12 communes les plus proches, prolongée en mer et chez les voisins) -> n x h/4 x l/4 x 2, octets centrés sur 128"""
+    from scipy.spatial import cKDTree
+    from scipy.ndimage import gaussian_filter
+    w, h = GL // PD, GH // PD; x = LON[0] + (np.arange(w) + .5) * (LON[1] - LON[0]) / w; y = MY(LAT[1]) - (np.arange(h) + .5) * (MY(LAT[1]) - MY(LAT[0])) / h
+    lat = np.degrees(2 * np.arctan(np.exp(np.radians(y))) - math.pi / 2); X, Y = np.meshgrid(x, lat); c = math.cos(math.radians(46.5)) * 111.2
+    i = cKDTree(np.c_[lo * c, la * 111.2]).query(np.c_[X.ravel() * c, Y.ravel() * 111.2], k=12)[1]; out = np.zeros((U.shape[1], h, w, 2), 'u1')
+    for k in range(U.shape[1]):
+        a, b = (gaussian_filter(Z[:, k][i].mean(1).reshape(h, w), 1.5, mode='nearest') for Z in (U, V)); n = np.maximum(np.hypot(a, b), 1e-6)
+        out[k, ..., 0], out[k, ..., 1] = np.round(128 + 127 * a / n), np.round(128 + 127 * b / n)
+    return out
+
+
 def calcule(sortie='sortie', site='site', prec='precedent', now=None):
     E = json.load(open(f'{site}/evenement.json')); now = now or dt.datetime.now(dt.timezone.utc)
     if not E.get('id') or not D(E['actif'][0]) <= now <= D(E['actif'][1]): print('épisode : aucun en cours', flush=True); return None
@@ -71,25 +85,33 @@ def calcule(sortie='sortie', site='site', prec='precedent', now=None):
     try:
         for v in json.load(open('villes.json')): VC[v['id']] = v
     except Exception: pass
-    n, G = len(CO), np.zeros((len(CO), len(C)), 'u1'); vu = np.zeros(n, bool); JG = (P.get('jours') or {}).get('g')
+    n, G = len(CO), np.zeros((len(CO), len(C)), 'u1'); DI = np.zeros((len(CO), len(C)), 'f4'); vu = np.zeros(n, bool); JG = (P.get('jours') or {}).get('g')
+    # direction du vent (d'où il vient) des mêmes créneaux : colonne « a » heure par heure, ou celle du mélange des jours
+    K = P['communes']; NH = P['heures']; nj, nt = len((P.get('jours') or {}).get('pas') or []), len((P.get('tend') or {}).get('pas') or []); cd = []
+    try:
+        oj = len(K['cles']) * NH + len(K['jcles']) * nj + len(K['tcles']) * nt + len(K['cles2']) * NH
+        cd = [(K['cles'].index('a') * NH + c[4]) if c[3] == 'h' else (oj + K['jcles2'].index('a') * nj + c[4]) for c in C]
+    except Exception as e: print('épisode : directions du vent absentes :', repr(e)[:120], flush=True)
     for d, ix in par.items():
         f = f'{sortie}/c/{d}.webp'
         if not os.path.exists(f): continue
         im = np.asarray(Image.open(f).convert('RGB'))[:, :, 0]
         if im.shape[0] != len(ix) + 1: print('épisode : fichier', d, 'inattendu', im.shape, flush=True); continue
         G[ix] = im[:len(ix), [c[2] for c in C]]; vu[ix] = True
+        if cd: DI[ix] = im[:len(ix), cd] / 255. * 2 * np.pi
     for i, c in enumerate(CO):   # grandes villes : la série de leur page
         s = TP.slug(c[0]); k = VI.get(s); v = VC.get(s)
         if k is None or v is None or abs(v['la'] - c[3]) >= .15 or abs(v['lo'] - c[4]) >= .2: continue
         for q, (a, b, _, m, r) in enumerate(C):
             x = P['villes'][k]['g'][r] if m == 'h' else JG[k][r] if JG and k < len(JG) else None
             if x is not None: G[i, q] = min(255, int(round(x)))
-    T = [(a, b) for a, b, *_ in C]
+    T = [(a, b) for a, b, *_ in C]; DV = directions(np.array([c[3] for c in CO])[vu], np.array([c[4] for c in CO])[vu], -np.sin(DI[vu]), -np.cos(DI[vu])) if vu.any() and C else np.zeros((0, GH // PD, GL // PD, 2), 'u1')
     # créneaux passés, repris de la publication précédente
     try:
         Z = np.load(f'{prec}/evt/etat.npz')
         if str(Z['id']) == E['id'] and Z['G'].shape[0] == n:
             lim = min([a for a, _ in T] or [d1]); av = [q for q, b in enumerate(Z['b']) if D(str(b)) <= lim]
+            if av: DV = np.concatenate([Z['DV'][av] if 'DV' in Z and len(Z['DV']) == len(Z['b']) else np.repeat(DV[:1], len(av), 0), DV])
             if av: G = np.concatenate([Z['G'][:, av], G], 1); T = [(D(str(Z['a'][q])), D(str(Z['b'][q]))) for q in av] + T; print(f'épisode : {len(av)} créneaux passés gardés', flush=True)
     except FileNotFoundError: pass
     except Exception as e: print('épisode : créneaux passés illisibles :', repr(e)[:120], flush=True)
@@ -126,12 +148,15 @@ def calcule(sortie='sortie', site='site', prec='precedent', now=None):
     gv = [i for i in np.argsort(-pop, kind='stable')[:160] if vu[i]]
     ev = f'{sortie}/evt'; os.makedirs(ev, exist_ok=True)
     Image.fromarray(np.repeat(grille(la[vu], lo[vu], G[vu])[..., None], 3, 2)).save(f'{ev}/g.webp', 'WEBP', lossless=True, quality=100, method=5)
+    Image.fromarray(np.dstack([DV.reshape(-1, GL // PD, 2), np.full((len(DV) * (GH // PD), GL // PD, 1), 128, 'u1')])).save(f'{ev}/d.webp', 'WEBP', lossless=True, quality=100, method=5)
     o = dict(id=E['id'], nom=E['nom'], jour=E['jour'], maj=iso(now), run=P['run'], jrun=(P.get('jours') or {}).get('run'), collecte=P.get('collecte'), four=four,
-             t=[[iso(a), iso(b)] for a, b in T], grille=dict(f='g.webp', w=GL, h=GH, lon=LON, lat=LAT), seuils=TP.SEUIL, communes=int(vu.sum()), conc=int(len(conc)),
+             t=[[iso(a), iso(b)] for a, b in T], grille=dict(f='g.webp', w=GL, h=GH, lon=LON, lat=LAT, df='d.webp', dw=GL // PD, dh=GH // PD), seuils=TP.SEUIL, communes=int(vu.sum()), conc=int(len(conc)),
              fr=dict(p2=plage(((G >= S[:, None]) & vu[:, None]).sum(0), .6), n=[int(((G[:, k] >= S) & vu).sum()) for k in range(len(T))], max=[int(x) for x in G.max(0)]), deps=deps, regs=regs, lieux=[lieu(i) for i in tri], villes=[lieu(i) + [int(pop[i])] for i in gv])
     json.dump(o, open(f'{ev}/jour.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+    # bandeau du site : départements touchés (au moins une commune sur dix en vent fort, les mêmes que la liste de la page), rafale maximale et heures les plus fortes
+    json.dump(dict(id=E['id'], maj=iso(now), d={d: [x['max'], iso(T[x['p2'][0]][0]), iso(T[x['p2'][1]][1])] for d, x in deps.items() if x['n'] >= .1 * x['tot']}), open(f'{ev}/bandeau.json', 'w'), separators=(',', ':'))
     json.dump({d: [b64(mx[ix]), b64(qm[ix]), b64(lo_[ix]), b64(hi_[ix])] for d, ix in par.items()}, open(f'{ev}/v.json', 'w'), separators=(',', ':'))
-    np.savez_compressed(f'{ev}/etat.npz', id=E['id'], G=G, a=[iso(a) for a, _ in T], b=[iso(b) for _, b in T], lo=lo_, hi=hi_, four=four)
+    np.savez_compressed(f'{ev}/etat.npz', id=E['id'], G=G, a=[iso(a) for a, _ in T], b=[iso(b) for _, b in T], lo=lo_, hi=hi_, four=four, DV=DV)
     print(f"épisode {E['id']} : {len(T)} créneaux, {len(conc)} communes au seuil, {sum(x['n'] >= .3 * x['tot'] for x in deps.values())} départements touchés, max {mx.max()} km/h" + ('' if four else ', sans fourchette'), flush=True)
     return o
 

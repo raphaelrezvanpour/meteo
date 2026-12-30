@@ -3591,8 +3591,14 @@ const evtIci = c => { try { if (!c || c.la == null) return null; const S = serie
   while (p > 0 && serieE[p - 1][2] >= lim) p--; while (q < serieE.length - 1 && serieE[q + 1][2] >= lim) q++;   // heures les plus fortes : celles qui se suivent autour du maximum, à 93 % au moins (30/12, Raph : « pourquoi 8 h – 9 h ? », on lisait la durée de la tempête)
   return { p0: serieE[p][0], p1: serieE[q][0] + serieE[q][1] * 36e5, m: b[2], t: b[0], d: b[1], s: TP_SEUIL[tpTypeLieu(c) || tpType(DEP(c), zde(c), false)], serie: serieE }; } catch (e) { return null; } };
 const evtQuand = (t, d) => { const a = paris(t), b = paris(t + d * 36e5), n = Date.now(), j = a.k === paris(n).k ? 'aujourd’hui' : a.k === paris(n + 864e5).k ? 'demain' : a.j, h = x => x === 0 ? 'minuit' : x + NB + 'h'; return [j, a.h === 0 ? `minuit à ${h(b.h)}` : `${a.h} à ${h(b.h)}`]; };
+// départements touchés (d/evt/bandeau.json : rafale maximale, début et fin des heures les plus fortes) : le bandeau s'y affiche même dans une commune sous son seuil (30/12, Raph) ;
+// gardé dans l'appareil pour que le bandeau soit là dès l'ouverture suivante
+let EVTD = null; if (evtOn()) { const g = mem('evt-bd', null); if (g && g.id === TEV.id) EVTD = g;
+  setTimeout(() => fetch((window.DATA_BASE || '') + 'd/evt/bandeau.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => { if (j && j.id === TEV.id && j.d) { EVTD = j; keep('evt-bd', j); dispatchEvent(new Event('emb-page')); } }).catch(() => {}), 0); }
 const evtBandeau = (c, gen) => { if (!evtOn()) return null; if (gen) return { titre: `Tempête ${TEV.nom}, ${paris(TEV.midi).k === paris(Date.now()).k ? 'aujourd’hui' : paris(TEV.midi).j}`, sous: 'Où et à quelle heure ça va souffler' };
-  if (!evtFr(c)) return null; const x = evtIci(c), v = tpVigi(DEP(c)), vg = v && Date.parse(v[3]) > TEV.deb && Date.parse(v[2]) < TEV.fin; if (!x || !LITT || (x.m < x.s && !vg)) return null; const qd = evtQuand(x.p0, (x.p1 - x.p0) / 36e5);
+  if (!evtFr(c)) return null; const x = evtIci(c), v = tpVigi(DEP(c)), vg = v && Date.parse(v[3]) > TEV.deb && Date.parse(v[2]) < TEV.fin; if (!LITT) return null; const dt = EVTD && EVTD.d[DEP(c)];
+  if (!x || (x.m < x.s && !vg)) { if (!dt) return null; const a = Date.parse(dt[1]), qd = evtQuand(a, (Date.parse(dt[2]) - a) / 36e5); return { titre: `Tempête ${TEV.nom}, ${qd[0]}`, sous: `De ${qd[1]}${NB}: ${dt[0]}${NB}km/h ${enDep(DEPN[DEP(c)] || '')}` }; }
+  const qd = evtQuand(x.p0, (x.p1 - x.p0) / 36e5);
   return { titre: `Tempête ${TEV.nom}, ${qd[0]}`, sous: `De ${qd[1]}${NB}: ${x.m}${NB}km/h ${('à ' + c.n).replace(/^à Les /, 'aux ').replace(/^à Le /, 'au ')}`, col: vg ? VCOL[v[1]] : TP_COL[Math.max(1, tpNiv(x.m, x.s))] }; };
 // ligne du lieu dans d/evt/v.json (même rang que dans c/<dép>.webp), avec sa série
 const evtLieu = async id => { const v = V.find(x => x.id === id); if (!v) return {}; if (!LITT) await LITTP; const i = evtIci(v), o = { i, seuil: i && i.s }; if (v.com && v.com.k === 's') return o;
