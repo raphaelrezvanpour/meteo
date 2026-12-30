@@ -111,12 +111,13 @@
     let F = null; const v = r && VC && r.dep && VC[r.dep]; if (v && r.row != null) { const [m, q, lo, hi] = v.map(s => s.length ? b64(s)[r.row] : null); F = { m, s: J.t[q], lo, hi }; }
     if (!F && r && r.i) F = { m: r.i.m, s: [r.i.t, r.i.t + r.i.d * H] };
     const s = r && r.seuil || 80, fort = F && F.m >= s, passe = F && F.s && F.s[1] < Date.now(), S = r && r.i ? r.i.serie.filter(x => x[0] >= V.deb && x[0] < V.fin) : [], mx = Math.max(60, ...S.map(x => x[2]));
+    const barres = []; if (S.length < 14) S.forEach(x => barres.push([x[0], x[2]])); else S.forEach(x => { const b = barres[barres.length - 1]; if (b && x[1] < 3 && x[0] - b[0] < 3 * H) b[1] = Math.max(b[1], x[2]); else barres.push([x[0], x[2]]); });   // au-delà de 14 heures : barres de 3 h
     return html`<section class="te-b" style="--o:2"><h2>Et chez toi${NB}?</h2><${Cherche} pick=${setLieu}/>
       ${lieu && F && html`<div class=${'te-v' + (fort ? '' : ' te-ok')}><h3>${lieu.nom}</h3><p class="te-gv"><b>${F.m}${NB}km/h</b><span class="te-mu">rafale la plus forte prévue</span></p>
         <p class="te-pq">${E.MAJ(jourL(F.s[0]).replace(/^(\S+).*/, '$1'))} ${J1(paris(F.s[0]).d)} ${paris(F.s[0]).m}, ${iv(F.s).replace(/^\S+ entre/, 'entre')}${passe ? ' (passé)' : ''}</p>
         ${J.four && F.hi && F.hi > F.lo + 4 ? html`<p class="te-mu">Selon les modèles, de ${F.lo} à ${F.hi}${NB}km/h.</p>` : ''}
         <p class="te-mu">${fort ? `Au-dessus du seuil de vent fort ici (${s}${NB}km/h) : des branches et des objets peuvent s’envoler.` : `Sous le seuil de vent fort ici (${s}${NB}km/h).`}</p>
-        ${S.length > 3 && html`<div class="te-hh" aria-hidden="true">${S.filter((_, i) => S.length < 14 || i % 3 === 0).map((x, i, L) => { const G3 = S.length < 14 ? x[2] : Math.max(...S.slice(i * 3, i * 3 + 3).map(y => y[2])), p = paris(x[0]); return html`<div class=${G3 === F.m ? 'on' : ''}>${G3}<i style=${`height:${Math.max(3, G3 / mx * 52)}px;background:${coul(G3, PALM)}`}/>${p.h}${NB}h</div>`; })}</div>`}
+        ${S.length > 3 && html`<div class="te-hh" aria-hidden="true">${barres.map(([t, v]) => { const h = paris(t).h; return html`<div class=${v === F.m ? 'on' : ''}>${v}<i style=${`height:${Math.max(3, v / mx * 52)}px;background:${coul(v, PALM)}`}/>${h}${NB}h</div>`; })}</div>`}
         <div class="te-ln"><a href=${'#ville-' + lieu.id}>Heure par heure ›</a><a href="#alertes">Me prévenir ›</a></div></div>`}
       ${lieu && !F && html`<p class="te-mu" style="margin-top:12px">${r ? `Pas de prévision de rafales pour ${lieu.nom} sur cette page.` : 'Chargement…'}</p>`}
       ${!lieu && html`<p class="te-mu" style="margin-top:10px">Tu verras la rafale la plus forte prévue chez toi, avec le jour et l’heure.</p>`}</section>`; }
