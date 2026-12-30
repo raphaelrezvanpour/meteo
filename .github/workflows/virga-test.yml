@@ -1,0 +1,38 @@
+name: Virga (test invisible)
+# Règle « pluie en altitude » (outils/virga.py) : note toutes les 30 min les relevés et le radar, pour compter ses erreurs. Rien n'est publié sur le site.
+# Lit la branche radar, n'écrit que sur la branche virga-test. S'arrête tout seul après le 10 janvier 2027.
+on:
+  schedule:
+    - cron: '4,34 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: virga-test
+  cancel-in-progress: false
+jobs:
+  releve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - id: date
+        run: if [ "$(date -u +%Y%m%d)" -le 20270110 ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "test terminé"; fi
+      - if: steps.date.outputs.ok
+        uses: actions/checkout@v4
+      - if: steps.date.outputs.ok
+        uses: actions/checkout@v4
+        with: { ref: radar, path: _radar }
+      - if: steps.date.outputs.ok
+        uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - if: steps.date.outputs.ok
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pip install -q numpy pillow
+          U="https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY"
+          git clone -q --depth 1 --branch virga-test "$U" _virga 2>/dev/null || { git init -q -b virga-test _virga; git -C _virga remote add origin "$U"; }
+          python outils/virga_test.py releve _radar _virga
+          python outils/virga_test.py bilan _virga | tee _virga/bilan.txt | tail -40
+          cd _virga; git config user.name virga-test; git config user.email virga-test@users.noreply.github.com
+          git add -A; git diff --cached --quiet || { git commit -qm "Relevé $(date -u +%Y-%m-%dT%H:%MZ)"; git push -q origin virga-test; }
