@@ -312,6 +312,11 @@ def releves(o, fobs, fst):
         if db and D(db) > a + dt.timedelta(minutes=20): jr['debut_raf'] = db[:16] + 'Z'   # suivi commencé après minuit (premier jour) : la carte le dit
         if raf6 or hier: jr['fin_raf'] = fin
     nfx = sum(x is not None for x in fx)
+    try:   # épisode suivi (page /tempete-eric) : rafales de chaque station gardées heure par heure (stations françaises de métropole)
+        import evenement_obs
+        if avec6 or hier: evenement_obs.suit(o['t'], {k: [St[k][0], St[k][1], St[k][2], St[k][3], v6(k, 10), None if hier else fx[i]] for i, k in enumerate(K) if ':' not in k and St[k][1] > 41},
+                                     os.environ.get('RADAR_DIR', 'radar'), os.path.join(ICI, '..', 'site', 'evenement.json'), paris)
+    except Exception as e: print('épisode : relevés non gardés :', repr(e)[:200], flush=True)
     # 6e valeur de st (stations étrangères seulement) : préfixe du service (« ch », « be », « lu ») ; c.q : heure du relevé de ces stations (null = celle de t)
     obsc = {'st': [St[k] + [p] + ([k.split(':')[0]] if ':' in k else []) for k, p in zip(K, prio)], 'id': K, 'th': HS[-1][:16] + 'Z' if HS else None, 'tv': tv[:16] + 'Z' if tv else None, 'jour': jr,
             'c': {'t': t_now, 'tn': tn, 'tx': tx, 'ff': ff, 'dd': dd, 'fx': fx if nfx else None, 'dx': dx if nfx else None, 'rj': rj},

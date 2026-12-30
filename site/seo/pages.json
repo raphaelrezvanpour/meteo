@@ -7,7 +7,7 @@
   "locale": "fr_FR",
   "longueur_max_titre": 60,
   "regle_titres": "Pour un modèle qui a « titres_repli », prendre « titre » s'il fait au plus longueur_max_titre caractères une fois rempli, sinon le premier de « titres_repli » qui tient. Même règle pour « description » / « description_repli » avec 160 caractères. Champs vides ({altitude} absent) : utiliser les variantes « _sans_altitude ».",
-  "maj": "2026-12-25",
+  "maj": "2026-12-30",
   "note_maj": "Date (AAAA-MM-JJ) de la dernière modification réelle des textes de ce fichier : à changer avec les textes. Le serveur s'en sert pour les <lastmod> des plans du site (jamais l'heure de la prévision)."
  },
  "pages": {
@@ -76,6 +76,14 @@
    "description": "Coup de vent prévu ? Les rafales les plus fortes attendues d’ici 48 h dans les grandes villes, la vigilance Météo-France en cours et la carte du vent.",
    "h1": "Tempêtes et coups de vent",
    "intro": "Cette page dit d’abord s’il y a une tempête en vue : les rafales les plus fortes prévues d’ici 48 heures dans les grandes villes, et la vigilance de Météo-France en cours, département par département, avec sa carte. Un jour de tempête, l’accueil du site bascule d’ailleurs sur cette page. Plus bas, tu peux revoir une tempête passée, heure par heure, avec les prévisions de Météo-France et les fronts tracés par le calcul. En cas de vigilance orange ou rouge, seuls la vigilance officielle de Météo-France et les consignes des autorités font foi. Pour être prévenu à temps, active les alertes vent fort ou vigilance d’Embellie sur ton téléphone.",
+   "image": "/og/tempete.png"
+  },
+  "tempete-eric": {
+   "chemin": "/tempete-eric",
+   "titre": "Tempête Eric : carte, heures et rafales par commune",
+   "description": "Tempête Eric, vendredi 1er janvier 2027 : à quelle heure et avec quelle force ça va souffler dans ta commune, carte animée des rafales et vent mesuré.",
+   "h1": "Tempête Eric : où et quand ça va souffler",
+   "intro": "Cette page suit la tempête Eric, attendue en France le vendredi 1er janvier 2027. Elle donne la rafale la plus forte prévue dans chaque commune, avec le jour et l’heure, sur une carte animée et département par département. La prévision est refaite à chaque nouveau calcul des modèles (AROME, ARPEGE, ICON, IFS, GFS). Une seconde carte montre les rafales vraiment mesurées par les stations de Météo-France : celles du moment et les plus fortes déjà relevées. La vigilance officielle de Météo-France s’affiche dès sa publication ; seule cette vigilance et les consignes des autorités font foi.",
    "image": "/og/tempete.png"
   },
   "alertes": {
