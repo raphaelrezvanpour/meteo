@@ -4025,7 +4025,17 @@ function resume(S, c, k0) {
   if (ko != null) return [enc || sec, `Orages possibles ${MOM(ko, k0)}.`];
   const G = (S.g || []).slice(k0, k0 + 24), raf = Math.max(...G), kr = k0 + G.indexOf(raf);
   // vent fort (31/12) : le moment est dit s'il ne souffle pas encore (« et du vent fort demain après-midi »), et une seule valeur quand le plus fort de la tempête tombe au même moment
-  if (raf >= VF) { const qv = kr === k0 ? 'dans l’heure' : MOM(kr, k0), vite = G.slice(0, 3).some(g => g >= VF); let plus = '', rx = raf; try { const T = tempeteIci(c); if (T && T.niv > 0 && T.m >= raf + 5) { if (T.q === qv) rx = T.m; else plus = `, jusqu’à ${T.m}${NB}km/h ${T.q}`; } } catch (e) {} return [enc ? enc.replace(/\.$/, '') + `, et du vent fort${vite ? '' : ' ' + qv}.` : `Ça va souffler fort ${qv}.`, `Rafales jusqu’à ${rx}${NB}km/h${plus}.`]; }
+  if (raf >= VF) { const qv = kr === k0 ? 'dans l’heure' : MOM(kr, k0), vite = G.slice(0, 3).some(g => g >= VF); let plus = '', rx = raf, vl = null; try { const T = tempeteIci(c); if (T && T.niv > 0 && T.m >= raf + 5) { if (T.q === qv) rx = T.m; else { plus = `, jusqu’à ${T.m}${NB}km/h ${T.q}`; vl = [T.q, T.m]; } } } catch (e) {}
+    // le vent fort n'est que dans 6 h ou plus : ce qui tombe d'ici là se dit d'abord (31/12, Raph : « on attend un peu de neige et grésil » ce soir, la phrase ne parlait que du vent de demain)
+    const kw = k0 + G.findIndex(g => g >= VF); vl = vl || [qv, rx];
+    if (kw - k0 >= 6) { const gr = (a, e) => { for (let k = a; k < e; k++) if ((S.gs && S.gs[k]) || (S.gm && S.gm[k])) return true; return false; }, vt = `Vent fort ${vl[0].replace('après-midi', 'après-\u2060midi')}, jusqu’à ${vl[1]}${NB}km/h.`;
+      if (Q.cours) { if (Q.rad) pluVu(c, true, Q.cours.ty); const f = Q.cours.fin, x = enc.replace(/\.$/, ''); const ff = f != null && f < ms(kw), ef = ff ? Math.min(kw, Math.ceil((f - ms(0)) / 36e5)) : kw, pf = ff && paris(f);
+        let kn = -1; if (Q.cours.ty < 2) for (let k = k0 + 1; k < ef; k++) if ((S.r[k] || 0) >= .1 && typH(S, k) === 2 && ((S.r[k + 1] || 0) < .1 || typH(S, k + 1) === 2)) { kn = k; break; }   // la pluie passe à la neige avant la fin
+        return [x + (kn > 0 ? `, puis neige vers ${hTxt(kn)}` : ff ? `${/,|moment/.test(x) ? ',' : ''} jusque vers ${pf.h === 0 && !+hmn(f).replace(/\D/g, '') ? 'minuit' : Math.abs(f - ms(Math.round((f - ms(0)) / 36e5))) < 6e4 ? pf.h + NB + 'h' : hmn(f)}${pf.k !== now.k && pf.h >= 6 ? ' demain' : ''}` : '') + (!/grésil/.test(x) && gr(k0, ef) ? ', grésil possible' : '') + '.', vt]; }
+      if (!Q.dans && pr && pr.a < kw) { let t = dEpi(pr, k0); if (pr.ty === 1) { const y = []; for (let k = pr.a; k < pr.e; k++) if ((S.r[k] || 0) >= .1) y.push(typH(S, k)); if (y[0] === 0 && y[y.length - 1] === 2 && y.every((v, i) => !i || v >= y[i - 1])) t = t.replace('Pluie et neige mêlées', 'Pluie puis neige'); }
+        return [t + (gr(pr.a, Math.min(pr.e, N)) ? ', grésil possible.' : '.'), vt]; }
+      if (Q.dans) return [`${Q.dans.ty === 2 ? 'La neige arrive' : Q.dans.ty === 1 ? 'Pluie et neige arrivent' : 'La pluie arrive'}.`, vt]; }
+    return [enc ? enc.replace(/\.$/, '') + `, et du vent fort${vite ? '' : ' ' + qv}.` : `Ça va souffler fort ${qv}.`, `Rafales jusqu’à ${rx}${NB}km/h${plus}.`]; }
   // 2. ce qui tombe maintenant, ou dans l'heure (radar)
   if (Q.cours) { if (Q.rad) pluVu(c, true, Q.cours.ty); return [enc, acc()]; }
   if (Q.dans && Q.dans.ty !== 1 && vientPlu(S, c, k0) && vuNeige(S, c, k0) === (Q.dans.ty === 2)) Q.dans.re = true;
