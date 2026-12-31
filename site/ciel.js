@@ -1,5 +1,5 @@
 /* Embellie : « ciel vivant » du haut de page (port JS du générateur Python gen7/gen5).
-   window.CIELV = { html(kind, lum, {h}), picto(kind, lum), css(), kind(icon, cc), lum(now, lever, coucher) } */
+   window.CIELV = { html(kind, lum, {h}), picto(kind, lum, icône), css(), kind(icon, cc), lum(now, lever, coucher) } */
 (function () {
   'use strict';
   var W = 390, MH = 84, PMH = 100, AM = '#F2A21C';
@@ -555,7 +555,11 @@
     var sol = astre === 'soleil' ? '<circle cx="8" cy="8" r="3.6" fill="' + AM + '"/><g stroke="' + AM + '" stroke-width="1.5" stroke-linecap="round"><path d="M8 1.8v1.5M1.8 8h1.5M3.6 3.6l1 1M12.4 3.6l-1 1"/></g>' : '';
     return svg24(52, sol + NUAGE + (extra || ''));
   }
-  function picto(kind, lum) {
+  // grésil (31/12, Raph) : le nuage du haut montrait de la pluie à côté de « Grésil » ; grains seuls, ou une goutte et des grains (« grésil possible »)
+  function grain(ps) { return '<g fill="#fff">' + ps.map(function (q) { return '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="1.25"/>'; }).join('') + '</g>'; }
+  function picto(kind, lum, ic) {
+    if (kind === 'pluie' && ic === 'gresil') return svg24(50, NUAGE + grain([[7.8, 18], [12.2, 18], [16.6, 18], [10, 21.4], [14.4, 21.4]]));
+    if (kind === 'pluie' && ic === 'gresilp') return svg24(50, NUAGE + '<path d="M8.4 17.6l-1.2 3" stroke="#9CC8FF" stroke-width="1.9" stroke-linecap="round"/>' + grain([[12.4, 18], [17, 18], [14.7, 21.4]]));
     kind = okKind(kind); lum = okLum(lum);
     var astre = lum === 'nuit' ? 'lune' : 'soleil';
     switch (kind) {
@@ -685,7 +689,7 @@
       case 'nuitnuages': return 'eclaircies';
       case 'tresnuageux': case 'nuittresnuageux': return 'tres';
       case 'nuages': return 'couvert';
-      case 'pluie1': case 'pluie2': case 'pluie3': case 'bruine': case 'verglas': case 'bruinev': case 'gresil': return 'pluie';
+      case 'pluie1': case 'pluie2': case 'pluie3': case 'bruine': case 'verglas': case 'bruinev': case 'gresil': case 'gresilp': return 'pluie';
       case 'averse': case 'nuitpluie': return 'averses';
       case 'neige1': case 'neige': case 'neige3': return 'neige';
       case 'averseneige': case 'nuitneige': return 'averses_neige';
