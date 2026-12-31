@@ -30,13 +30,14 @@ def dernier():
     except Exception as e: print('radar dernière image : indisponible', repr(e)[:160], flush=True); return {}
 
 _IX = {}
-def index(f):
-    """Pour chaque pixel de la carte : ligne et colonne dans la grille radar (stéréographique polaire, 500 m)."""
-    w = f['where'].attrs; cle = (w['projdef'], int(w['xsize']))
+def index(f, lon=None, lat=None):
+    """Pour chaque pixel de la carte : ligne et colonne dans la grille radar (stéréographique polaire, 500 m). UL_lon, UL_lat = coin de la grille :
+    le centre de la case i est à (i + 0,5) x 500 m, d'où le -0,5 (sans lui, tout était décalé de 250 m)."""
+    lon, lat = LON if lon is None else lon, LAT if lat is None else lat; w = f['where'].attrs; cle = (w['projdef'], int(w['xsize']), len(lon))
     if cle not in _IX:
         tr = Transformer.from_proj('+proj=longlat +datum=WGS84', w['projdef'].decode(), always_xy=True); x0, y0 = tr.transform(w['UL_lon'], w['UL_lat'])
-        LO, LA = np.meshgrid(LON, LAT); X, Y = tr.transform(LO, LA)
-        _IX[cle] = (((y0 - Y) / w['yscale']).astype('f4'), ((X - x0) / w['xscale']).astype('f4'))
+        LO, LA = np.meshgrid(lon, lat); X, Y = tr.transform(LO, LA)
+        _IX[cle] = (((y0 - Y) / w['yscale'] - .5).astype('f4'), ((X - x0) / w['xscale'] - .5).astype('f4'))
     return _IX[cle]
 
 def image(b):
@@ -51,6 +52,17 @@ def image(b):
     a = np.vstack([np.round(Z * 63) * 4, np.zeros_like(Z)]).astype('uint8'); o = io.BytesIO(); Image.fromarray(a).convert('RGB').save(o, 'webp', lossless=True, quality=70, method=4)
     w = f['dataset1/what'].attrs; t = dt.datetime.strptime((w['enddate'] + w['endtime']).decode(), '%Y%m%d%H%M%S').replace(tzinfo=dt.timezone.utc)
     return t, o.getvalue(), float((x > .1).mean())
+
+WF, HF = 3750, 2344                                                                    # image fine : ~500 m par pixel, la finesse de la mosaïque
+def fine(b):
+    """Image fine pour le zoom (site/carte.js, finCharge) : même code des intensités que image(), à 500 m, sans aucun lissage. Un seul panneau.
+    -> (nom du fichier, octets). Nom par minute de l'heure (radar_fin_00 à _55) : douze fichiers réécrits d'une heure sur l'autre, rien à nettoyer."""
+    f = h5py.File(io.BytesIO(b)); d = f['dataset1/data1/data'][()].astype('f4'); q = dict(f['dataset1/data1/what'].attrs); k = WF / emprise.L
+    y = my(51.5) - (np.arange(HF) + .5) * (H / W * WF / HF) / k; la = np.degrees(2 * np.arctan(np.exp(np.radians(y))) - np.pi / 2); lo = -12.6 + (np.arange(WF) + .5) / k
+    mm = np.where(d >= q['undetect'], 0, d * q['gain'] + q['offset']) * 12; r, c = index(f, lo, la)
+    x = cv2.remap(mm, c, r, cv2.INTER_LINEAR, borderValue=0); x[x < .06] = 0; Z = np.clip(np.log(np.maximum(x, .01) / .06) / np.log(1000), 0, 1)
+    o = io.BytesIO(); Image.fromarray((np.round(Z * 63) * 4).astype('uint8')).convert('RGB').save(o, 'webp', lossless=True, quality=70, method=4)
+    w = f['dataset1/what'].attrs; return f"radar_fin_{(w['enddate'] + w['endtime']).decode()[10:12]}.webp", o.getvalue()
 
 Z2R = lambda Z: np.where(Z > 0, .06 * 1000 ** Z, 0.)                                  # niveau d'image (0-1) -> mm/h
 R2Z = lambda x: np.clip(np.log(np.maximum(x, .01) / .06) / np.log(1000), 0, 1) * (x >= .1)
