@@ -1,0 +1,20 @@
+name: Fonds de carte (essai, une fois)
+on:
+  push:
+    branches: [claude/carte-fonds]
+permissions:
+  contents: write
+jobs:
+  fonds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy pillow requests
+      - run: python fonds.py 2>&1 | tee journal.txt
+      - run: |
+          cp journal.txt sortie/ && cd sortie && git init -q -b r && git add -A
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "fonds bruts"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" r:claude/carte-fonds-resultat
