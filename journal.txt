@@ -1,0 +1,15 @@
+https://s3.amazonaws.com/elevation-tiles-prod/terr 9 (8960, 5632)
+relief 24 -5464.9023 4719.824
+https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3 9 (8960, 5632)
+https://gibs.earthdata.nasa.gov/wmts/epsg3857/best 8 (4608, 2816)
+https://gibs.earthdata.nasa.gov/wmts/epsg3857/best 8 (4608, 2816)
+https://s3.amazonaws.com/elevation-tiles-prod/terr 9 (8448, 5376)
+relief 22.5 -5284.3867 4719.824
+https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3 9 (8448, 5376)
+https://gibs.earthdata.nasa.gov/wmts/epsg3857/best 8 (4352, 2816)
+https://gibs.earthdata.nasa.gov/wmts/epsg3857/best 8 (4352, 2816)
+dep 96
+dep2 96
+pays 20
+riv 112
+riv2 list index out of range
