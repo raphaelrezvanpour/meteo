@@ -125,6 +125,8 @@ window.EMB_SCRIPTS=function(){var hors=location.origin!==new URL(BASE).origin,L=
 var L2=!a||/^(ville|jour|jours)-/.test(a)?['d/obs.json','d/plus.json','d/pluie1h.json','fetes.json','d/stmod.json','d/lpn.json','d/sat.json','d/pi/lpn.json','d/pearome.json']:[];
 L.forEach(function(f){P[f]=fetch(f,{cache:'no-cache'}).catch(function(){return null})});
 var lance=0;window.EMB_PRE_LANCE=function(){if(lance)return;lance=1;
+ /* nuages du haut de page (ciel.js, 6 à 18 ko chacun, selon l'heure) : demandés d'avance, le bon s'affiche avec le reste au lieu d'arriver après */
+ if(L2.length)try{var hc=document.documentElement.className,mo=/ch-n/.test(hc)?'nuit':/ch-u/.test(hc)?'aube':'jour';['eclaircies','passages','flou-tres','flou-voile'].forEach(function(k){(new Image).src='img/nuages-'+k+'-'+mo+'.webp'})}catch(e){}
  L2.forEach(function(f){if(!(f in P))P[f]=fetch(f,{cache:'no-cache',priority:'low'}).catch(function(){return null})});
  /* image satellite (nuages observés, attendue avant le premier affichage) : demandée dès que sat.json arrive, sans attendre app.js ; même adresse que satCharge (app.js), qui la reprend */
  if(P['d/sat.json'])P['d/sat.json'].then(function(r){if(r&&r.ok)return r.clone().json().then(function(j){if(!j||!j.t||!j.img||!Array.isArray(j.bbox)||j.bbox.length!==4)return;

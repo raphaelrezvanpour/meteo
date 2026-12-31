@@ -2881,7 +2881,9 @@ body.cielm .sx-ico,body.cield .sx-ico{color:#fff;filter:drop-shadow(0 1px 2px rg
 /* bouton doré, avec un reflet qui passe de temps en temps */
 .sx-b.sx-or{position:relative;overflow:hidden;gap:9px;background:linear-gradient(180deg,#FFD06A 0%,#F5B23A 100%);color:#13224A;box-shadow:0 10px 26px rgba(245,178,58,.35),inset 0 1px 0 rgba(255,255,255,.55);transition:transform .15s ease,box-shadow .15s ease}
 .sx-b.sx-or::after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:30%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-18deg);animation:sx-reflet 5.5s ease-in-out 1.2s infinite}
-@keyframes sx-reflet{0%{left:-40%}22%,100%{left:120%}}
+/* bloc hors de l'écran (classe posée par app.js) : animations en pause */
+.hv,.hv *,.hv::before,.hv::after,.hv *::before,.hv *::after{animation-play-state:paused!important}
+@keyframes sx-reflet{0%{transform:translateX(0) skewX(-18deg)}22%,100%{transform:translateX(534%) skewX(-18deg)}}
 .sx-b.sx-or:hover{transform:translateY(-1px);box-shadow:0 14px 30px rgba(245,178,58,.45),inset 0 1px 0 rgba(255,255,255,.55)}
 .sx-b.sx-or svg{flex:none}
 /* encart avant le pied de page */

@@ -19,3 +19,7 @@ Titres, descriptions, h1 et intros de chaque page d'Embellie, lus par le serveur
 - `articles.json` : la liste, dans l'ordre d'affichage (adresse, rubrique, titre, `onglet` = titre de l'onglet, 60 caractères au plus, `description` 160 au plus, `court` = phrase des cartes, photo et crédit, date, `mois` = mois où l'accueil le propose).
 - `articles/<adresse>.json` : le texte (`corps`) et les articles liés (`lies`). Format en tête de `site/pages/articles.js`.
 - Ajouter un article = une entrée dans la liste et son fichier : le site, le serveur et le plan du site le prennent seuls. Photo : une clé `art-…` dans `outils/photos.json`.
+
+## Fiches des communes (`com/<dép>.json`, `com/grandes.json`)
+
+Tirées de `communes.json` par `outils/fiches_communes.py` (à relancer quand il change ; `--verif` dit si elles sont à jour) : une page de commune lit celle de son département (~10 ko) au lieu de la liste entière (770 ko).
