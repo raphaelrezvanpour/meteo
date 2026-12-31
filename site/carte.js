@@ -128,7 +128,7 @@ vec3 nonMes(vec3 c, float cv, float terre){ float h = 1.-smoothstep(.5,1.3,abs(m
 vec3 palier(float t, float n){ float k = floor(t), f = t-k, e = max(fwidth(t),1e-4)*.8; vec3 c = pal((k+.5)/n);
   c = mix(c, pal((k+1.5)/n), .5*smoothstep(1.-e,1.,f)); return mix(c, pal((k-.5)/n), .5*(1.-smoothstep(0.,e,f))); }
 // jour ou nuit, point par point : hauteur réelle du soleil, la nuit avance d'est en ouest
-float jour(){ float lon = radians(-12.6+p.x*22.5), lat = 2.*atan(exp(radians(60.2789-p.y*14.0625)))-1.5708, ha = radians((sol.x-12.)*15.)+lon; float e = sin(lat)*sin(sol.y)+cos(lat)*cos(sol.y)*cos(ha); return smoothstep(-.15,.06,e); }
+float jour(){ float lon = radians(-12.6+p.x*EMPL), lat = 2.*atan(exp(radians(60.2789-p.y*EMPL*.625)))-1.5708, ha = radians((sol.x-12.)*15.)+lon; float e = sin(lat)*sin(sol.y)+cos(lat)*cos(sol.y)*cos(ha); return smoothstep(-.15,.06,e); }
 // nuages vus de l'espace : blancs, en volume (lumière du nord-ouest), bords cotonneux, voiles d'altitude fibreux ; translucides pour laisser deviner le sol
 float hc(vec2 q){ vec3 r = fract(q.xyx*.1031); r += dot(r, r.yzx+33.33); return fract((r.x+r.y)*r.z); }
 float vn(vec2 q){ vec2 i = floor(q), w = fract(q); w = w*w*(3.-2.*w); return mix(mix(hc(i),hc(i+vec2(1.,0.)),w.x), mix(hc(i+vec2(0.,1.)),hc(i+vec2(1.,1.)),w.x), w.y); }
@@ -308,7 +308,7 @@ function image(dir, h) { const id = dir + h, q = DB.im[id]; if (q) { q.vu = perf
   const L = Object.keys(DB.im).filter(k => DB.im[k].b), IM = IOS ? 4 : 14; if (L.length > IM) { L.sort((a, b) => DB.im[a].vu - DB.im[b].vu).slice(0, L.length - IM).forEach(k => { DB.im[k].b.close(); delete DB.im[k]; }); } return null; }
 // relevés des stations en carte : obsc.json puis ses images (relu à chaque demande s'il a plus de 10 min : un nouveau passage du radar l'a peut-être remplacé)
 function chargeObsC() { if (OBCP && !(OBC && Date.now() - OBC.lu > 6e5)) return OBCP; const av = OBCP; return OBCP = prendre('d/obsc.json', { cache: 'no-cache', est: 3e4, lire: jsonDe }).then(j => {
-    if (!j || !j.t) throw 'vide'; if (OBC && OBC.j.t === j.t && OBC.j.tv === j.tv) { OBC.lu = Date.now(); return OBC; } const q = x => encodeURIComponent(x || '');
+    if (!j || !j.t || !memeEmp(j)) throw 'vide'; if (OBC && OBC.j.t === j.t && OBC.j.tv === j.tv) { OBC.lu = Date.now(); return OBC; } const q = x => encodeURIComponent(x || '');
     return Promise.all([prendre('d/obsc_t.webp?' + q(j.t), { est: 2e5, lire: bmp }), j.tv ? prendre('d/obsc_v.webp?' + q(j.tv), { est: 3e5, lire: bmp }) : null]).then(([t, v]) => { OBC = { j, t, v, g: (OBC ? OBC.g : 0) + 1, lu: Date.now() }; OBCH = null; dit(); return OBC; }); })
   .catch(() => { OBCP = av && OBC ? av : null; return OBC; }); }
 const OBX = {};   // images en cours de chargement (aplats du mini et du maxi, à la demande)
@@ -369,6 +369,9 @@ const prepFlux = async b => { const n = Math.floor(b.height / 140); if (b.width 
   await lisseHermite(px, n, PANS, pause); x.putImageData(im, 0, 0); c.he = true; if (b.close) b.close(); return c; };
 const chargeFlux = () => DB.flx || (DB.flx = prendre('d/flux.webp' + VER, { lire: bmp }).then(b => prepFlux(b).catch(() => b)).then(b => { FLX = b; dit(); }, () => { DB.flx = null; }));   // champ de mouvement : lu à la première carte affichée (464 Ko), pas au démarrage
 // fonds réduits à 2048 x 1280 pour les aperçus sur téléphone (3 Mo -> 0,75 Mo ; une carte de 390 px de large n'affiche pas plus de détail) ; TER (relief des valeurs sous le doigt) reste le fond complet
+// emprise des cartes (24° au lieu de 22,5° : Corse entière, 31/12) : largeur en degrés écrite par la collecte (previsions.json « emp », lue par app.js, empPose) ;
+// fonds correspondants : terrain-24.webp, etc. Une couche (radar, satellite, AROME-PI, stations) faite avec une autre emprise est ignorée jusqu'à son prochain passage (memeEmp)
+const EMPL = () => window.EMB_EMP || 22.5, memeEmp = o => Math.abs((o && o.emp || 22.5) - EMPL()) < .01, fondEmp = n => EMPL() === 22.5 ? n : n.replace(/\.(\w+)$/, '-' + EMPL() + '.$1');
 const FMOB = { 'terrain.webp': 'terrain-m.webp', 'jour.jpg': 'jour-m.webp', 'lumieres.jpg': 'lumieres-m.webp' };
 // radar observé : chaque image (2 panneaux de 2250 x 1406, le 2e vide) est décodée recadrée sur le 1er panneau et réduite à 1500 px de large,
 // hors du fil principal (createImageBitmap) et en avance ; la carte en fait une texture dédiée puis libère l'image (fenêtre glissante, voir Carte.radar)
@@ -404,7 +407,7 @@ const TYC = {};
 // neige des stations superposée (maximum) à celle d'AROME-PI dans le shader (sfx). N'enlève jamais de neige. Images 750 x 469, vert = part de neige.
 let NEO = null, NEOP = null, NEOL = 0; const NEB = {};
 function chargeNeo() { if (NEOP || Date.now() - NEOL < 3e5) return; NEOL = Date.now();
-  NEOP = prendre('d/obsc_ne.json', { cache: 'no-cache', est: 600, lire: jsonDe }).then(j => { const h = j && Array.isArray(j.h) ? j.h.filter(x => Array.isArray(x) && Date.parse(x[0]) > 0).map(x => ({ t: Date.parse(x[0]), f: typeof x[1] === 'string' ? x[1] : null })).sort((a, b) => a.t - b.t) : [];
+  NEOP = prendre('d/obsc_ne.json', { cache: 'no-cache', est: 600, lire: jsonDe }).then(j => { const h = j && memeEmp(j) && Array.isArray(j.h) ? j.h.filter(x => Array.isArray(x) && Date.parse(x[0]) > 0).map(x => ({ t: Date.parse(x[0]), f: typeof x[1] === 'string' ? x[1] : null })).sort((a, b) => a.t - b.t) : [];
     const cle = h.map(x => x.t + (x.f || '')).join(','); if (NEO && NEO.cle === cle) return; NEO = h.length && h.some(x => x.f) ? { h, cle } : null; dit(); })
     .catch(() => {}).finally(() => { NEOP = null; }); }
 function neoBmp(x) { const k = x.f + '?' + x.t; if (NEB[k]) return NEB[k].b || null; const o = NEB[k] = { b: null };
@@ -449,7 +452,7 @@ const prepPi = async (fl, n) => { if (!fl || n < 1) return null; const T = 224 *
 const chargePi = () => { if (DB.pi && Date.now() - DB.piT < 6e5) return DB.pi; DB.piT = Date.now();
   return (DB.pi = prendre('d/pi.json', { cache: 'no-cache', lire: jsonDe }).catch(() => null).then(o => { const run = o && Date.parse(o.run), T = o && Array.isArray(o.t) ? o.t.map(Date.parse) : [], pas = (o && o.pas || 15) * 6e4;
     // absent, ancien (run de plus de 3 h) ou incomplet : on garde la prévision seule
-    if (!o || o.v !== 2 || !run || Date.now() - run > 108e5 || run - Date.now() >= 36e5 || T.length < 12 || !Array.isArray(o.i) || o.i.length !== T.length || o.i.some(f => typeof f !== 'string') || T.some((x, k) => !x || (k && x - T[k - 1] !== pas))) { if (PI) { PI = null; dit(); } return null; }
+    if (!o || !memeEmp(o) || o.v !== 2 || !run || Date.now() - run > 108e5 || run - Date.now() >= 36e5 || T.length < 12 || !Array.isArray(o.i) || o.i.length !== T.length || o.i.some(f => typeof f !== 'string') || T.some((x, k) => !x || (k && x - T[k - 1] !== pas))) { if (PI) { PI = null; dit(); } return null; }
     if (PI && PI.cle === o.run + o.fait) return PI;
     const fb = typeof o.fl === 'string' ? prendre('d/' + o.fl).catch(() => null) : Promise.resolve(null);
     return fb.then(b => fluxObs(b, T.length - 1)).then(fl => prepPi(fl, T.length - 1).catch(() => null).then(fp => [fl, fp])).then(([fl, fp]) => { for (const k in PDEC) { if (PDEC[k].b) PDEC[k].b.close(); delete PDEC[k]; } for (const k in PBLOB) delete PBLOB[k]; if (PI) for (const k in brut) if (k.startsWith('pi' + PI.g + '_')) delete brut[k];
@@ -462,7 +465,7 @@ class Carte {
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.mort = true; this.perdu = performance.now(); });
     cv.addEventListener('webglcontextrestored', () => { if (!this.fini) this.prepare(); }); this.prepare(); }
   prepare() { const cv = this.cv, g = this.g = this.g || cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' }); if (!g || g.isContextLost()) { this.mort = true; return; } this.gen++;
-    const s = (t, c) => { const x = g.createShader(t); g.shaderSource(x, c); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) console.error(g.getShaderInfoLog(x)); return x; }, p = this.p = g.createProgram(); g.attachShader(p, s(g.VERTEX_SHADER, VS)); g.attachShader(p, s(g.FRAGMENT_SHADER, FS)); g.linkProgram(p); g.useProgram(p);
+    const s = (t, c) => { const x = g.createShader(t); g.shaderSource(x, c.replace(/\bEMPL\b/g, EMPL().toFixed(4))); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) console.error(g.getShaderInfoLog(x)); return x; }, p = this.p = g.createProgram(); g.attachShader(p, s(g.VERTEX_SHADER, VS)); g.attachShader(p, s(g.FRAGMENT_SHADER, FS)); g.linkProgram(p); g.useProgram(p);
     g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); const a = g.getAttribLocation(p, 'a'); g.enableVertexAttribArray(a); g.vertexAttribPointer(a, 2, g.FLOAT, false, 0, 0); this.U = n => g.getUniformLocation(p, n); ['A', 'B', 'F', 'T', 'J', 'N', 'P', 'C', 'D', 'Q', 'TA', 'TB', 'PA', 'PB', 'FP', 'TY'].forEach((n, i) => g.uniform1i(this.U(n), i));
     // isTexture est un appel synchrone (le fil principal attend que la carte graphique ait fini l'image précédente) : on suit nous-mêmes les textures effacées
     // (textures d'un contexte précédent : jamais valides, gen)
@@ -474,7 +477,7 @@ class Carte {
   tex(b, mip, arr, w = 1) { const g = this.g, t = g.createTexture(); if (t) t._g = this.gen; g.activeTexture(g.TEXTURE15); g.bindTexture(g.TEXTURE_2D, t); if (b) { const un = mip === 'r' ? [g.R8, g.RED] : [g.RGBA8, g.RGBA]; g.texImage2D(g.TEXTURE_2D, 0, un[0], un[1], g.UNSIGNED_BYTE, b); } else g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, w, 1, 0, g.RGBA, g.UNSIGNED_BYTE, arr); const m = mip === true; if (m) g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, m ? g.LINEAR_MIPMAP_LINEAR : g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE); return t; }
   // petit écran : fond réduit (FMOB) ; s'il manque, le fond complet
   fond(nom0) { const nom = this.mob && FMOB[nom0] || nom0; if (this.tx[nom]) return this.tx[nom].t; let q = FOND[nom]; if (q && q.manque && Date.now() - q.manque > REPOS) q = null;
-    if (!q) { const o = q = FOND[nom] = {}; o.p = prendre('img/' + nom, { lire: bmp, est: nom === nom0 ? 4e5 : 1e5 }).then(b => { if (FOND[nom] !== o) return; o.b = b; if (nom0 === 'terrain.webp' && (nom === nom0 || !TER)) TER = b; dit(); }, () => { if (FOND[nom] !== o) return; if (nom !== nom0) { FMOB[nom0] = null; delete FOND[nom]; dit(); return; } o.manque = Date.now(); dit(); setTimeout(dit, REPOS + 100); }); }
+    if (!q) { const o = q = FOND[nom] = {}; o.p = prendre('img/' + fondEmp(nom), { lire: bmp, est: nom === nom0 ? 4e5 : 1e5 }).then(b => { if (FOND[nom] !== o) return; o.b = b; if (nom0 === 'terrain.webp' && (nom === nom0 || !TER)) TER = b; dit(); }, () => { if (FOND[nom] !== o) return; if (nom !== nom0) { FMOB[nom0] = null; delete FOND[nom]; dit(); return; } o.manque = Date.now(); dit(); setTimeout(dit, REPOS + 100); }); }
     if (!q.b) return null;
     // iPhone, iPad (22/12 : la carte Observé faisait recharger la page, mémoire) : tout fond plus grand que 2048 px (hypso.webp, qui n'a pas de version réduite) est réduit une fois pour toutes et l'original libéré
     if (IOS && q.b.width > 2048 && q.b.close) { const c = document.createElement('canvas'); c.width = 2048; c.height = Math.round(2048 * q.b.height / q.b.width); c.getContext('2d').drawImage(q.b, 0, 0, c.width, c.height); if (TER !== q.b) q.b.close(); q.b = c; }
@@ -696,7 +699,7 @@ let NOBG = 0; const chargeNuagesObs = (L, fl) => { const nL = (L || []).length; 
     const px = [], fil = async () => { for (let k; (k = px.length) < Bs.length;) { px[k] = null; px[k] = await canal(Bs[k]); } };   // 3 décodages en parallèle
     return Promise.all([fil(), IOS ? 0 : fil(), IOS ? 0 : fil(), vfl]).then(x => { NOB = { t: ok.map(f => Date.parse(f.t)), f: ok, dir, cle, px, W, H, fl: x[3] }; dit(); return NOB; }); });
   const o = DB.nob = { cle, p }; p.catch(() => null).then(r => { if (!r && DB.nob === o) DB.nob = null; }); return p.catch(() => null); };   // échec : rien de gardé, on réessaiera
-return { Carte, valeur, champ, progres, chargeObsC, obsc: () => OBC, obv: OBV, obsImg, valeurObs, champObs, orage, verglas, piPoids, piPret, prevVit, piVit, radarVit, pi: () => piActif(), chargePi, radar: () => RAD, sat: () => SAT, chargeSat, nobs: () => NOB, nobsChoix, radarPret, boucleRadar: q => { RBOU = q; }, chargeNuagesObs, surRadar: f => { RCB.push(f); if (RAD) f(); return () => { const i = RCB.indexOf(f); if (i >= 0) RCB.splice(i, 1); }; }, chargeRadar() { if (DB.radar) return DB.radar; suiviRadar(); const q = DB.radar = prendre('d/radar.json' + VER, { cache: 'no-cache', est: 4e6, lire: jsonDe, entetes: h => { DB.radarLM = h.get('last-modified') || h.get('etag'); } }).then(o => { if (!o || !o.t || !o.t.length) return;
+return { memeEmp, Carte, valeur, champ, progres, chargeObsC, obsc: () => OBC, obv: OBV, obsImg, valeurObs, champObs, orage, verglas, piPoids, piPret, prevVit, piVit, radarVit, pi: () => piActif(), chargePi, radar: () => RAD, sat: () => SAT, chargeSat, nobs: () => NOB, nobsChoix, radarPret, boucleRadar: q => { RBOU = q; }, chargeNuagesObs, surRadar: f => { RCB.push(f); if (RAD) f(); return () => { const i = RCB.indexOf(f); if (i >= 0) RCB.splice(i, 1); }; }, chargeRadar() { if (DB.radar) return DB.radar; suiviRadar(); const q = DB.radar = prendre('d/radar.json' + VER, { cache: 'no-cache', est: 4e6, lire: jsonDe, entetes: h => { DB.radarLM = h.get('last-modified') || h.get('etag'); } }).then(o => { if (!o || !o.t || !o.t.length) return;
       /* 22/12 (Raph) : radar limité aux 2 dernières heures (avant la dernière image observée) ; les images plus anciennes ne sont ni gardées ni décodées (mémoire, iPhone) */
       const dR = (() => { const tO = Date.parse(o.t[(o.obs || o.t.length) - 1]); let d = 0; while (d < o.t.length - 2 && Date.parse(o.t[d]) < tO - RHIST) d++; return d; })();
       if (dR) { o.t = o.t.slice(dR); o.i = o.i.slice(dR); if (o.obs) o.obs -= dR; }

@@ -19,6 +19,7 @@ Chaque étape est protégée : un échec est journalisé et n'empêche pas le re
 import datetime as dt, io, json, math, os, re, shutil, sys, threading, time
 from concurrent.futures import Future, ThreadPoolExecutor
 import numpy as np, requests, cv2
+import emprise
 from PIL import Image
 
 URL = 'https://view.eumetsat.int/geoserver'
@@ -26,7 +27,7 @@ D = sys.argv[1] if len(sys.argv) > 1 else os.environ.get('SAT_DIR', 'radar')
 for d_ in ('sat', 'satn'): os.makedirs(f'{D}/{d_}', exist_ok=True)
 BB = (-6., 41., 10.5, 51.6); PAS = .02; SW, SH = round((BB[2] - BB[0]) / PAS), round((BB[3] - BB[1]) / PAS)   # 825 x 530
 # emprise Mercator des cartes (collecte.py) : W=2250, H=1406, LON0=-12.6, K=W/22.5 px/degré, haut = my(51.5)
-W, H = 2250, 1406; K = W / 22.5; LON0 = -12.6; my = lambda la: math.degrees(math.log(math.tan(math.pi / 4 + math.radians(la) / 2)))
+W, H = 2250, 1406; K = W / emprise.L; LON0 = -12.6; my = lambda la: math.degrees(math.log(math.tan(math.pi / 4 + math.radians(la) / 2)))
 RT = 6378137.0; M = lambda d: RT * math.radians(d)
 BB3857 = (M(LON0), M(my(51.5) - H / K), M(LON0 + W / K), M(my(51.5))); FW, FH = 1500, 938
 BAS, HAUT = 2500, 6500         # sommet des nuages bas ; au-dessus de HAUT : nuages hauts (comptés à 60 % comme dans les cartes prévues)
@@ -188,8 +189,8 @@ def relief(g):
     k = (len(g.lat), len(g.lon), float(g.lat[0]), float(g.lon[0]))
     if k not in _REL:
         try:
-            e = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'relief_carte.npz'))['e'].astype('f4')
-            K = 2250 / 22.5; my = lambda la: np.degrees(np.log(np.tan(np.pi / 4 + np.radians(la) / 2)))
+            e = np.load(emprise.RELIEF)['e'].astype('f4')
+            K = 2250 / emprise.L; my = lambda la: np.degrees(np.log(np.tan(np.pi / 4 + np.radians(la) / 2)))
             r = np.clip(((my(51.5) - my(np.asarray(g.lat))) * K).astype(int), 0, e.shape[0] - 1); c = np.clip(((np.asarray(g.lon) + 12.6) * K).astype(int), 0, e.shape[1] - 1)
             _REL[k] = e[r[:, None], c[None, :]]
         except Exception as ex: log('relief', repr(ex)[:120]); _REL[k] = np.zeros((len(g.lat), len(g.lon)), 'f4')
@@ -495,7 +496,7 @@ def avance(tc, tr, dern):
     bt = {t: dn(BT[t]) for t in BT}; nuage = K > 0; Vc = V & np.isfinite(cv2.resize(BT[tcal], (gw, gh), interpolation=cv2.INTER_NEAREST))
     ts = surface(bt[tcal], Vc & ~nuage)
     z = lambda b: np.clip((ts - b + 2) / 70, 0, 1); F = flot(z(bt[tp]), z(bt[til]))     # 0 = surface attendue, 1 = 68 K plus froid
-    km = 22.5 / gw * 111.2 * math.cos(math.radians(46)); vit = np.hypot(F[..., 0], F[..., 1]) * km * 6
+    km = emprise.L / gw * 111.2 * math.cos(math.radians(46)); vit = np.hypot(F[..., 0], F[..., 1]) * km * 6
     info = dict(base=iso(tc), source=src, vitesse=round(float(np.median(vit[nuage & V])), 1) if (nuage & V).any() else None)
     tb = ec; K = estime_classes(K0, F, (tr - tb) / (10 * MIN))
     c2 = dict(nuage=K > 0, bas=K == 1, moyen=K == 2, haut=K == 3, valide=V); up = lambda x: cv2.resize(x.astype('f4'), (FW, FH), interpolation=cv2.INTER_LINEAR)
@@ -598,6 +599,7 @@ def main():
             if n.endswith('.tmp'): os.remove(f'{D}/{dos}/{n}')
     try: ancien = json.load(open(f'{D}/sat.json'))
     except Exception: ancien = {}
+    if ancien and not emprise.meme(ancien): log('emprise des cartes changée : tout est refait'); ancien = {}
     fin = lambda: T0 + LIMITE
     ex = ThreadPoolExecutor(6); exc = ThreadPoolExecutor(len(COUCHES))
     # 1. dernières dates disponibles (masque nuageux MSG, images MTG) ; retards de tous les produits utiles
@@ -685,7 +687,7 @@ def main():
     log('retards (min) :', ', '.join(f'{c} {v}' + (f' (France vue il y a ~{v - dec(c)})' if c != 'radar' else '') for c, v in sorted(ret.items(), key=lambda x: x[1])),
         '; absents :', ', '.join(c for c in COUCHES if c not in R) or 'aucun')
     if ra: log('écart nuages / radar :', f'masque {nu[-2]["t"] if len(nu) > 1 else "?"} -> estimé {ra[0]["t"]} = radar {iso(tr)}', ra[2])
-    o.update(frames=fr, nuages=nu, source='EUMETSAT (MSG/MTG), EUMETView', retards=ret, **inf, **({'nuages_fl': nfl} if nfl else {}))
+    o.update(emp=emprise.L, frames=fr, nuages=nu, source='EUMETSAT (MSG/MTG), EUMETView', retards=ret, **inf, **({'nuages_fl': nfl} if nfl else {}))
     json.dump(o, open(f'{D}/sat.json.tmp', 'w'), separators=(',', ':')); os.replace(f'{D}/sat.json.tmp', f'{D}/sat.json')
     for dos in ('sat', 'satn'):                                                   # fichiers en cours d'écriture abandonnés
         for n in os.listdir(f'{D}/{dos}'):

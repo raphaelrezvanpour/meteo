@@ -36,6 +36,7 @@ import base64, datetime as dt, glob, io, json, os, re, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np, requests, cv2
 from PIL import Image
+import emprise
 
 K_ = os.environ.get('METEOFRANCE_CLE', ''); HD = {'apikey': K_}
 API = 'https://public-api.meteofrance.fr/public/aromepi/1.0/wcs/MF-NWP-HIGHRES-AROMEPI-001-FRANCE-WCS'
@@ -46,7 +47,7 @@ NEIGE, PTYPE = 'TOTAL_SNOW_PRECIPITATION__GROUND_OR_WATER_SURFACE', 'PRECIPITATI
 ISO0, ISO15, TW2 = 'TPW_27315_HEIGHT__LEVEL_OF_ADIABATIC_CONDESATION', 'TPW_27465_HEIGHT__LEVEL_OF_ADIABATIC_CONDESATION', 'WETB_TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND'
 NTY = 6   # cartes « type de précipitation partout » gardées (une par run) pour le mode Observé (4 h d'historique radar)
 ECH = [900 * k for k in range(1, 25)]                                  # +15 min ... +6 h (secondes)
-W, H = 2250, 1406; K = W / 22.5; my = lambda la: np.degrees(np.log(np.tan(np.pi / 4 + np.radians(la) / 2)))
+W, H = 2250, 1406; K = W / emprise.L; my = lambda la: np.degrees(np.log(np.tan(np.pi / 4 + np.radians(la) / 2)))
 _y = my(51.5) - (np.arange(H) + .5) / K; LAT = np.degrees(2 * np.arctan(np.exp(np.radians(_y))) - np.pi / 2); LON = -12.6 + (np.arange(W) + .5) / K
 D = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith('-') else os.environ.get('RADAR_DIR', 'radar')
 CONTROLE = os.environ.get('PI_CONTROLE') == '1'
@@ -157,7 +158,7 @@ def fabrique(run, P0=None):
     with ThreadPoolExecutor(7) as ex: list(ex.map(cape, range(7)))
     TYP, VGH, GSH = {}, {}, {}
     try:   # type de précipitation partout (theta'w au niveau du terrain), une échéance par heure
-        Zc = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'relief_carte.npz'))['e'].astype('f4')
+        Zc = np.load(emprise.RELIEF)['e'].astype('f4')
         if Zc.shape != (H, len(LON)): raise RuntimeError(f'relief {Zc.shape} au lieu de {(H, len(LON))}')
         def typ(h):
             try: TYP[h] = type_partout(run, h * 3600, Zc)
@@ -202,7 +203,7 @@ def fabrique(run, P0=None):
     Zs = [z for z, _, _ in R]; S = np.array([s for _, s, _ in R]); T = [run + dt.timedelta(seconds=t) for t in ECH]
     print('AROME-PI', iso(run), ':', len(Zs), 'images en', round(time.time() - t0), 's ; pluie > 0,1 mm/h sur', round(100 * S[:, 0].mean(), 1),
           '% de la carte en moyenne, max', round(S[:, 1].max(), 1), 'mm/h ; risque d\'orage max', round(S[:, 2].max(), 2), flush=True)
-    o = dict(v=2, run=iso(run), fait=iso(dt.datetime.now(dt.timezone.utc)), pas=15, t=[iso(t) for t in T], i=[f'{pre}{t:%H%M}.webp' for t in T], **{'or': orage[0]}, ne=neig[0] == len(ECH))
+    o = dict(v=2, emp=emprise.L, run=iso(run), fait=iso(dt.datetime.now(dt.timezone.utc)), pas=15, t=[iso(t) for t in T], i=[f'{pre}{t:%H%M}.webp' for t in T], **{'or': orage[0]}, ne=neig[0] == len(ECH))
     try:
         t1 = time.time(); F = [flux2(Zs[k] * 1.4, Zs[k + 1] * 1.4) for k in range(len(Zs) - 1)]
         a = np.clip(np.round(np.vstack([np.hstack([f[..., 0], f[..., 1]]) for f in F]) + 128), 0, 255).astype('uint8')
@@ -300,6 +301,7 @@ def main():
     t0 = time.time()
     try: P = json.load(open(f'{D}/pi.json')); avant = dt.datetime.fromisoformat(P['run'].replace('Z', '+00:00'))
     except Exception: P, avant = None, None
+    if P and not emprise.meme(P): print('AROME-PI : emprise des cartes changée, on refait', flush=True); P, avant = None, None
     if os.environ.get('PI_FORCE') == '1': avant = None
     if avant and P and not all(os.path.exists(f'{D}/{f}') for f in P.get('i', [])): print('AROME-PI : fichiers du run précédent incomplets, on refait', flush=True); avant = None
     run = dernier_complet(avant)

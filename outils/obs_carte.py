@@ -27,12 +27,13 @@ Relief : outils/relief_carte.npz (le même que pour la pluie ou neige d'AROME-PI
 Ne fait jamais échouer le passage du radar."""
 import datetime as dt, gzip, io, csv, json, math, os, sys, time
 import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import emprise
 
 D = os.environ.get('RADAR_DIR', 'radar')
 ICI = os.path.dirname(os.path.abspath(__file__))
-LON0, DLON, LAT0 = -12.6, 22.5, 51.5
+LON0, DLON, LAT0 = emprise.LON0, emprise.L, emprise.LAT0
 my = lambda la: np.degrees(np.log(np.tan(np.pi / 4 + np.radians(la) / 2)))
-Y1, DY = float(my(LAT0)), 14.0625
+Y1, DY = float(my(LAT0)), emprise.DY
 GAMMA = -.0065                          # °C par mètre (atmosphère standard)
 # emprise des stations retenues : France et pays voisins couverts par la grille d'affichage (Belgique, Luxembourg, Suisse) ; les stations un peu à l'est du bord
 # de la carte (Grisons, jusqu'à 10,6° E) ne sont pas dessinées mais servent encore aux valeurs estimées près du bord
@@ -44,7 +45,7 @@ SV = dict(sh=15., sz=150., plein=20., zero=40.)   # vent : plus local
 
 def relief(w, h):
     from PIL import Image
-    e = np.load(os.path.join(ICI, 'relief_carte.npz'))['e'].astype('f4')
+    e = np.load(emprise.RELIEF)['e'].astype('f4')
     return np.asarray(Image.fromarray(e).resize((w, h), Image.BOX), 'f4')
 
 def grille(w, h):
@@ -410,7 +411,7 @@ def main():
     t0 = time.time(); fo = os.environ.get('OBS_FRAIS', f'{D}/obs.json')
     o = json.load(open(fo, encoding='utf-8'))
     img, ps, vt = temperature(o); ecrit_webp(f'{D}/obsc_t.webp', img); nt = len(ps)
-    res = {'t': o['t'], 'nt': nt, 'verif_t': [round(vt[0], 2), round(vt[1], 2)],
+    res = {'t': o['t'], 'emp': emprise.L, 'nt': nt, 'verif_t': [round(vt[0], 2), round(vt[1], 2)],
            'methode': 'moyenne des stations voisines pondérée par la distance (18 km) et l’écart d’altitude (120 m), −6,5 °C/km pour ramener chaque relevé à l’altitude du terrain'}
     try:   # neige vue par les stations (neige_obs) : obsc_ne.webp, seulement s'il y en a quelque part
         ne, nn = neige_obs(o)
@@ -423,11 +424,11 @@ def main():
         if ok:
             from PIL import Image
             Image.fromarray(ne).resize((750, 469), Image.BOX).save(f'{D}/{nom}', 'WEBP', lossless=True, quality=100, method=4)
-        try: H = json.load(open(f'{D}/obsc_ne.json', encoding='utf-8')).get('h') or []
+        try: H = json.load(open(f'{D}/obsc_ne.json', encoding='utf-8')); H = H.get('h') or [] if emprise.meme(H) else []
         except Exception: H = []
         H = [x for x in H if isinstance(x, list) and len(x) == 2 and x[0][:13] != o['t'][:13]] + [[o['t'], nom if ok else None]]
         tob = dt.datetime.fromisoformat(o['t'].replace('Z', '+00:00')); H = sorted(x for x in H if (tob - dt.datetime.fromisoformat(x[0].replace('Z', '+00:00'))).total_seconds() < 5.5 * 3600)[-6:]   # (pas t0 : chronomètre de main)
-        json.dump({'t': o['t'], 'ne': nn if ok else 0, 'h': H}, open(f'{D}/obsc_ne.json', 'w'), separators=(',', ':'))   # lu par site/carte.js (chargeNeo)
+        json.dump({'t': o['t'], 'emp': emprise.L, 'ne': nn if ok else 0, 'h': H}, open(f'{D}/obsc_ne.json', 'w'), separators=(',', ':'))   # lu par site/carte.js (chargeNeo)
     except Exception as e: print('neige des stations non calculée :', repr(e)[:200])
     fh, fst = os.environ.get('OBS_HORAIRE', 'obs/dernieres.json.gz'), os.environ.get('OBS_STATIONS', 'obs/stations.csv')
     if not os.path.exists(fst) and os.path.exists(f'{D}/stations.csv'): fst = f'{D}/stations.csv'   # copie gardée par obs_frais.py
