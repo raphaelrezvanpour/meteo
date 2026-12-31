@@ -1,0 +1,1247 @@
+{
+ "releve": "2026-12-31T22:20:39Z",
+ "sources": {
+  "meteociel": {
+   "38442008": {
+    "url": "https://www.meteociel.fr/previsions/13600/saint_pierre_de_chartreuse.htm",
+    "modele": "Prévision par défaut Météociel (GFS) — previsions : run GFS de 18Z (maj 22:57), pas 3 h ; tendances : run GFS de 12Z (maj 17:37), pas 6 h. Mini/maxi = extrêmes des pas horaires affichés ; pluie = somme des cumuls affichés.",
+    "jours": [
+     {
+      "date": "2026-12-31",
+      "tmin": 1,
+      "tmax": 1,
+      "pluie_mm": 3.6,
+      "pluie_txt": "22:00 3.6 mm",
+      "pluie_prob": null,
+      "rafale": 10,
+      "ciel": "Chute de neige modérée"
+     },
+     {
+      "date": "2027-01-01",
+      "tmin": -3,
+      "tmax": 2,
+      "pluie_mm": 11.6,
+      "pluie_txt": "01:00 3.2 mm ; 04:00 0.7 mm ; 07:00 -- ; 10:00 -- ; 13:00 0.3 mm ; 16:00 1.4 mm ; 19:00 4.9 mm ; 22:00 1.1 mm",
+      "pluie_prob": null,
+      "rafale": 45,
+      "ciel": "Couvert puis Pluie et neige mêlées faibles puis Pluie modérée"
+     },
+     {
+      "date": "2027-01-02",
+      "tmin": -1,
+      "tmax": 2,
+      "pluie_mm": 15.0,
+      "pluie_txt": "01:00 1.4 mm ; 04:00 2.7 mm ; 07:00 0.6 mm ; 10:00 1.7 mm ; 13:00 0.6 mm ; 16:00 0.8 mm ; 19:00 4.1 mm ; 22:00 3.1 mm",
+      "pluie_prob": null,
+      "rafale": 15,
+      "ciel": "Chute de neige faible puis Chute de neige modérée"
+     },
+     {
+      "date": "2027-01-03",
+      "tmin": -6,
+      "tmax": -1,
+      "pluie_mm": 17.8,
+      "pluie_txt": "01:00 1.7 mm ; 04:00 0.9 mm ; 07:00 5.8 mm ; 10:00 3.4 mm ; 13:00 3.7 mm ; 16:00 1.3 mm ; 19:00 0.7 mm ; 22:00 0.3 mm",
+      "pluie_prob": null,
+      "rafale": 15,
+      "ciel": "Chute de neige forte puis Chute de neige modérée puis Averses de neige faibles puis Chute de neige faible"
+     },
+     {
+      "date": "2027-01-04",
+      "tmin": -13,
+      "tmax": -3,
+      "pluie_mm": 1.2,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 -- ; 13:00 0.7 mm ; 19:00 0.5 mm",
+      "pluie_prob": null,
+      "rafale": 10,
+      "ciel": "Mitigé puis Chute de neige faible"
+     },
+     {
+      "date": "2027-01-05",
+      "tmin": -12,
+      "tmax": -2,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 10,
+      "ciel": "Peu nuageux puis Mitigé"
+     },
+     {
+      "date": "2027-01-06",
+      "tmin": -7,
+      "tmax": 3,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 5,
+      "ciel": "Peu nuageux puis Mitigé"
+     },
+     {
+      "date": "2027-01-07",
+      "tmin": -3,
+      "tmax": 4,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 5,
+      "ciel": "Peu nuageux puis Ciel clair puis Couvert"
+     }
+    ]
+   },
+   "38185012": {
+    "url": "https://www.meteociel.fr/previsions/13358/grenoble.htm",
+    "modele": "Prévision par défaut Météociel (GFS) — previsions : run GFS de 18Z (maj 22:57), pas 3 h ; tendances : run GFS de 12Z (maj 17:37), pas 6 h. Mini/maxi = extrêmes des pas horaires affichés ; pluie = somme des cumuls affichés.",
+    "jours": [
+     {
+      "date": "2026-12-31",
+      "tmin": 1,
+      "tmax": 1,
+      "pluie_mm": 3.3,
+      "pluie_txt": "22:00 3.3 mm",
+      "pluie_prob": null,
+      "rafale": 10,
+      "ciel": "Pluie modérée"
+     },
+     {
+      "date": "2027-01-01",
+      "tmin": -2,
+      "tmax": 3,
+      "pluie_mm": 11.3,
+      "pluie_txt": "01:00 2.6 mm ; 04:00 0.4 mm ; 07:00 -- ; 10:00 -- ; 13:00 0.3 mm ; 16:00 2.1 mm ; 19:00 4.9 mm ; 22:00 1 mm",
+      "pluie_prob": null,
+      "rafale": 45,
+      "ciel": "Couvert puis Pluie modérée"
+     },
+     {
+      "date": "2027-01-02",
+      "tmin": -1,
+      "tmax": 2,
+      "pluie_mm": 14.2,
+      "pluie_txt": "01:00 1.5 mm ; 04:00 3 mm ; 07:00 0.7 mm ; 10:00 1.7 mm ; 13:00 0.5 mm ; 16:00 0.4 mm ; 19:00 3.7 mm ; 22:00 2.7 mm",
+      "pluie_prob": null,
+      "rafale": 15,
+      "ciel": "Pluie faible puis Chute de neige modérée"
+     },
+     {
+      "date": "2027-01-03",
+      "tmin": -4,
+      "tmax": -1,
+      "pluie_mm": 20.2,
+      "pluie_txt": "01:00 1.8 mm ; 04:00 1 mm ; 07:00 6.7 mm ; 10:00 4.7 mm ; 13:00 3.4 mm ; 16:00 1.4 mm ; 19:00 0.8 mm ; 22:00 0.4 mm",
+      "pluie_prob": null,
+      "rafale": 15,
+      "ciel": "Chute de neige forte puis Chute de neige modérée puis Averses de neige faibles puis Chute de neige faible"
+     },
+     {
+      "date": "2027-01-04",
+      "tmin": -13,
+      "tmax": -2,
+      "pluie_mm": 1.5,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 -- ; 13:00 0.8 mm ; 19:00 0.7 mm",
+      "pluie_prob": null,
+      "rafale": 15,
+      "ciel": "Couvert puis Chute de neige faible puis Averses de neige faibles"
+     },
+     {
+      "date": "2027-01-05",
+      "tmin": -13,
+      "tmax": -2,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 10,
+      "ciel": "Mitigé puis Peu nuageux"
+     },
+     {
+      "date": "2027-01-06",
+      "tmin": -7,
+      "tmax": 3,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 5,
+      "ciel": "Peu nuageux puis Mitigé"
+     },
+     {
+      "date": "2027-01-07",
+      "tmin": -4,
+      "tmax": 4,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 5,
+      "ciel": "Peu nuageux puis Couvert"
+     }
+    ]
+   },
+   "74056001": {
+    "url": "https://www.meteociel.fr/previsions/27625/chamonix_mont_blanc.htm",
+    "modele": "Prévision par défaut Météociel (GFS) — previsions : run GFS de 18Z (maj 22:57), pas 3 h ; tendances : run GFS de 12Z (maj 17:37), pas 6 h. Mini/maxi = extrêmes des pas horaires affichés ; pluie = somme des cumuls affichés.",
+    "jours": [
+     {
+      "date": "2026-12-31",
+      "tmin": -2,
+      "tmax": -2,
+      "pluie_mm": 1.6,
+      "pluie_txt": "22:00 1.6 mm",
+      "pluie_prob": null,
+      "rafale": 10,
+      "ciel": "Chute de neige faible"
+     },
+     {
+      "date": "2027-01-01",
+      "tmin": -5,
+      "tmax": 1,
+      "pluie_mm": 23.9,
+      "pluie_txt": "01:00 3.7 mm ; 04:00 2 mm ; 07:00 -- ; 10:00 -- ; 13:00 1.1 mm ; 16:00 3.3 mm ; 19:00 10.5 mm ; 22:00 3.3 mm",
+      "pluie_prob": null,
+      "rafale": 30,
+      "ciel": "Couvert puis Chute de neige faible puis Pluie et neige mêlées modérées puis Pluie et neige mêlées fortes"
+     },
+     {
+      "date": "2027-01-02",
+      "tmin": -4,
+      "tmax": 1,
+      "pluie_mm": 11.9,
+      "pluie_txt": "01:00 3.6 mm ; 04:00 0.9 mm ; 07:00 -- ; 10:00 -- ; 13:00 -- ; 16:00 1.1 mm ; 19:00 4 mm ; 22:00 2.3 mm",
+      "pluie_prob": null,
+      "rafale": 15,
+      "ciel": "Couvert puis Pluie et neige mêlées faibles puis Chute de neige modérée"
+     },
+     {
+      "date": "2027-01-03",
+      "tmin": -11,
+      "tmax": -3,
+      "pluie_mm": 5.1,
+      "pluie_txt": "01:00 1.8 mm ; 04:00 1.1 mm ; 07:00 0.5 mm ; 10:00 0.7 mm ; 13:00 0.3 mm ; 16:00 0.4 mm ; 19:00 0.3 mm ; 22:00 --",
+      "pluie_prob": null,
+      "rafale": 10,
+      "ciel": "Chute de neige faible puis Couvert puis Averses de neige faibles"
+     },
+     {
+      "date": "2027-01-04",
+      "tmin": -13,
+      "tmax": -4,
+      "pluie_mm": 0.8,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 0.8 mm",
+      "pluie_prob": null,
+      "rafale": 10,
+      "ciel": "Peu nuageux puis Couvert puis Chute de neige faible"
+     },
+     {
+      "date": "2027-01-05",
+      "tmin": -11,
+      "tmax": 1,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 10,
+      "ciel": "Peu nuageux puis Mitigé puis Couvert"
+     },
+     {
+      "date": "2027-01-06",
+      "tmin": -2,
+      "tmax": 5,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 10,
+      "ciel": "Peu nuageux"
+     },
+     {
+      "date": "2027-01-07",
+      "tmin": 2,
+      "tmax": 8,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 10,
+      "ciel": "Mitigé puis Peu nuageux"
+     }
+    ]
+   },
+   "69029001": {
+    "url": "https://www.meteociel.fr/previsions/25534/bron.htm",
+    "modele": "Prévision par défaut Météociel (GFS) — previsions : run GFS de 18Z (maj 22:57), pas 3 h ; tendances : run GFS de 12Z (maj 17:37), pas 6 h. Mini/maxi = extrêmes des pas horaires affichés ; pluie = somme des cumuls affichés.",
+    "jours": [
+     {
+      "date": "2026-12-31",
+      "tmin": 5,
+      "tmax": 5,
+      "pluie_mm": 0.3,
+      "pluie_txt": "22:00 0.3 mm",
+      "pluie_prob": null,
+      "rafale": 25,
+      "ciel": "Couvert"
+     },
+     {
+      "date": "2027-01-01",
+      "tmin": 4,
+      "tmax": 8,
+      "pluie_mm": 1.8,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 -- ; 10:00 -- ; 13:00 -- ; 16:00 0.7 mm ; 19:00 0.3 mm ; 22:00 0.8 mm",
+      "pluie_prob": null,
+      "rafale": 75,
+      "ciel": "Couvert puis Pluie faible"
+     },
+     {
+      "date": "2027-01-02",
+      "tmin": 3,
+      "tmax": 6,
+      "pluie_mm": 2.5,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 0.3 mm ; 10:00 0.3 mm ; 13:00 0.6 mm ; 16:00 1.3 mm ; 19:00 -- ; 22:00 --",
+      "pluie_prob": null,
+      "rafale": 25,
+      "ciel": "Couvert puis Pluie faible"
+     },
+     {
+      "date": "2027-01-03",
+      "tmin": 2,
+      "tmax": 4,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 -- ; 10:00 -- ; 13:00 -- ; 16:00 -- ; 19:00 -- ; 22:00 --",
+      "pluie_prob": null,
+      "rafale": 35,
+      "ciel": "Couvert"
+     },
+     {
+      "date": "2027-01-04",
+      "tmin": 0,
+      "tmax": 3,
+      "pluie_mm": 1.2,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 -- ; 13:00 1.2 mm ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 30,
+      "ciel": "Peu nuageux puis Pluie et neige mêlées faibles"
+     },
+     {
+      "date": "2027-01-05",
+      "tmin": -1,
+      "tmax": 2,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 20,
+      "ciel": "Peu nuageux puis Mitigé"
+     },
+     {
+      "date": "2027-01-06",
+      "tmin": 1,
+      "tmax": 5,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 5,
+      "ciel": "Couvert puis Mitigé"
+     },
+     {
+      "date": "2027-01-07",
+      "tmin": 4,
+      "tmax": 8,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 5,
+      "ciel": "Couvert puis Ciel clair"
+     }
+    ]
+   },
+   "63113001": {
+    "url": "https://www.meteociel.fr/previsions/23074/clermont_ferrand.htm",
+    "modele": "Prévision par défaut Météociel (GFS) — previsions : run GFS de 18Z (maj 22:57), pas 3 h ; tendances : run GFS de 12Z (maj 17:37), pas 6 h. Mini/maxi = extrêmes des pas horaires affichés ; pluie = somme des cumuls affichés.",
+    "jours": [
+     {
+      "date": "2026-12-31",
+      "tmin": 4,
+      "tmax": 4,
+      "pluie_mm": 0.0,
+      "pluie_txt": "22:00 --",
+      "pluie_prob": null,
+      "rafale": 45,
+      "ciel": "Mitigé"
+     },
+     {
+      "date": "2027-01-01",
+      "tmin": 2,
+      "tmax": 6,
+      "pluie_mm": 10.4,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 0.4 mm ; 10:00 1.3 mm ; 13:00 1.5 mm ; 16:00 4 mm ; 19:00 3.2 mm ; 22:00 --",
+      "pluie_prob": null,
+      "rafale": 90,
+      "ciel": "Pluie faible puis Pluie modérée"
+     },
+     {
+      "date": "2027-01-02",
+      "tmin": 0,
+      "tmax": 3,
+      "pluie_mm": 9.1,
+      "pluie_txt": "01:00 -- ; 04:00 0.8 mm ; 07:00 1.2 mm ; 10:00 2.1 mm ; 13:00 4 mm ; 16:00 1 mm ; 19:00 -- ; 22:00 --",
+      "pluie_prob": null,
+      "rafale": 25,
+      "ciel": "Pluie faible puis Pluie et neige mêlées modérées puis Pluie et neige mêlées faibles puis Couvert"
+     },
+     {
+      "date": "2027-01-03",
+      "tmin": -3,
+      "tmax": 1,
+      "pluie_mm": 1.7,
+      "pluie_txt": "01:00 1.2 mm ; 04:00 0.5 mm ; 07:00 -- ; 10:00 -- ; 13:00 -- ; 16:00 -- ; 19:00 -- ; 22:00 --",
+      "pluie_prob": null,
+      "rafale": 25,
+      "ciel": "Couvert"
+     },
+     {
+      "date": "2027-01-04",
+      "tmin": -5,
+      "tmax": 1,
+      "pluie_mm": 1.2,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 -- ; 13:00 0.9 mm ; 19:00 0.3 mm",
+      "pluie_prob": null,
+      "rafale": 25,
+      "ciel": "Peu nuageux puis Chute de neige faible puis Couvert"
+     },
+     {
+      "date": "2027-01-05",
+      "tmin": -4,
+      "tmax": 3,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 10,
+      "ciel": "Mitigé puis Couvert"
+     },
+     {
+      "date": "2027-01-06",
+      "tmin": 3,
+      "tmax": 9,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 15,
+      "ciel": "Couvert"
+     },
+     {
+      "date": "2027-01-07",
+      "tmin": 3,
+      "tmax": 9,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 15,
+      "ciel": "Mitigé puis Ciel clair"
+     }
+    ]
+   },
+   "75114001": {
+    "url": "https://www.meteociel.fr/previsions/27817/paris.htm",
+    "modele": "Prévision par défaut Météociel (GFS) — previsions : run GFS de 18Z (maj 22:57), pas 3 h ; tendances : run GFS de 12Z (maj 17:37), pas 6 h. Mini/maxi = extrêmes des pas horaires affichés ; pluie = somme des cumuls affichés.",
+    "jours": [
+     {
+      "date": "2026-12-31",
+      "tmin": 6,
+      "tmax": 6,
+      "pluie_mm": 0.0,
+      "pluie_txt": "22:00 --",
+      "pluie_prob": null,
+      "rafale": 45,
+      "ciel": "Couvert"
+     },
+     {
+      "date": "2027-01-01",
+      "tmin": 5,
+      "tmax": 10,
+      "pluie_mm": 11.7,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 -- ; 10:00 4 mm ; 13:00 6.7 mm ; 16:00 0.6 mm ; 19:00 0.4 mm ; 22:00 --",
+      "pluie_prob": null,
+      "rafale": 80,
+      "ciel": "Couvert puis Pluie modérée puis Pluie forte puis Pluie faible"
+     },
+     {
+      "date": "2027-01-02",
+      "tmin": 4,
+      "tmax": 6,
+      "pluie_mm": 1.1,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 -- ; 10:00 0.5 mm ; 13:00 -- ; 16:00 0.6 mm ; 19:00 -- ; 22:00 --",
+      "pluie_prob": null,
+      "rafale": 40,
+      "ciel": "Mitigé puis Averses de pluie faibles puis Couvert"
+     },
+     {
+      "date": "2027-01-03",
+      "tmin": 2,
+      "tmax": 6,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 -- ; 10:00 -- ; 13:00 -- ; 16:00 -- ; 19:00 -- ; 22:00 --",
+      "pluie_prob": null,
+      "rafale": 40,
+      "ciel": "Mitigé puis Ciel clair"
+     },
+     {
+      "date": "2027-01-04",
+      "tmin": 2,
+      "tmax": 6,
+      "pluie_mm": 3.2,
+      "pluie_txt": "01:00 3.2 mm ; 04:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 45,
+      "ciel": "Couvert puis Mitigé"
+     },
+     {
+      "date": "2027-01-05",
+      "tmin": 3,
+      "tmax": 6,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 50,
+      "ciel": "Couvert"
+     },
+     {
+      "date": "2027-01-06",
+      "tmin": 6,
+      "tmax": 12,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 50,
+      "ciel": "Couvert"
+     },
+     {
+      "date": "2027-01-07",
+      "tmin": 11,
+      "tmax": 11,
+      "pluie_mm": 0.7,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 0.7 mm ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 45,
+      "ciel": "Couvert puis Pluie faible"
+     }
+    ]
+   },
+   "59343001": {
+    "url": "https://www.meteociel.fr/previsions/33592/lesquin.htm",
+    "modele": "Prévision par défaut Météociel (GFS) — previsions : run GFS de 18Z (maj 22:57), pas 3 h ; tendances : run GFS de 12Z (maj 17:37), pas 6 h. Mini/maxi = extrêmes des pas horaires affichés ; pluie = somme des cumuls affichés.",
+    "jours": [
+     {
+      "date": "2026-12-31",
+      "tmin": 5,
+      "tmax": 5,
+      "pluie_mm": 0.0,
+      "pluie_txt": "22:00 --",
+      "pluie_prob": null,
+      "rafale": 45,
+      "ciel": "Mitigé"
+     },
+     {
+      "date": "2027-01-01",
+      "tmin": 4,
+      "tmax": 6,
+      "pluie_mm": 18.8,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 -- ; 10:00 1.9 mm ; 13:00 7.1 mm ; 16:00 5.8 mm ; 19:00 1.9 mm ; 22:00 2.1 mm",
+      "pluie_prob": null,
+      "rafale": 70,
+      "ciel": "Couvert puis Pluie faible puis Pluie forte"
+     },
+     {
+      "date": "2027-01-02",
+      "tmin": 2,
+      "tmax": 5,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 -- ; 10:00 -- ; 13:00 -- ; 16:00 -- ; 19:00 -- ; 22:00 --",
+      "pluie_prob": null,
+      "rafale": 45,
+      "ciel": "Ciel clair puis Peu nuageux"
+     },
+     {
+      "date": "2027-01-03",
+      "tmin": 1,
+      "tmax": 4,
+      "pluie_mm": 4.9,
+      "pluie_txt": "01:00 0.5 mm ; 04:00 0.6 mm ; 07:00 -- ; 10:00 -- ; 13:00 -- ; 16:00 -- ; 19:00 -- ; 22:00 3.8 mm",
+      "pluie_prob": null,
+      "rafale": 50,
+      "ciel": "Mitigé puis Ciel clair puis Couvert"
+     },
+     {
+      "date": "2027-01-04",
+      "tmin": 1,
+      "tmax": 7,
+      "pluie_mm": 1.2,
+      "pluie_txt": "01:00 1.2 mm ; 04:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 30,
+      "ciel": "Mitigé puis Peu nuageux"
+     },
+     {
+      "date": "2027-01-05",
+      "tmin": 3,
+      "tmax": 7,
+      "pluie_mm": 0.4,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 0.4 mm ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 55,
+      "ciel": "Couvert puis Pluie faible"
+     },
+     {
+      "date": "2027-01-06",
+      "tmin": 7,
+      "tmax": 11,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 55,
+      "ciel": "Couvert"
+     },
+     {
+      "date": "2027-01-07",
+      "tmin": 9,
+      "tmax": 12,
+      "pluie_mm": 0.3,
+      "pluie_txt": "01:00 0.3 mm ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 55,
+      "ciel": "Couvert"
+     }
+    ]
+   },
+   "67124001": {
+    "url": "https://www.meteociel.fr/previsions/24728/entzheim.htm",
+    "modele": "Prévision par défaut Météociel (GFS) — previsions : run GFS de 18Z (maj 22:57), pas 3 h ; tendances : run GFS de 12Z (maj 17:37), pas 6 h. Mini/maxi = extrêmes des pas horaires affichés ; pluie = somme des cumuls affichés.",
+    "jours": [
+     {
+      "date": "2026-12-31",
+      "tmin": 4,
+      "tmax": 4,
+      "pluie_mm": 0.0,
+      "pluie_txt": "22:00 --",
+      "pluie_prob": null,
+      "rafale": 35,
+      "ciel": "Couvert"
+     },
+     {
+      "date": "2027-01-01",
+      "tmin": 5,
+      "tmax": 7,
+      "pluie_mm": 8.2,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 -- ; 10:00 -- ; 13:00 -- ; 16:00 1.5 mm ; 19:00 3.5 mm ; 22:00 3.2 mm",
+      "pluie_prob": null,
+      "rafale": 95,
+      "ciel": "Couvert puis Pluie faible puis Pluie modérée"
+     },
+     {
+      "date": "2027-01-02",
+      "tmin": 3,
+      "tmax": 6,
+      "pluie_mm": 2.1,
+      "pluie_txt": "01:00 1.5 mm ; 04:00 0.6 mm ; 07:00 -- ; 10:00 -- ; 13:00 -- ; 16:00 -- ; 19:00 -- ; 22:00 --",
+      "pluie_prob": null,
+      "rafale": 75,
+      "ciel": "Couvert"
+     },
+     {
+      "date": "2027-01-03",
+      "tmin": 1,
+      "tmax": 4,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 -- ; 10:00 -- ; 13:00 -- ; 16:00 -- ; 19:00 -- ; 22:00 --",
+      "pluie_prob": null,
+      "rafale": 15,
+      "ciel": "Mitigé puis Couvert"
+     },
+     {
+      "date": "2027-01-04",
+      "tmin": 0,
+      "tmax": 2,
+      "pluie_mm": 0.8,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 -- ; 13:00 0.4 mm ; 19:00 0.4 mm",
+      "pluie_prob": null,
+      "rafale": 20,
+      "ciel": "Couvert puis Pluie et neige mêlées faibles puis Averses de pluie et neige mêlées faibles"
+     },
+     {
+      "date": "2027-01-05",
+      "tmin": 1,
+      "tmax": 3,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 25,
+      "ciel": "Couvert"
+     },
+     {
+      "date": "2027-01-06",
+      "tmin": 3,
+      "tmax": 6,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 35,
+      "ciel": "Couvert"
+     },
+     {
+      "date": "2027-01-07",
+      "tmin": 7,
+      "tmax": 8,
+      "pluie_mm": 2.8,
+      "pluie_txt": "01:00 -- ; 07:00 2 mm ; 13:00 0.8 mm ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 30,
+      "ciel": "Pluie modérée puis Pluie faible puis Couvert"
+     }
+    ]
+   },
+   "29075001": {
+    "url": "https://www.meteociel.fr/previsions/9531/guipavas.htm",
+    "modele": "Prévision par défaut Météociel (GFS) — previsions : run GFS de 18Z (maj 22:57), pas 3 h ; tendances : run GFS de 12Z (maj 17:37), pas 6 h. Mini/maxi = extrêmes des pas horaires affichés ; pluie = somme des cumuls affichés.",
+    "jours": [
+     {
+      "date": "2026-12-31",
+      "tmin": 8,
+      "tmax": 8,
+      "pluie_mm": 1.2,
+      "pluie_txt": "22:00 1.2 mm",
+      "pluie_prob": null,
+      "rafale": 45,
+      "ciel": "Averses de pluie faibles"
+     },
+     {
+      "date": "2027-01-01",
+      "tmin": 7,
+      "tmax": 12,
+      "pluie_mm": 7.6,
+      "pluie_txt": "01:00 0.8 mm ; 04:00 3.1 mm ; 07:00 2.5 mm ; 10:00 0.9 mm ; 13:00 0.3 mm ; 16:00 -- ; 19:00 -- ; 22:00 --",
+      "pluie_prob": null,
+      "rafale": 100,
+      "ciel": "Pluie modérée puis Pluie faible puis Couvert"
+     },
+     {
+      "date": "2027-01-02",
+      "tmin": 6,
+      "tmax": 8,
+      "pluie_mm": 3.9,
+      "pluie_txt": "01:00 -- ; 04:00 0.4 mm ; 07:00 -- ; 10:00 0.6 mm ; 13:00 1 mm ; 16:00 0.6 mm ; 19:00 0.9 mm ; 22:00 0.4 mm",
+      "pluie_prob": null,
+      "rafale": 45,
+      "ciel": "Couvert puis Averses de pluie faibles"
+     },
+     {
+      "date": "2027-01-03",
+      "tmin": 4,
+      "tmax": 9,
+      "pluie_mm": 2.3,
+      "pluie_txt": "01:00 1.2 mm ; 04:00 0.3 mm ; 07:00 -- ; 10:00 -- ; 13:00 -- ; 16:00 -- ; 19:00 -- ; 22:00 0.8 mm",
+      "pluie_prob": null,
+      "rafale": 45,
+      "ciel": "Ciel clair puis Couvert puis Mitigé"
+     },
+     {
+      "date": "2027-01-04",
+      "tmin": 4,
+      "tmax": 7,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 40,
+      "ciel": "Mitigé puis Couvert"
+     },
+     {
+      "date": "2027-01-05",
+      "tmin": 9,
+      "tmax": 13,
+      "pluie_mm": 0.3,
+      "pluie_txt": "01:00 -- ; 07:00 0.3 mm ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 55,
+      "ciel": "Couvert"
+     },
+     {
+      "date": "2027-01-06",
+      "tmin": 12,
+      "tmax": 13,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 55,
+      "ciel": "Couvert"
+     },
+     {
+      "date": "2027-01-07",
+      "tmin": 12,
+      "tmax": 12,
+      "pluie_mm": 1.2,
+      "pluie_txt": "01:00 0.9 mm ; 07:00 0.3 mm ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 60,
+      "ciel": "Couvert"
+     }
+    ]
+   },
+   "33281001": {
+    "url": "https://www.meteociel.fr/previsions/11750/merignac.htm",
+    "modele": "Prévision par défaut Météociel (GFS) — previsions : run GFS de 18Z (maj 22:57), pas 3 h ; tendances : run GFS de 12Z (maj 17:37), pas 6 h. Mini/maxi = extrêmes des pas horaires affichés ; pluie = somme des cumuls affichés.",
+    "jours": [
+     {
+      "date": "2026-12-31",
+      "tmin": 9,
+      "tmax": 9,
+      "pluie_mm": 0.0,
+      "pluie_txt": "22:00 --",
+      "pluie_prob": null,
+      "rafale": 35,
+      "ciel": "Mitigé"
+     },
+     {
+      "date": "2027-01-01",
+      "tmin": 9,
+      "tmax": 12,
+      "pluie_mm": 42.2,
+      "pluie_txt": "01:00 1.1 mm ; 04:00 0.8 mm ; 07:00 3 mm ; 10:00 7.4 mm ; 13:00 17.5 mm ; 16:00 7.2 mm ; 19:00 1.7 mm ; 22:00 3.5 mm",
+      "pluie_prob": null,
+      "rafale": 90,
+      "ciel": "Pluie modérée puis Pluie forte puis Pluie faible"
+     },
+     {
+      "date": "2027-01-02",
+      "tmin": 7,
+      "tmax": 10,
+      "pluie_mm": 16.4,
+      "pluie_txt": "01:00 3.7 mm ; 04:00 5.8 mm ; 07:00 3.3 mm ; 10:00 0.9 mm ; 13:00 0.3 mm ; 16:00 0.3 mm ; 19:00 0.7 mm ; 22:00 1.4 mm",
+      "pluie_prob": null,
+      "rafale": 40,
+      "ciel": "Pluie modérée puis Averses de pluie faibles puis Couvert"
+     },
+     {
+      "date": "2027-01-03",
+      "tmin": 5,
+      "tmax": 8,
+      "pluie_mm": 0.5,
+      "pluie_txt": "01:00 0.5 mm ; 04:00 -- ; 07:00 -- ; 10:00 -- ; 13:00 -- ; 16:00 -- ; 19:00 -- ; 22:00 --",
+      "pluie_prob": null,
+      "rafale": 30,
+      "ciel": "Mitigé puis Peu nuageux puis Voilé"
+     },
+     {
+      "date": "2027-01-04",
+      "tmin": 4,
+      "tmax": 7,
+      "pluie_mm": 0.6,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 -- ; 13:00 0.6 mm ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 20,
+      "ciel": "Peu nuageux puis Pluie faible puis Ciel clair"
+     },
+     {
+      "date": "2027-01-05",
+      "tmin": 2,
+      "tmax": 9,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 30,
+      "ciel": "Couvert"
+     },
+     {
+      "date": "2027-01-06",
+      "tmin": 8,
+      "tmax": 14,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 10,
+      "ciel": "Couvert puis Mitigé"
+     },
+     {
+      "date": "2027-01-07",
+      "tmin": 8,
+      "tmax": 12,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 10,
+      "ciel": "Ciel clair"
+     }
+    ]
+   },
+   "31069001": {
+    "url": "https://www.meteociel.fr/previsions/36452/blagnac.htm",
+    "modele": "Prévision par défaut Météociel (GFS) — previsions : run GFS de 18Z (maj 22:57), pas 3 h ; tendances : run GFS de 12Z (maj 17:37), pas 6 h. Mini/maxi = extrêmes des pas horaires affichés ; pluie = somme des cumuls affichés.",
+    "jours": [
+     {
+      "date": "2026-12-31",
+      "tmin": 7,
+      "tmax": 7,
+      "pluie_mm": 0.4,
+      "pluie_txt": "22:00 0.4 mm",
+      "pluie_prob": null,
+      "rafale": 50,
+      "ciel": "Averses de pluie faibles"
+     },
+     {
+      "date": "2027-01-01",
+      "tmin": 7,
+      "tmax": 12,
+      "pluie_mm": 10.5,
+      "pluie_txt": "01:00 0.4 mm ; 04:00 0.5 mm ; 07:00 -- ; 10:00 -- ; 13:00 2.3 mm ; 16:00 6.2 mm ; 19:00 -- ; 22:00 1.1 mm",
+      "pluie_prob": null,
+      "rafale": 90,
+      "ciel": "Couvert puis Pluie modérée puis Pluie forte"
+     },
+     {
+      "date": "2027-01-02",
+      "tmin": 6,
+      "tmax": 13,
+      "pluie_mm": 11.2,
+      "pluie_txt": "01:00 1 mm ; 04:00 -- ; 07:00 1.5 mm ; 10:00 2.3 mm ; 13:00 2.8 mm ; 16:00 1.1 mm ; 19:00 0.4 mm ; 22:00 2.1 mm",
+      "pluie_prob": null,
+      "rafale": 70,
+      "ciel": "Pluie faible puis Pluie modérée"
+     },
+     {
+      "date": "2027-01-03",
+      "tmin": 4,
+      "tmax": 8,
+      "pluie_mm": 2.0,
+      "pluie_txt": "01:00 1.3 mm ; 04:00 0.4 mm ; 07:00 -- ; 10:00 -- ; 13:00 0.3 mm ; 16:00 -- ; 19:00 -- ; 22:00 --",
+      "pluie_prob": null,
+      "rafale": 45,
+      "ciel": "Couvert puis Peu nuageux"
+     },
+     {
+      "date": "2027-01-04",
+      "tmin": 2,
+      "tmax": 4,
+      "pluie_mm": 1.0,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 -- ; 13:00 1 mm ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 35,
+      "ciel": "Ciel clair puis Pluie faible puis Couvert"
+     },
+     {
+      "date": "2027-01-05",
+      "tmin": 1,
+      "tmax": 7,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 5,
+      "ciel": "Ciel clair puis Peu nuageux"
+     },
+     {
+      "date": "2027-01-06",
+      "tmin": 7,
+      "tmax": 9,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 5,
+      "ciel": "Couvert puis Peu nuageux"
+     },
+     {
+      "date": "2027-01-07",
+      "tmin": 5,
+      "tmax": 10,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 5,
+      "ciel": "Ciel clair"
+     }
+    ]
+   },
+   "13054001": {
+    "url": "https://www.meteociel.fr/previsions/3519/marignane.htm",
+    "modele": "Prévision par défaut Météociel (GFS) — previsions : run GFS de 18Z (maj 22:57), pas 3 h ; tendances : run GFS de 12Z (maj 17:37), pas 6 h. Mini/maxi = extrêmes des pas horaires affichés ; pluie = somme des cumuls affichés.",
+    "jours": [
+     {
+      "date": "2026-12-31",
+      "tmin": 9,
+      "tmax": 9,
+      "pluie_mm": 0.0,
+      "pluie_txt": "22:00 --",
+      "pluie_prob": null,
+      "rafale": 45,
+      "ciel": "Ciel clair"
+     },
+     {
+      "date": "2027-01-01",
+      "tmin": 8,
+      "tmax": 11,
+      "pluie_mm": 3.6,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 -- ; 10:00 -- ; 13:00 0.4 mm ; 16:00 2 mm ; 19:00 0.4 mm ; 22:00 0.8 mm",
+      "pluie_prob": null,
+      "rafale": 50,
+      "ciel": "Ciel clair puis Mitigé puis Averses de pluie faibles puis Averses de pluie fortes puis Pluie faible"
+     },
+     {
+      "date": "2027-01-02",
+      "tmin": 6,
+      "tmax": 11,
+      "pluie_mm": 2.5,
+      "pluie_txt": "01:00 0.4 mm ; 04:00 0.5 mm ; 07:00 1.1 mm ; 10:00 0.5 mm ; 13:00 -- ; 16:00 -- ; 19:00 -- ; 22:00 --",
+      "pluie_prob": null,
+      "rafale": 65,
+      "ciel": "Pluie faible puis Couvert"
+     },
+     {
+      "date": "2027-01-03",
+      "tmin": 5,
+      "tmax": 7,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 -- ; 10:00 -- ; 13:00 -- ; 16:00 -- ; 19:00 -- ; 22:00 --",
+      "pluie_prob": null,
+      "rafale": 70,
+      "ciel": "Ciel clair"
+     },
+     {
+      "date": "2027-01-04",
+      "tmin": 3,
+      "tmax": 6,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 65,
+      "ciel": "Ciel clair puis Peu nuageux"
+     },
+     {
+      "date": "2027-01-05",
+      "tmin": 2,
+      "tmax": 6,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 40,
+      "ciel": "Peu nuageux puis Ciel clair puis Mitigé"
+     },
+     {
+      "date": "2027-01-06",
+      "tmin": 4,
+      "tmax": 9,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 20,
+      "ciel": "Mitigé puis Ciel clair"
+     },
+     {
+      "date": "2027-01-07",
+      "tmin": 6,
+      "tmax": 10,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 10,
+      "ciel": "Peu nuageux puis Ciel clair"
+     }
+    ]
+   },
+   "06088001": {
+    "url": "https://www.meteociel.fr/previsions/2005/nice.htm",
+    "modele": "Prévision par défaut Météociel (GFS) — previsions : run GFS de 18Z (maj 22:57), pas 3 h ; tendances : run GFS de 12Z (maj 17:37), pas 6 h. Mini/maxi = extrêmes des pas horaires affichés ; pluie = somme des cumuls affichés.",
+    "jours": [
+     {
+      "date": "2026-12-31",
+      "tmin": 9,
+      "tmax": 9,
+      "pluie_mm": 0.0,
+      "pluie_txt": "22:00 --",
+      "pluie_prob": null,
+      "rafale": 40,
+      "ciel": "Ciel clair"
+     },
+     {
+      "date": "2027-01-01",
+      "tmin": 6,
+      "tmax": 12,
+      "pluie_mm": 4.1,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 -- ; 10:00 -- ; 13:00 -- ; 16:00 0.3 mm ; 19:00 3.1 mm ; 22:00 0.7 mm",
+      "pluie_prob": null,
+      "rafale": 40,
+      "ciel": "Ciel clair puis Peu nuageux puis Couvert puis Pluie modérée"
+     },
+     {
+      "date": "2027-01-02",
+      "tmin": 7,
+      "tmax": 12,
+      "pluie_mm": 0.4,
+      "pluie_txt": "01:00 0.4 mm ; 04:00 -- ; 07:00 -- ; 10:00 -- ; 13:00 -- ; 16:00 -- ; 19:00 -- ; 22:00 --",
+      "pluie_prob": null,
+      "rafale": 30,
+      "ciel": "Peu nuageux puis Couvert puis Mitigé"
+     },
+     {
+      "date": "2027-01-03",
+      "tmin": 5,
+      "tmax": 9,
+      "pluie_mm": 0.8,
+      "pluie_txt": "01:00 -- ; 04:00 0.4 mm ; 07:00 0.4 mm ; 10:00 -- ; 13:00 -- ; 16:00 -- ; 19:00 -- ; 22:00 --",
+      "pluie_prob": null,
+      "rafale": 15,
+      "ciel": "Averses de pluie faibles puis Couvert puis Mitigé puis Peu nuageux"
+     },
+     {
+      "date": "2027-01-04",
+      "tmin": 4,
+      "tmax": 8,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 20,
+      "ciel": "Ciel clair puis Peu nuageux"
+     },
+     {
+      "date": "2027-01-05",
+      "tmin": 4,
+      "tmax": 9,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 20,
+      "ciel": "Ciel clair puis Peu nuageux"
+     },
+     {
+      "date": "2027-01-06",
+      "tmin": 5,
+      "tmax": 9,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 10,
+      "ciel": "Mitigé puis Ciel clair"
+     },
+     {
+      "date": "2027-01-07",
+      "tmin": 6,
+      "tmax": 11,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 10,
+      "ciel": "Mitigé puis Ciel clair"
+     }
+    ]
+   },
+   "20004002": {
+    "url": "https://www.meteociel.fr/previsions/9742/ajaccio.htm",
+    "modele": "Prévision par défaut Météociel (GFS) — previsions : run GFS de 18Z (maj 22:57), pas 3 h ; tendances : run GFS de 12Z (maj 17:37), pas 6 h. Mini/maxi = extrêmes des pas horaires affichés ; pluie = somme des cumuls affichés.",
+    "jours": [
+     {
+      "date": "2026-12-31",
+      "tmin": 12,
+      "tmax": 12,
+      "pluie_mm": 0.0,
+      "pluie_txt": "22:00 --",
+      "pluie_prob": null,
+      "rafale": 40,
+      "ciel": "Mitigé"
+     },
+     {
+      "date": "2027-01-01",
+      "tmin": 11,
+      "tmax": 12,
+      "pluie_mm": 1.5,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 -- ; 10:00 -- ; 13:00 -- ; 16:00 0.4 mm ; 19:00 0.7 mm ; 22:00 0.4 mm",
+      "pluie_prob": null,
+      "rafale": 45,
+      "ciel": "Mitigé puis Ciel clair puis Peu nuageux puis Averses de pluie faibles"
+     },
+     {
+      "date": "2027-01-02",
+      "tmin": 11,
+      "tmax": 13,
+      "pluie_mm": 17.3,
+      "pluie_txt": "01:00 0.5 mm ; 04:00 0.3 mm ; 07:00 0.3 mm ; 10:00 0.8 mm ; 13:00 4.4 mm ; 16:00 5.4 mm ; 19:00 4.6 mm ; 22:00 1 mm",
+      "pluie_prob": null,
+      "rafale": 50,
+      "ciel": "Couvert puis Averses de pluie faibles puis Pluie modérée puis Pluie forte"
+     },
+     {
+      "date": "2027-01-03",
+      "tmin": 5,
+      "tmax": 10,
+      "pluie_mm": 1.3,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 0.6 mm ; 10:00 0.7 mm ; 13:00 -- ; 16:00 -- ; 19:00 -- ; 22:00 --",
+      "pluie_prob": null,
+      "rafale": 70,
+      "ciel": "Averses de pluie faibles puis Mitigé puis Peu nuageux"
+     },
+     {
+      "date": "2027-01-04",
+      "tmin": 4,
+      "tmax": 9,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 04:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 25,
+      "ciel": "Ciel clair puis Peu nuageux"
+     },
+     {
+      "date": "2027-01-05",
+      "tmin": 3,
+      "tmax": 10,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 15,
+      "ciel": "Ciel clair"
+     },
+     {
+      "date": "2027-01-06",
+      "tmin": 5,
+      "tmax": 11,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 10,
+      "ciel": "Ciel clair puis Peu nuageux"
+     },
+     {
+      "date": "2027-01-07",
+      "tmin": 6,
+      "tmax": 11,
+      "pluie_mm": 0.0,
+      "pluie_txt": "01:00 -- ; 07:00 -- ; 13:00 -- ; 19:00 --",
+      "pluie_prob": null,
+      "rafale": 10,
+      "ciel": "Ciel clair"
+     }
+    ]
+   }
+  },
+  "meteofrance": {},
+  "lachainemeteo": {}
+ },
+ "erreurs": {
+  "meteofrance": {
+   "38442008": "Non relevé : la licence d'utilisation de meteofrance.com (page « Droits de reproduction », art. 2) interdit « l'extraction répétée et systématique d'éléments » et « toute utilisation dans un environnement informatique en réseau » ; de plus la page commune ne contient pas les prévisions dans son HTML (chargées en JavaScript depuis une API interne qui exige un jeton de session).",
+   "38185012": "Non relevé : la licence d'utilisation de meteofrance.com (page « Droits de reproduction », art. 2) interdit « l'extraction répétée et systématique d'éléments » et « toute utilisation dans un environnement informatique en réseau » ; de plus la page commune ne contient pas les prévisions dans son HTML (chargées en JavaScript depuis une API interne qui exige un jeton de session).",
+   "74056001": "Non relevé : la licence d'utilisation de meteofrance.com (page « Droits de reproduction », art. 2) interdit « l'extraction répétée et systématique d'éléments » et « toute utilisation dans un environnement informatique en réseau » ; de plus la page commune ne contient pas les prévisions dans son HTML (chargées en JavaScript depuis une API interne qui exige un jeton de session).",
+   "69029001": "Non relevé : la licence d'utilisation de meteofrance.com (page « Droits de reproduction », art. 2) interdit « l'extraction répétée et systématique d'éléments » et « toute utilisation dans un environnement informatique en réseau » ; de plus la page commune ne contient pas les prévisions dans son HTML (chargées en JavaScript depuis une API interne qui exige un jeton de session).",
+   "63113001": "Non relevé : la licence d'utilisation de meteofrance.com (page « Droits de reproduction », art. 2) interdit « l'extraction répétée et systématique d'éléments » et « toute utilisation dans un environnement informatique en réseau » ; de plus la page commune ne contient pas les prévisions dans son HTML (chargées en JavaScript depuis une API interne qui exige un jeton de session).",
+   "75114001": "Non relevé : la licence d'utilisation de meteofrance.com (page « Droits de reproduction », art. 2) interdit « l'extraction répétée et systématique d'éléments » et « toute utilisation dans un environnement informatique en réseau » ; de plus la page commune ne contient pas les prévisions dans son HTML (chargées en JavaScript depuis une API interne qui exige un jeton de session).",
+   "59343001": "Non relevé : la licence d'utilisation de meteofrance.com (page « Droits de reproduction », art. 2) interdit « l'extraction répétée et systématique d'éléments » et « toute utilisation dans un environnement informatique en réseau » ; de plus la page commune ne contient pas les prévisions dans son HTML (chargées en JavaScript depuis une API interne qui exige un jeton de session).",
+   "67124001": "Non relevé : la licence d'utilisation de meteofrance.com (page « Droits de reproduction », art. 2) interdit « l'extraction répétée et systématique d'éléments » et « toute utilisation dans un environnement informatique en réseau » ; de plus la page commune ne contient pas les prévisions dans son HTML (chargées en JavaScript depuis une API interne qui exige un jeton de session).",
+   "29075001": "Non relevé : la licence d'utilisation de meteofrance.com (page « Droits de reproduction », art. 2) interdit « l'extraction répétée et systématique d'éléments » et « toute utilisation dans un environnement informatique en réseau » ; de plus la page commune ne contient pas les prévisions dans son HTML (chargées en JavaScript depuis une API interne qui exige un jeton de session).",
+   "33281001": "Non relevé : la licence d'utilisation de meteofrance.com (page « Droits de reproduction », art. 2) interdit « l'extraction répétée et systématique d'éléments » et « toute utilisation dans un environnement informatique en réseau » ; de plus la page commune ne contient pas les prévisions dans son HTML (chargées en JavaScript depuis une API interne qui exige un jeton de session).",
+   "31069001": "Non relevé : la licence d'utilisation de meteofrance.com (page « Droits de reproduction », art. 2) interdit « l'extraction répétée et systématique d'éléments » et « toute utilisation dans un environnement informatique en réseau » ; de plus la page commune ne contient pas les prévisions dans son HTML (chargées en JavaScript depuis une API interne qui exige un jeton de session).",
+   "13054001": "Non relevé : la licence d'utilisation de meteofrance.com (page « Droits de reproduction », art. 2) interdit « l'extraction répétée et systématique d'éléments » et « toute utilisation dans un environnement informatique en réseau » ; de plus la page commune ne contient pas les prévisions dans son HTML (chargées en JavaScript depuis une API interne qui exige un jeton de session).",
+   "06088001": "Non relevé : la licence d'utilisation de meteofrance.com (page « Droits de reproduction », art. 2) interdit « l'extraction répétée et systématique d'éléments » et « toute utilisation dans un environnement informatique en réseau » ; de plus la page commune ne contient pas les prévisions dans son HTML (chargées en JavaScript depuis une API interne qui exige un jeton de session).",
+   "20004002": "Non relevé : la licence d'utilisation de meteofrance.com (page « Droits de reproduction », art. 2) interdit « l'extraction répétée et systématique d'éléments » et « toute utilisation dans un environnement informatique en réseau » ; de plus la page commune ne contient pas les prévisions dans son HTML (chargées en JavaScript depuis une API interne qui exige un jeton de session)."
+  },
+  "lachainemeteo": {
+   "38442008": "Non relevé : le site bloque les requêtes (HTTP 403 « Access Denied » d'Akamai sur la page d'accueil et les pages prévisions, avec un User-Agent honnête depuis GitHub Actions), alors que robots.txt est servi.",
+   "38185012": "Non relevé : le site bloque les requêtes (HTTP 403 « Access Denied » d'Akamai sur la page d'accueil et les pages prévisions, avec un User-Agent honnête depuis GitHub Actions), alors que robots.txt est servi.",
+   "74056001": "Non relevé : le site bloque les requêtes (HTTP 403 « Access Denied » d'Akamai sur la page d'accueil et les pages prévisions, avec un User-Agent honnête depuis GitHub Actions), alors que robots.txt est servi.",
+   "69029001": "Non relevé : le site bloque les requêtes (HTTP 403 « Access Denied » d'Akamai sur la page d'accueil et les pages prévisions, avec un User-Agent honnête depuis GitHub Actions), alors que robots.txt est servi.",
+   "63113001": "Non relevé : le site bloque les requêtes (HTTP 403 « Access Denied » d'Akamai sur la page d'accueil et les pages prévisions, avec un User-Agent honnête depuis GitHub Actions), alors que robots.txt est servi.",
+   "75114001": "Non relevé : le site bloque les requêtes (HTTP 403 « Access Denied » d'Akamai sur la page d'accueil et les pages prévisions, avec un User-Agent honnête depuis GitHub Actions), alors que robots.txt est servi.",
+   "59343001": "Non relevé : le site bloque les requêtes (HTTP 403 « Access Denied » d'Akamai sur la page d'accueil et les pages prévisions, avec un User-Agent honnête depuis GitHub Actions), alors que robots.txt est servi.",
+   "67124001": "Non relevé : le site bloque les requêtes (HTTP 403 « Access Denied » d'Akamai sur la page d'accueil et les pages prévisions, avec un User-Agent honnête depuis GitHub Actions), alors que robots.txt est servi.",
+   "29075001": "Non relevé : le site bloque les requêtes (HTTP 403 « Access Denied » d'Akamai sur la page d'accueil et les pages prévisions, avec un User-Agent honnête depuis GitHub Actions), alors que robots.txt est servi.",
+   "33281001": "Non relevé : le site bloque les requêtes (HTTP 403 « Access Denied » d'Akamai sur la page d'accueil et les pages prévisions, avec un User-Agent honnête depuis GitHub Actions), alors que robots.txt est servi.",
+   "31069001": "Non relevé : le site bloque les requêtes (HTTP 403 « Access Denied » d'Akamai sur la page d'accueil et les pages prévisions, avec un User-Agent honnête depuis GitHub Actions), alors que robots.txt est servi.",
+   "13054001": "Non relevé : le site bloque les requêtes (HTTP 403 « Access Denied » d'Akamai sur la page d'accueil et les pages prévisions, avec un User-Agent honnête depuis GitHub Actions), alors que robots.txt est servi.",
+   "06088001": "Non relevé : le site bloque les requêtes (HTTP 403 « Access Denied » d'Akamai sur la page d'accueil et les pages prévisions, avec un User-Agent honnête depuis GitHub Actions), alors que robots.txt est servi.",
+   "20004002": "Non relevé : le site bloque les requêtes (HTTP 403 « Access Denied » d'Akamai sur la page d'accueil et les pages prévisions, avec un User-Agent honnête depuis GitHub Actions), alors que robots.txt est servi."
+  }
+ }
+}
