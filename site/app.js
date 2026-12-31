@@ -4024,7 +4024,8 @@ function resume(S, c, k0) {
   if (ko === k0) return ['L’orage gronde, reste à l’abri.', Q.cours ? acc() : 'Accalmie à suivre au radar.'];
   if (ko != null) return [enc || sec, `Orages possibles ${MOM(ko, k0)}.`];
   const G = (S.g || []).slice(k0, k0 + 24), raf = Math.max(...G), kr = k0 + G.indexOf(raf);
-  if (raf >= VF) { let plus = ''; try { const T = tempeteIci(c); if (T && T.niv > 0 && T.m >= raf + 5) plus = `, jusqu’à ${T.m}${NB}km/h ${T.q}`; } catch (e) {} return [enc ? enc.replace(/\.$/, '') + ', et du vent fort.' : `Ça va souffler fort ${kr === k0 ? 'dans l’heure' : MOM(kr, k0)}.`, `Rafales jusqu’à ${raf}${NB}km/h${plus}.`]; }
+  // vent fort (31/12) : le moment est dit s'il ne souffle pas encore (« et du vent fort demain après-midi »), et une seule valeur quand le plus fort de la tempête tombe au même moment
+  if (raf >= VF) { const qv = kr === k0 ? 'dans l’heure' : MOM(kr, k0), vite = G.slice(0, 3).some(g => g >= VF); let plus = '', rx = raf; try { const T = tempeteIci(c); if (T && T.niv > 0 && T.m >= raf + 5) { if (T.q === qv) rx = T.m; else plus = `, jusqu’à ${T.m}${NB}km/h ${T.q}`; } } catch (e) {} return [enc ? enc.replace(/\.$/, '') + `, et du vent fort${vite ? '' : ' ' + qv}.` : `Ça va souffler fort ${qv}.`, `Rafales jusqu’à ${rx}${NB}km/h${plus}.`]; }
   // 2. ce qui tombe maintenant, ou dans l'heure (radar)
   if (Q.cours) { if (Q.rad) pluVu(c, true, Q.cours.ty); return [enc, acc()]; }
   if (Q.dans && Q.dans.ty !== 1 && vientPlu(S, c, k0) && vuNeige(S, c, k0) === (Q.dans.ty === 2)) Q.dans.re = true;

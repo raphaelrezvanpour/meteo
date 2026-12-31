@@ -690,11 +690,11 @@
       case 'nuitnuages': return 'eclaircies';
       case 'tresnuageux': case 'nuittresnuageux': return 'tres';
       case 'nuages': return 'couvert';
-      case 'pluie1': case 'pluie2': case 'pluie3': case 'bruine': case 'verglas': case 'bruinev': case 'gresil': case 'gresilp': case 'gresiln': return 'pluie';
+      case 'pluie1': case 'pluie2': case 'pluie3': case 'bruine': case 'verglas': case 'bruinev': case 'gresil': case 'gresilp': return 'pluie';
       case 'averse': case 'nuitpluie': return 'averses';
       case 'neige1': case 'neige': case 'neige3': return 'neige';
       case 'averseneige': case 'nuitneige': return 'averses_neige';
-      case 'mele': return 'mele';
+      case 'mele': case 'gresiln': return 'mele';
       case 'orage': case 'grele': return 'orage';
       case 'brouillard': case 'brouillardg': return 'brouillard';
       default: return 'couvert';
