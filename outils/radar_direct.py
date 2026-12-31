@@ -336,7 +336,10 @@ class Boucle:
             import base64
             for t, i in zip(o['t'][:o.get('obs', len(o['t']))], o['i']):
                 k = dt.datetime.fromisoformat(t.replace('Z', '+00:00')).strftime('%Y%m%d%H%M')
-                if k not in L: open(f'{self.D}/{k}.webp', 'wb').write(base64.b64decode(i)); n += 1
+                if k in L: continue
+                b = base64.b64decode(i); em = getattr(R, 'emprise', None)      # emprise des cartes changée depuis (essai, emprise.json) : image remise à l'échelle
+                if em and not em.meme(o): b = em.reprojette_webp(b, o.get('emp'))
+                open(f'{self.D}/{k}.webp', 'wb').write(b); n += 1
             log(f'démarrage : {n} image(s) reprise(s) du radar.json de R2 ({o["t"][min(len(o["t"]), o.get("obs", 99)) - 1]})')
         except Exception as e: log('démarrage : radar.json de R2 illisible', repr(e)[:120])
         # 2. paquet et dernière image
