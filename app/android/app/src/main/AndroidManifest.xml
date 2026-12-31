@@ -24,7 +24,7 @@
 
         </activity>
 
-        <!-- Widget de l'écran d'accueil (WidgetMeteo.java) : météo de la ville de l'appli, relue toutes les 30 min -->
+        <!-- Widget de l'écran d'accueil (WidgetMeteo.java) : météo de la ville de l'appli, relue toutes les 15 min environ -->
         <receiver
             android:name=".WidgetMeteo"
             android:label="@string/widget_nom"

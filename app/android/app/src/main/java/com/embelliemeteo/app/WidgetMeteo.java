@@ -32,8 +32,8 @@ import org.json.JSONObject;
  * et trois raccourcis (Heure par heure, 10 jours, Carte) qui ouvrent l'appli au bon endroit. Pas de pub.
  *
  * La ville est celle de l'appli : le site la donne par le plugin Embellie (EmbelliePlugin.widgetLieu) à chaque changement.
- * La météo vient de https://embelliemeteo.com/api/widget?lieu=… (mêmes prévisions que le site), relue toutes les 30 min
- * (réglage updatePeriodMillis de res/xml/widget_meteo_info.xml, le minimum d'Android) et à chaque ouverture de l'appli.
+ * La météo vient de https://embelliemeteo.com/api/widget?lieu=… (mêmes prévisions que le site), relue toutes les 15 min environ
+ * (WidgetTravail ; en secours toutes les 30 min, updatePeriodMillis de res/xml/widget_meteo_info.xml) et à chaque ouverture de l'appli.
  * La dernière réponse est gardée : sans connexion, le widget montre la dernière météo avec son heure ; au-delà de 6 h,
  * il n'affiche plus de chiffres périmés, seulement « Météo à mettre à jour ».
  */
@@ -62,7 +62,19 @@ public class WidgetMeteo extends AppWidgetProvider {
     }
 
     @Override
+    public void onEnabled(Context c) {
+        WidgetTravail.programme(c);
+    }
+
+    /** dernier widget retiré : plus rien à relire */
+    @Override
+    public void onDisabled(Context c) {
+        WidgetTravail.arrete(c);
+    }
+
+    @Override
     public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+        WidgetTravail.programme(c); // widgets déjà posés avant cette version : Android passe ici après la mise à jour de l'appli
         try {
             dessine(c);
         } catch (Throwable e) {}
