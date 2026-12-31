@@ -1003,6 +1003,7 @@ function serie(c) {
   // observée pour tout le secteur (avant, le Col de Porte gardait « jusqu'à 1 200 m » du modèle pendant que Saint-Pierre, à 5 km, affichait 850 m).
   // Neige si la part des stations au lieu atteint 50 %, pluie et neige mêlées dès 20 % ; ne fait jamais moins de neige que le modèle. La limite affichée de
   // l'heure prend la plus basse des deux, modèle ou stations (lpnK : s.neObs).
+  s.tyP = s.ty.slice();   // phase d'avant les stations : la phrase dit « plus tôt que prévu » quand la neige attendue plus tard tombe déjà (31/12, Raph)
   { const hN = KN(), r = s.r[hN] || 0, p = OBS && r >= .1 && !s.vg[hN] && s.ty[hN] != null && typeof pluie1h === 'function' ? pluie1h(c, s, hN) : null;
     if (p && !p.sec && p.a === 0) { const o = neObsPt(c.la, c.lo, zde(c));
       if (o) { s.neObs = { k: hN, k1: hN, L: o.L }; const v = o.part >= .5 ? 2 : o.part >= .2 ? 1 : 0; if (v > s.ty[hN]) { s.ty[hN] = v; s.n[hN] = r * [0, .5, 1][v]; }
@@ -2355,13 +2356,14 @@ const humPres = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.
 const DEMO = !(window.DATA_BASE || /github\.io$/.test(location.hostname)), MAINT = (src, d) => DEMO && src ? Date.parse(src) + d : Date.now();
 const dkm = (a1, o1, a2, o2) => Math.hypot((o2 - o1) * Math.cos((a1 + a2) * Math.PI / 360), a2 - a1) * 111.2;
 // neige vue par les stations au point (la, lo, altitude z) : le même calcul que la carte radar (outils/obs_carte.py, neige_obs ; garder les deux pareils).
-// Stations humides (>= 90 %, ou pluie sans humidité mesurée), relevé de moins de 75 min ; neige à la station : thermomètre mouillé <= 0,3 °C, ou <= 0,7 °C
+// Stations humides (>= 90 %, ou pluie sans humidité mesurée), relevé de moins de 75 min (100 min pour un relevé horaire : le suivant n'arrive que vers la 30e minute ;
+// 31/12, Raph : le Col de Porte sortait du calcul un moment à chaque heure et la phrase passait de « neige » à « pluie et neige », puis revenait) ; neige à la station : thermomètre mouillé <= 0,3 °C, ou <= 0,7 °C
 // avec une station 150 à 700 m plus haut (15 km) <= 0,3 °C ; pluie : >= 1,4 °C. Limite = plus basse station en neige à moins de 15 km − 100 m, jamais sous
 // l'altitude + 100 à 600 m (150 m par degré au-delà de 0,7 °C) d'une station sous la pluie à moins de 4 km (puis 300 m plus bas par km) ; poids gaussiens de 6 km, les stations en pluie situées au niveau
 // de la limite ou au-dessus pèsent contre. Renvoie { L, part } (part de neige au lieu, 0 à 1) ou null (rien de sûr).
 const neObsPt = (la, lo, z) => { if (!OBS || !OBS.s || z == null) return null; const t0 = Date.parse(OBS.t), S = [];
   for (const x of OBS.s) { if (!x || x[1] == null || x[3] == null || x[4] == null || !x[5]) continue; const d = dkm(la, lo, x[1], x[2]); if (d >= 30) continue;
-    const ag = t0 - Date.parse(x[5]); if (!(ag > -6e5 && ag < 45e5)) continue; const h = x[7], rr = x[11];
+    const ag = t0 - Date.parse(x[5]); if (!(ag > -6e5 && ag < (x[5].slice(14, 16) === '00' ? 6e6 : 45e5))) continue; const h = x[7], rr = x[11];
     if (!((h != null && h >= 90) || (h == null && rr != null && rr > 0))) continue; S.push({ la: x[1], lo: x[2], z: x[3], tw: twb(x[4], h ?? 100), d }); }
   const fro = S.filter(q => q.tw <= .3); for (const q of S) q.ne = q.tw <= .3 || (q.tw <= .7 && fro.some(a => a.z - q.z >= 150 && a.z - q.z <= 700 && dkm(a.la, a.lo, q.la, q.lo) < 15));
   const N = S.filter(q => q.ne && q.d < 15); if (!N.length) return null; const g = d => Math.exp(-((d / 6) ** 2));
@@ -4021,7 +4023,9 @@ function resume(S, c, k0) {
   const kv = S.vg ? ks.slice(0, 24).find(k => S.vg[k] && (S.r[k] || 0) >= .1) : null;
   if (kv != null) return ['Attention aux routes et aux trottoirs.', kv === k0 ? 'Pluie verglaçante en ce moment.' : `Pluie verglaçante possible ${MOM(kv, k0)}.`];
   const peu = Q.cours && Q.cours.it === 'faible' && Q.cours.fin != null && Q.cours.fin - Date.now() <= 3 * 36e5;
-  const enc = Q.cours && (Q.cours.ty === 2 ? (Q.cours.it === 'forte' ? 'Il neige fort en ce moment.' : peu ? 'Encore un peu de neige.' : 'La neige continue.') : Q.cours.ty === 1 ? 'Encore de la pluie et de la neige.' : Q.cours.it === 'forte' ? 'Forte pluie en ce moment.' : (peu ? 'Encore un peu de pluie' : 'La pluie continue') + (S.gs && S.gs[k0] ? ', avec du grésil.' : S.gm && S.gm[k0] ? ', grésil possible.' : '.'));
+  // neige déjà là (stations) alors qu'on l'annonçait pour plus tard : on le dit (31/12, Raph : « pluie et arrivée de la neige à 22 h, et maintenant la neige continue ! »)
+  const tot = !!(Q.cours && Q.cours.ty === 2 && Q.cours.it !== 'forte' && S.neObs && S.tyP && S.tyP[k0] != null && S.tyP[k0] < 2 && ks.slice(1, 13).some(k => (S.r[k] || 0) >= .1 && S.tyP[k] === 2));
+  const enc = tot ? 'Il neige déjà, plus tôt que prévu.' : Q.cours && (Q.cours.ty === 2 ? (Q.cours.it === 'forte' ? 'Il neige fort en ce moment.' : peu ? 'Encore un peu de neige.' : 'La neige continue.') : Q.cours.ty === 1 ? 'Encore de la pluie et de la neige.' : Q.cours.it === 'forte' ? 'Forte pluie en ce moment.' : (peu ? 'Encore un peu de pluie' : 'La pluie continue') + (S.gs && S.gs[k0] ? ', avec du grésil.' : S.gm && S.gm[k0] ? ', grésil possible.' : '.'));
   const tMs = t => { const p = paris(t), rond = Math.round((t - ms(0)) / 36e5), pl = Math.abs(t - ms(rond)) < 6e4, x = pl ? (p.h === 0 ? 'minuit' : p.h + NB + 'h') : hmn(t); return p.k === now.k || p.h === 0 && t - Date.now() < 864e5 ? `vers ${x}` : p.h < 6 && p.k === dm ? `cette nuit vers ${x}` : p.k === dm ? `demain vers ${x}` : `${p.j} vers ${x}`; };
   // « accalmie » seulement si ça reprend dans les 24 h ; sinon c'est la fin : « retour au sec » (27/12, Raph)
   const mFin = f => Q.L.some(x => ms(x.a) >= f && ms(x.a) - f < 864e5 && (x.p == null || x.p >= 40)) ? 'Accalmie' : 'Retour au sec';
@@ -4037,7 +4041,7 @@ function resume(S, c, k0) {
     if (kw - k0 >= 6) { const gr = (a, e) => { for (let k = a; k < e; k++) if ((S.gs && S.gs[k]) || (S.gm && S.gm[k])) return true; return false; }, vt = `Vent fort ${vl[0].replace('après-midi', 'après-\u2060midi')}, jusqu’à ${vl[1]}${NB}km/h.`;
       if (Q.cours) { if (Q.rad) pluVu(c, true, Q.cours.ty); const f = Q.cours.fin, x = enc.replace(/\.$/, ''); const ff = f != null && f < ms(kw), ef = ff ? Math.min(kw, Math.ceil((f - ms(0)) / 36e5)) : kw, pf = ff && paris(f);
         let kn = -1; if (Q.cours.ty < 2) for (let k = k0 + 1; k < ef; k++) if ((S.r[k] || 0) >= .1 && typH(S, k) === 2 && ((S.r[k + 1] || 0) < .1 || typH(S, k + 1) === 2)) { kn = k; break; }   // la pluie passe à la neige avant la fin
-        return [x + (kn > 0 ? `, puis neige vers ${hTxt(kn)}` : ff ? `${/,|moment/.test(x) ? ',' : ''} jusque vers ${pf.h === 0 && !+hmn(f).replace(/\D/g, '') ? 'minuit' : Math.abs(f - ms(Math.round((f - ms(0)) / 36e5))) < 6e4 ? pf.h + NB + 'h' : hmn(f)}${pf.k !== now.k && pf.h >= 6 ? ' demain' : ''}` : '') + (!/grésil/.test(x) && gr(k0, ef) ? ', grésil possible' : '') + '.', vt]; }
+        return [x + (kn > 0 ? `, puis neige vers ${hTxt(kn)}` : ff ? `${tot ? '. Fin' : /,|moment/.test(x) ? ', jusque' : ' jusque'} vers ${pf.h === 0 && !+hmn(f).replace(/\D/g, '') ? 'minuit' : Math.abs(f - ms(Math.round((f - ms(0)) / 36e5))) < 6e4 ? pf.h + NB + 'h' : hmn(f)}${pf.k !== now.k && pf.h >= 6 ? ' demain' : ''}` : '') + (!/grésil/.test(x) && gr(k0, ef) ? ', grésil possible' : '') + '.', vt]; }
       if (!Q.dans && pr && pr.a < kw) { let t = dEpi(pr, k0); if (pr.ty === 1) { const y = []; for (let k = pr.a; k < pr.e; k++) if ((S.r[k] || 0) >= .1) y.push(typH(S, k)); if (y[0] === 0 && y[y.length - 1] === 2 && y.every((v, i) => !i || v >= y[i - 1])) t = t.replace('Pluie et neige mêlées', 'Pluie puis neige'); }
         return [t + (gr(pr.a, Math.min(pr.e, N)) ? ', grésil possible.' : '.'), vt]; }
       if (Q.dans) return [`${Q.dans.ty === 2 ? 'La neige arrive' : Q.dans.ty === 1 ? 'Pluie et neige arrivent' : 'La pluie arrive'}.`, vt]; }

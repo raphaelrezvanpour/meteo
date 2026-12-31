@@ -358,7 +358,7 @@ def hypso(dest):
 def neige_obs(o):
     """Neige vue par les stations (19/12, demande de Raph : ce soir-là, neige à Saint-Pierre-de-Chartreuse (891 m) et au Col de Porte, alors qu'AROME-PI,
     et donc la carte radar, ne donnait que de la pluie). Même règle prudente que la page prévision (site/app.js, s.neObs) :
-    - station « humide » seulement (humidité >= 90 %, ou pluie de la période sans humidité mesurée) et relevé de moins de 75 min ;
+    - station « humide » seulement (humidité >= 90 %, ou pluie de la période sans humidité mesurée) et relevé de moins de 75 min (100 min pour un relevé horaire) ;
     - neige à la station si son thermomètre mouillé <= 0,3 °C, ou <= 0,7 °C avec une station 150 à 700 m plus haut (15 km) au thermomètre mouillé <= 0,3 °C ;
     - pluie à la station si son thermomètre mouillé >= 1,4 °C.
     Carte (1500 x 938, grille de obsc_t.webp) : autour des stations en neige (poids gaussien de 6 km, jusqu'à 15 km), limite = altitude de la plus basse − 100 m (choix de Raph, 19/12 : 150 m mordait sur la zone mêlée) ;
@@ -374,7 +374,7 @@ def neige_obs(o):
         if not x or x[3] is None or x[4] is None or not x[5] or not EMPRISE(x[1], x[2]): continue
         try: age = (t0 - dt.datetime.fromisoformat(str(x[5]).replace('Z', '+00:00'))).total_seconds()
         except ValueError: continue
-        if not -600 < age < 4500: continue
+        if not -600 < age < (6000 if str(x[5])[14:16] == '00' else 4500): continue   # relevé horaire : le suivant n'arrive que vers la 30e minute (31/12)
         h = x[7] if len(x) > 7 else None; rr = x[11] if len(x) > 11 else None
         if not ((h is not None and h >= 90) or (h is None and rr is not None and rr > 0)): continue
         S.append([x[1], x[2], float(x[3]), tw(x[4], 100. if h is None else h)])
