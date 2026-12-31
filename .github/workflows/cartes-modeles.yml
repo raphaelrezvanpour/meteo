@@ -153,3 +153,30 @@ jobs:
           cp ../neuf/*.txt . 2>/dev/null || true
           git add -A && git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Cartes des modèles $(date -u +%FT%H:%MZ)"
           git push -qf "$R" modeles:modeles
+  limites:
+    # archive de la limite pluie-neige de chaque modèle aux stations (outils/limites_neige.py), branche « limites » : test de la neige, jusqu'au 25/01/2027.
+    # À part et après la publication : un échec ici ne touche ni les cartes ni le site.
+    needs: [publier]
+    if: always()
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'pub-*', path: neuf, merge-multiple: true }
+        continue-on-error: true
+      - uses: actions/checkout@v4
+        with: { path: src, sparse-checkout: outils/limites_neige.py, sparse-checkout-cone-mode: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Garder les limites
+        run: |
+          if [ -z "$(ls -d neuf/*/ 2>/dev/null)" ]; then echo "rien de neuf"; exit 0; fi
+          pip install -q numpy scipy pillow
+          R="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          git clone -q --depth 1 --branch limites "$R" lim 2>/dev/null || { mkdir lim; git -C lim init -q -b limites; git -C lim remote add origin "$R"; }
+          git -C src fetch -q --depth 1 origin donnees-essai && git -C src show FETCH_HEAD:stations.csv > stations.csv
+          python src/outils/limites_neige.py neuf stations.csv lim
+          cd lim && git add -A
+          if git diff --cached --quiet; then echo "rien à garder"; exit 0; fi
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Limites pluie-neige $(date -u +%FT%H:%MZ)" && git push -q origin limites
