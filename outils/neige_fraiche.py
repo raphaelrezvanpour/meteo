@@ -156,7 +156,7 @@ def lisse(a):
 
 
 def main():
-    global EMP
+    global EMP, W, H
     t_dep = time.time()
     C = f'{D}/neigecm'
     shutil.rmtree(C, ignore_errors=True)
@@ -165,12 +165,13 @@ def main():
         run = dt.datetime.fromisoformat(pv['run'].replace('Z', '+00:00'))
         EMP = float(pv.get('emp') or 22.5); sx = '' if EMP == 22.5 else f'-{EMP:g}'   # fonds de la même emprise (hypso-24.webp…)
         z = np.asarray(Image.open(f'{P}/img/hypso{sx}.webp').convert('RGB').getchannel(0), np.float32) / 255 * 4700
+        H, W = z.shape   # grille du fond d'altitude (1600 x 1000 pour 24°)
         tr = Image.open(f'{P}/img/terrain{sx}.webp').convert('RGB').getchannel(1).resize((W, H), Image.BOX)
         dz = (np.asarray(tr, np.float32) - 128) * 6 * .0065   # correction de température vers l'altitude du point (comme la carte)
     except Exception as e:
         print(f'neige fraîche : données de base manquantes ({e}), pas de couche')
         return
-    if z.shape != (H, W):
+    if abs(H - W * .625) > 1:
         print(f'neige fraîche : relief de taille inattendue {z.shape}, pas de couche')
         return
     PL, TP = paquets('pluie'), paquets('temp')
