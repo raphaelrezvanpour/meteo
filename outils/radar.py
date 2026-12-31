@@ -1,7 +1,7 @@
 """Radar Météo-France (mosaïque métropole, lame d'eau 5 min à 500 m) -> images de pluie pour la carte, au même format que la prévision.
 Garde les quatre dernières heures (48 images) dans radar/ ; écrit radar/radar.json {t: [heures ISO], i: [images webp en base64],
 fl: mouvement de la pluie entre images consécutives (tuiles au format de flux.webp de la prévision, outils/mouvement.py ; absent en cas d'échec)}."""
-import base64, datetime as dt, glob, gzip, io, json, os, tarfile, time, requests
+import base64, datetime as dt, glob, gzip, io, json, os, re, tarfile, time, requests
 import numpy as np, h5py, cv2
 from PIL import Image
 from pyproj import Transformer
@@ -125,17 +125,23 @@ def flux_radar(B):
     print('mouvement radar en', round(time.time() - t0, 1), 's', flush=True); return r
 
 def change_emprise():
-    """Emprise des cartes changée (emprise.json) depuis le dernier passage : les images gardées (4 h) sont remises à la nouvelle échelle."""
-    try: o = json.load(open(f'{D}/radar.json'))
+    """Emprise des cartes changée (emprise.json) depuis le dernier passage : les images gardées (4 h) sont remises à la nouvelle échelle.
+    Appelé dès l'import : avant toute image neuve (radar_direct.py en écrit avant main), une seule fois (radar.json est aussitôt marqué)."""
+    p = f'{D}/radar.json'
+    try: o = json.load(open(p))
     except Exception: return
     if emprise.meme(o): return
-    for f in glob.glob(f'{D}/2*.webp'):
-        a = np.array(Image.open(f)); a[:H] = emprise.reprojette(a[:H], float(o.get('emp') or 22.5)); Image.fromarray(a).save(f, 'webp', lossless=True, quality=70, method=4)
+    F = sorted(glob.glob(f'{D}/2*.webp'))
+    for f in F: b = emprise.reprojette_webp(open(f, 'rb').read(), o.get('emp'), H); open(f, 'wb').write(b)
+    N = {os.path.basename(f)[:12]: f for f in F}; L = [N.get(re.sub(r'\D', '', t)[:12]) for t in o.get('t', [])]
+    if not all(L): o['t'], L = [t for t, f in zip(o['t'], L) if f], [f for f in L if f]; o['obs'] = len(L)
+    o.update(emp=emprise.L, i=[base64.b64encode(open(f, 'rb').read()).decode() for f in L]); o.pop('fl', None); json.dump(o, open(p, 'w'), separators=(',', ':'))
     if os.path.exists(f'{D}/fl_cache.npz'): os.remove(f'{D}/fl_cache.npz')
-    print('radar : emprise changée, images gardées remises à', emprise.L, flush=True)
+    print('radar : emprise changée,', len(F), 'images gardées remises à', emprise.L, flush=True)
+change_emprise()
 
 def main():
-    change_emprise(); t0 = time.time(); P = paquet(); P.update(dernier())
+    t0 = time.time(); P = paquet(); P.update(dernier())
     for n, b in sorted(P.items()):
         t, w, part = image(b); f = f'{D}/{t:%Y%m%d%H%M}.webp'
         if not os.path.exists(f): open(f, 'wb').write(w); print('radar', t.isoformat(), round(len(w) / 1e3), 'ko, pluie sur', round(100 * part, 1), '% de la carte', flush=True)

@@ -6,7 +6,7 @@ from scipy.ndimage import map_coordinates, gaussian_filter, distance_transform_e
 from PIL import Image
 import cv2
 import jour_passe
-sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'outils')); import emprise
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'outils')); import emprise; emprise.collecte()
 
 BASE = ['https://files.data.gouv.fr/meteofrance-pnt/pnt', 'https://meteofrance-pnt.s3.rbx.io.cloud.ovh.net/pnt']
 OUT, TMP = 'sortie', 'grib'; os.makedirs(OUT, exist_ok=True); os.makedirs(TMP, exist_ok=True)
