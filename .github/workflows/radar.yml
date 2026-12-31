@@ -340,6 +340,8 @@ jobs:
         if: always()
         run: |
           s=$(python3 -c "import time; n=time.time(); c=300; o=255; t=(n//c)*c+o; t=t+c if t-n<45 else t; print(int(max(0,t-n-25)))")
-          echo "relance dans $s s"; sleep $s && gh workflow run radar.yml --ref main --repo ${{ github.repository }}
+          echo "relance dans $s s"; sleep $s
+          # comme satpi.yml (31/12) : une erreur passagère de GitHub à cet instant ne doit pas arrêter la boucle : cinq essais
+          for att in 5 15 30 60 0; do gh workflow run radar.yml --ref main --repo ${{ github.repository }} && exit 0; echo "relance refusée, nouvel essai dans $att s"; sleep $att; done; exit 1
         env:
           GH_TOKEN: ${{ github.token }}
