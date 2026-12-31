@@ -1,0 +1,21 @@
+# Essai temporaire (31/12, accord de Raph) : garde la dernière lame d'eau 500 m de Météo-France pour comparer une image radar plus fine. N'écrit que sur cette branche. À supprimer après lecture.
+name: Radar plus fin (essai temporaire)
+on:
+  push:
+    branches: [radar-fin-test]
+    paths: ['prendre.py']
+permissions:
+  contents: write
+jobs:
+  prendre:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q requests h5py numpy
+      - run: python prendre.py
+        env: { METEOFRANCE_CLE: '${{ secrets.METEOFRANCE_CLE }}' }
+      - run: |
+          git add brut.npz && git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Image brute" && git push -q origin HEAD:radar-fin-test
