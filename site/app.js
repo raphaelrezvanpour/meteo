@@ -1004,19 +1004,22 @@ function serie(c) {
   // Neige si la part des stations au lieu atteint 50 %, pluie et neige mêlées dès 20 % ; ne fait jamais moins de neige que le modèle. La limite affichée de
   // l'heure prend la plus basse des deux, modèle ou stations (lpnK : s.neObs).
   s.tyP = s.ty.slice();   // phase d'avant les stations : la phrase dit « plus tôt que prévu » quand la neige attendue plus tard tombe déjà (31/12, Raph)
-  { const hN = KN(), r = s.r[hN] || 0, p = OBS && r >= .1 && !s.vg[hN] && s.ty[hN] != null && typeof pluie1h === 'function' ? pluie1h(c, s, hN) : null;
-    if (p && !p.sec && p.a === 0) { const o = neObsPt(c.la, c.lo, zde(c));
-      if (o) { s.neObs = { k: hN, k1: hN, L: o.L }; const v = o.part >= .5 ? 2 : o.part >= .2 ? 1 : 0; if (v > s.ty[hN]) { s.ty[hN] = v; s.n[hN] = r * [0, .5, 1][v]; }
+  // Pause (31/12, Raph, Saint-Pierre-de-Chartreuse : il neige à 0,7 °C, une accalmie, et la phrase revenait à « pluie et neige mêlées » pour la suite) : rien ne tombe à l'instant mais
+  // les stations sont toujours froides et humides : leur constat vaut aussi pour ce qui reprend dans les 3 h, avec les mêmes garde-fous de température. Relevés horaires du 10 au 31/12
+  // (1 530 stations, reprise dans les 3 h, l'air ne se réchauffant pas) : neige 84 à 93 %, pluie et neige mêlées 7 à 16 %, jamais pluie seule.
+  { const hN = KN(), r = s.r[hN] || 0, p = OBS && r >= .1 && !s.vg[hN] && s.ty[hN] != null && typeof pluie1h === 'function' ? pluie1h(c, s, hN) : null, tb = !!(p && !p.sec && p.a === 0);
+    if (tb || (OBS && Date.now() - Date.parse(OBS.t) < 54e5 && [1, 2, 3].some(j => (s.r[hN + j] || 0) >= .1 && s.ty[hN + j] != null && s.ty[hN + j] < 2))) { const o = neObsPt(c.la, c.lo, zde(c));
+      if (o && tb) { s.neObs = { k: hN, k1: hN, L: o.L }; const v = o.part >= .5 ? 2 : o.part >= .2 ? 1 : 0; if (v > s.ty[hN]) { s.ty[hN] = v; s.n[hN] = r * [0, .5, 1][v]; } }
         // 21/12 (Raph, Saint-Pierre-de-Chartreuse à 0 h 40 : 0 °C de 870 à 1 300 m aux stations, neige maintenant, puis « pluie et neige » d'AROME toute la nuit
         // alors que rien ne changeait) : le constat des stations dure, tant que la prévision ne change pas vraiment : une heure plus douce d'1 °C que maintenant
         // (ou au-dessus de 1,5 °C) garde la prévision ; un iso 0 de plus de 150 m plus haut arrête tout ; plein effet 3 h, puis la part des stations décroît jusqu'à 6 h (0,75 · 0,5 · 0,25)
-        if (o.part >= .2) { const t0 = s.tt[hN], i0 = typeof isoT === 'function' ? isoT(c, s, ms(hN)) : null;
-          for (let j = 1; j <= 6 && hN + j < s.r.length; j++) { const k = hN + j, rk = s.r[k] || 0;
+        if (o && o.part >= .2) { if (!s.neObs) s.neObs = { k: hN, k1: hN, L: o.L }; const t0 = s.tt[hN], i0 = typeof isoT === 'function' ? isoT(c, s, ms(hN)) : null;
+          for (let j = 1; j <= (tb ? 6 : 3) && hN + j < s.r.length; j++) { const k = hN + j, rk = s.r[k] || 0;
             if (rk < .1 || s.vg[k] || s.ty[k] == null) continue;
             if (t0 != null && s.tt[k] != null && (s.tt[k] > t0 + 1 || s.tt[k] > 1.5)) continue;   // heure nettement plus douce : la prévision garde la main pour elle
             const ik = i0 != null ? isoT(c, s, ms(k)) : null; if (i0 != null && ik != null && ik > i0 + 150) break;
             const pk = o.part * (j <= 3 ? 1 : 1 - (j - 3) * .25), vk = pk >= .5 ? 2 : pk >= .2 ? 1 : 0;
-            if (vk > s.ty[k]) { s.ty[k] = vk; s.n[k] = rk * [0, .5, 1][vk]; } s.neObs.k1 = k; } } } } }
+            if (vk > s.ty[k]) { s.ty[k] = vk; s.n[k] = rk * [0, .5, 1][vk]; } s.neObs.k1 = k; } } } }
   s.i = s.r.map((r, k) => ico(r, s.n[k], s.c[k], jour(c, ms(k)), 1, { o: s.or[k], gl: s.gx[k], h: s.h[k], w: s.w[k], cl: s.cl[k], t: s.tt[k], vo: s.vo[k], vg: s.vg[k], gs: s.gs[k] || (s.gm[k] && (s.ty[k] === 2 || s.n[k] - s.gx[k] > r - s.n[k] ? 'gresiln' : 'gresilp')) }));
   // brouillard mesuré : une station proche le voit maintenant (visibilité < 1 000 m, ou air saturé et calme avec du brouillard mesuré dans la région, voir brHum)
   // -> brouillard pour l'heure en cours, quoi que dise le modèle (l'observation prime : avant, un modèle à moins de 95 % d'humidité l'effaçait, soit 146 des
