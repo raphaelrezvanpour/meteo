@@ -2497,14 +2497,20 @@ const recal = c => { if (!OBS || !SM) return null; const z = zde(c), now = MAINT
     const dz = z != null && s[3] != null ? Math.abs(s[3] - z) : 0; if (dz > 400) continue; const ag = now - Date.parse(s[5]); if (!(ag > -6e5 && ag < 15e6)) continue;
     const m = smDe(s), h = (Date.parse(s[5]) - t0) / 36e5, k = Math.floor(h); if (!m || k < 0 || k + 1 >= m[3].length) continue;
     const e = s[4] - (m[3][k] + (m[3][k + 1] - m[3][k]) * (h - k)); if (Math.abs(e) < 8) L.push({ s, d, e, ag, w: 1 / (d * d + 1) / (1 + (dz / 150) ** 2) * Math.exp(-Math.max(0, ag - 36e5) / 72e5) }); }
-  if (!L.length) return null; L = L.sort((a, b) => b.w - a.w).slice(0, 5);
+  if (!L.length) return null; const L0 = L; let val = null; L = [...L].sort((a, b) => b.w - a.w).slice(0, 5);
   // une station sur place (moins de 6 km, moins de 150 m d'écart d'altitude, relevé de moins de 45 min) : elle seule fait foi, pas besoin des voisines
   // (6 km : la station est souvent à l'écart du centre, ex. Grenoble (CEA) à 5 km du point de Grenoble, Challes-les-Eaux à 3,9 km de Chambéry)
-  let sp = 0; { const p = L.find(x => x.d <= SPKM(z) && x.ag <= 27e5 && (z == null || x.s[3] == null || Math.abs(x.s[3] - z) <= 150)); if (p) { L = [p]; sp = 1; } }
-  if (L.length >= 3) { const t = [...L].sort((a, b) => a.e - b.e), W = sum(L.map(x => x.w)); let q = 0, med = t[0].e; for (const x of t) { q += x.w; if (q >= W / 2) { med = x.e; break; } } L = L.filter(x => Math.abs(x.e - med) <= 3); }
+  let sp = 0; { const p = L.find(x => x.d <= SPKM(z) && x.ag <= 27e5 && (z == null || x.s[3] == null || Math.abs(x.s[3] - z) <= 150));
+    // vallée (31/12, mail d'un habitant de Meylan, 229 m : −1,2° affiché, 5° chez lui) : à altitude égale, une station de fond de vallée à plus de 4 km peut être dans une poche d'air froid
+    // que le lieu n'a pas (Le Versoud, 5,6 km : −1,4° le 30/12 à 9 h ; Grenoble-CEA, 7,4 km : 2,6° ; AROME : 4,5°). Commune basse avec du relief à moins de 20 km (mont7) : les 5 stations qui comptent
+    // le plus, poids en 1/(distance + 4), sans écarter les désaccords, et 80 % de l'écart. Relevés du 10 au 31/12, 14 couples de stations de 4 agglomérations de vallée ou de montagne :
+    // erreurs de plus de 3° 9,8 % -> 5,7 % ; en plaine la station seule reste la meilleure entre 3,5 et 7 km : rien ne change. Pas de « Relevé à » : ce n'est plus la mesure d'une station
+    if (p && p.d > 4 && z != null && z <= 800 && L0.length >= 3 && (CI || fic(c)) && mont7(c, 0)) { val = L0.map(x => ({ ...x, w: 1 / (x.d + 4) / (1 + (Math.abs((x.s[3] ?? z) - z) / 150) ** 2) * Math.exp(-Math.max(0, x.ag - 36e5) / 72e5) })).sort((a, b) => b.w - a.w).slice(0, 5); L = val; }
+    else if (p) { L = [p]; sp = 1; } }
+  if (!val && L.length >= 3) { const t = [...L].sort((a, b) => a.e - b.e), W = sum(L.map(x => x.w)); let q = 0, med = t[0].e; for (const x of t) { q += x.w; if (q >= W / 2) { med = x.e; break; } } L = L.filter(x => Math.abs(x.e - med) <= 3); }
   const W = sum(L.map(x => x.w)), b = L.reduce((a, x) => x.w > a.w ? x : a), m = Math.max(0, Math.round(b.ag / 6e4));   // b : la station qui compte le plus (nommée sur la page)
   // l'écart mesuré vieillit comme la correction des heures suivantes (÷e toutes les 5 h) : un relevé de 2 h n'en garde que ~73 % (après 30 min de grâce)
-  return { m, q: b.s[5], t: b.s[4], d: sum(L.map(x => x.w * x.e * Math.exp(-Math.max(0, x.ag - 18e5) / 18e6))) / W, tr: 1, k: L.length, sp, s: sp ? b.s : null, L: L.map(x => ({ n: lieuSt(joli(x.s[0])), z: x.s[3], m: Math.max(0, Math.round(x.ag / 6e4)) })), z: b.s[3], n: lieuSt(joli(b.s[0])), il: m < 60 ? `${m}${NB}min` : `${Math.floor(m / 60)}${NB}h${m % 60 ? NB + String(m % 60).padStart(2, '0') : ''}` }; };
+  return { m, q: b.s[5], t: b.s[4], d: (val ? .8 : 1) * sum(L.map(x => x.w * x.e * Math.exp(-Math.max(0, x.ag - 18e5) / 18e6))) / W, tr: 1, k: L.length, sp, s: sp ? b.s : null, L: L.map(x => ({ n: lieuSt(joli(x.s[0])), z: x.s[3], m: Math.max(0, Math.round(x.ag / 6e4)) })), z: b.s[3], n: lieuSt(joli(b.s[0])), il: m < 60 ? `${m}${NB}min` : `${Math.floor(m / 60)}${NB}h${m % 60 ? NB + String(m % 60).padStart(2, '0') : ''}` }; };
 /* lever et coucher du soleil (calcul astronomique simple, à la minute près) */
 const HMN = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }), hmn = ms => HMN.format(ms).replace(':00', NB + 'h').replace(':', NB + 'h' + NB);
 const soleil = (c, dj = 0) => { const d = new Date(Date.now() + dj * 864e5), j0 = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()), n = Math.round((j0 - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5), g = 2 * Math.PI / 365 * (n - 1),
@@ -7644,7 +7650,7 @@ function App() {
   useEffect(() => { const f = () => { setHash(ANCR()); if (NAVA.surPlace) NAVA.surPlace = false; else scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const mob = useMob(), mj = /^jour-(.+)-([0-6])$/.exec(hash), mjo = /^jours-(.+)$/.exec(hash), mv = /^ville-(.+)$/.exec(hash), c = V.find(v => v.id === (mj ? mj[1] : mjo ? mjo[1] : mv ? mv[1] : cid)) || V[0];
   useEffect(() => { setCid(c.id); if (!acc || mv || mj || mjo) keep('ville', c.id); }, [c.id, acc]);
-  useEffect(() => { if (!CI && !fic(c)) connu(c).then(() => bump(x => x + 1)).catch(() => {}); }, [c.id]);   // grande ville : ses fiches (pluie dans l'heure, altitude) arrivent après le premier affichage
+  useEffect(() => { if (!CI && !fic(c)) connu(c).then(() => { delete CACHE[c.id]; bump(x => x + 1); }).catch(() => {}); }, [c.id]);   // grande ville : ses fiches (pluie dans l'heure, altitude, relief autour : recal) arrivent après le premier affichage
   // adresse propre (/grenoble-38000…) et balises du référencement à jour : à chaque navigation, et quand l'index des adresses ou pages.json arrivent
   const [, bumpA] = useState(0); useEffect(() => { const f = () => bumpA(x => x + 1); addEventListener('emb-adresses', f); addEventListener('emb-page', f); return () => { removeEventListener('emb-adresses', f); removeEventListener('emb-page', f); }; }, []);
   useEffect(() => { if (NAVA.chemin && !NAVA.attente && (!hash || CHEM(hash))) posa(hash, true); TETE(hash, c); }, [hash, c.id, NAVA.index, NAVA.n, SEOP, ARTL]);   // carte d'accueil affichée : aucune ville n'est encore la sienne, rien à retenir
