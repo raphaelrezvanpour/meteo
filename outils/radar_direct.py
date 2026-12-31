@@ -266,6 +266,17 @@ class Boucle:
         if self.journal:
             with open(self.journal, 'a') as o: o.write(json.dumps(x) + '\n')
         self.bat.set()        # bail réécrit tout de suite (fil du battement)
+        threading.Thread(target=self._fine, args=(b, T), daemon=True).start()      # après tout le reste : ne retarde ni l'image habituelle ni les alertes
+
+    def _fine(self, b, T):
+        """image fine (500 m, radar.fine) de la dernière mesure, pour le zoom du site : d/radar_fin_MM.webp. Sur R2 seulement (pas la branche radar) ;
+        absente ou en retard, le site garde l'image habituelle. Le site vérifie l'heure d'envoi (Last-Modified >= heure de l'image)."""
+        if not hasattr(self.R, 'fine'): return
+        try:
+            t = time.time(); n, w = self.R.fine(b)
+            self.s3.put_object(Bucket=self.B, Key='d/' + n, Body=w, ContentType='image/webp', CacheControl='public, max-age=10')
+            log(f'image fine {hm(T)} : {n}, {len(w) // 1000} ko, sur R2 en {time.time() - t:.1f} s')
+        except Exception as e: log('image fine : pas envoyée', repr(e)[:150])
 
     def instantane(self):
         S = self.D.rstrip('/') + '_branche'; T = S + '.tmp'; shutil.rmtree(T, ignore_errors=True); os.makedirs(T)
