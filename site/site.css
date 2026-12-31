@@ -3136,4 +3136,4 @@ button.dx-lg,button.dx-dh{cursor:pointer}
 .nd .nd-p .lir-n .lir-ng a,.cield .nd-p .lir-n .lir-ng a,body .nd-p .lir-n .lir-ng a{padding:0!important;color:#13224A!important;height:auto;text-shadow:none!important}body .nd-p .lir-n a.lir-na{padding:0!important;color:#1F56C4!important;height:auto;margin-top:10px;text-shadow:none!important}
 /* Nouvel An (31/12) : place pour les vœux et le feu d'artifice entre le texte et le décor */
 .an-h{position:absolute;inset:0;z-index:-1;pointer-events:none}.an-cv{display:block}
-.vm-ciel.ciel-an .vm-in{padding-bottom:168px}.vd-ciel.ciel-an{min-height:775px}.vd-ciel.ciel-an .vm-in{padding-bottom:0}
+.vm-ciel.ciel-an .vm-in{padding-bottom:168px}.vd-ciel.ciel-an .vm-in{padding-bottom:0}.vd-ciel.ciel-an .vm-rl{min-height:44px}
