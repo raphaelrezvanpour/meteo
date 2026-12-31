@@ -3134,3 +3134,6 @@ button.dx-lg,button.dx-dh{cursor:pointer}
 .nd-p .lir-n a,.vm-md .lir-n a{padding:0;border:0;background:none;text-shadow:none;white-space:normal;border-radius:0}.nd-p .lir-ng a,.vm-md .lir-ng a{color:#13224A;min-height:0;height:auto}.nd-p .lir-n a.lir-na,.vm-md .lir-n a.lir-na{color:#1F56C4;height:auto;margin-top:6px}
 .nd-p .lir-nt{margin:0 0 10px}.nd-p .lir-n{margin-left:0;padding:14px 8px 4px}@media(min-width:901px){.lir-v .acc-at{justify-content:flex-start}}
 .nd .nd-p .lir-n .lir-ng a,.cield .nd-p .lir-n .lir-ng a,body .nd-p .lir-n .lir-ng a{padding:0!important;color:#13224A!important;height:auto;text-shadow:none!important}body .nd-p .lir-n a.lir-na{padding:0!important;color:#1F56C4!important;height:auto;margin-top:10px;text-shadow:none!important}
+/* Nouvel An (31/12) : place pour les vœux et le feu d'artifice entre le texte et le décor */
+.an-h{position:absolute;inset:0;z-index:-1;pointer-events:none}.an-cv{display:block}
+.vm-ciel.ciel-an .vm-in{padding-bottom:168px}.vd-ciel.ciel-an{min-height:775px}.vd-ciel.ciel-an .vm-in{padding-bottom:0}
