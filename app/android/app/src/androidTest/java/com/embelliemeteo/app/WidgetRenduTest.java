@@ -22,8 +22,6 @@ import androidx.work.WorkInfo;
 import androidx.work.WorkManager;
 import java.io.File;
 import java.io.FileOutputStream;
-import java.util.List;
-import java.util.UUID;
 import org.json.JSONObject;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -162,6 +160,18 @@ public class WidgetRenduTest {
         try (FileOutputStream f = new FileOutputStream(new File(dossier(c), "reponse.json"))) {
             f.write((recu == null ? "rien" : recu).getBytes("UTF-8"));
         }
+        // relecture toutes les 15 min : programmée une seule fois, et elle relit pour de vrai
+        assertEquals("relecture non programmée", 1, actifs(c));
+        WidgetTravail.programme(c);
+        Thread.sleep(1000);
+        assertEquals(1, actifs(c));
+        WidgetMeteo.prefs(c).edit().putLong("quand", 0).putLong("essai", 0).commit();
+        OneTimeWorkRequest une = new OneTimeWorkRequest.Builder(WidgetTravail.class).build();
+        WorkManager.getInstance(c).enqueue(une);
+        fin = System.currentTimeMillis() + 40_000L;
+        while (System.currentTimeMillis() < fin && WidgetMeteo.prefs(c).getLong("quand", 0) == 0) Thread.sleep(500);
+        assertTrue("la relecture n'a rien rapporté", WidgetMeteo.prefs(c).getLong("quand", 0) > 0);
+        assertTrue(WidgetTravail.saute(3, 15 * 60_000L) && !WidgetTravail.saute(3, 30 * 60_000L) && !WidgetTravail.saute(12, 15 * 60_000L));
         final Exception[] e = new Exception[1];
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
             try {
@@ -177,7 +187,15 @@ public class WidgetRenduTest {
             } catch (Throwable x) {}
         });
         if (e[0] != null) throw e[0];
+        Thread.sleep(3000);
+        assertEquals("relecture encore programmée sans widget", 0, actifs(c));
         assertNotNull("pas de réponse de embelliemeteo.com/api/widget", recu);
         assertTrue(new JSONObject(recu).optBoolean("ok"));
+    }
+
+    private static int actifs(Context c) throws Exception {
+        int n = 0;
+        for (WorkInfo w : WorkManager.getInstance(c).getWorkInfosForUniqueWork(WidgetTravail.NOM).get()) if (!w.getState().isFinished()) n++;
+        return n;
     }
 }
