@@ -53,7 +53,7 @@ self.addEventListener('fetch', e => {
 /* alertes (notifications push), pour la version servie ici (GitHub Pages) ; même code que le service worker de embelliemeteo.com (public/sw.js du projet Lovable).
    Le service des alertes est toujours celui de embelliemeteo.com. */
 const ALR_API = /(^|\.)embelliemeteo\.com$/.test(location.hostname) ? location.origin + '/api/alertes' : 'https://embelliemeteo.com/api/alertes';
-const alrLien = d => new URL(d && d.ville ? '#ville-' + d.ville : '', base()).href;
+const alrLien = d => new URL((d && /^[a-z]{2,10}$/.test(d.type || '') ? '?al=n-' + d.type : '') + (d && d.ville ? '#ville-' + d.ville : ''), base()).href;   // al : ouverture comptée (site/app.js)
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { texte: e.data ? e.data.text() : '' }; }

@@ -138,6 +138,7 @@ const NATIF = (() => {
   addEventListener('native-fcm-token', e => recu(e.detail && e.detail.token));
   if (window.__embFcm) recu(window.__embFcm);
   ecoute('PushNotifications', 'pushNotificationActionPerformed', a => { touche = Date.now(); const d = (a && a.notification && a.notification.data) || {};
+    try { SUIVI.act('alerte_ouverte', { canal: 'notification', genre: d.type }); } catch (e) {}   // compté dans /visiteurs (31/12, Raph)
     if (d.ville && /^[a-z0-9-]{1,60}$/.test(d.ville)) location.hash = 'ville-' + d.ville; });
   const firebase = () => infos || (infos = OS === 'android' ? appel('Embellie', 'infos').catch(() => ({ firebase: false })) : Promise.resolve({ firebase: true }));
   const etatPerm = () => appel('PushNotifications', 'checkPermissions').then(r => r.receive === 'granted' ? 'granted' : r.receive === 'denied' ? 'denied' : 'default');
@@ -588,7 +589,9 @@ const SUIVI_FAB = (W, o = {}) => {
     ville_devinee: ['mode', 'ville', 'co', 'pr'], ville_choisie: ['depuis', 'ville', 'km', 'co', 'pr'], ville_aucune: ['res', 'co', 'pr'], avis: ['note'], plus_donnees: ['action', 'endroit'],
     carte_vue: ['surface', 'mode', 'couche'], carte_utilisee: ['surface', 'action', 'mode', 'couche'], nouveautes: ['action', 'diapo'], scenarios: ['action', 'jour', 'fiabilite', 'endroit'],
     appli_vue: ['source'], appli_fermee: ['source'], appli_clic: ['source'], appli_installee: ['source', 'os', 'jour'],
-    soutien: ['etape', 'canal', 'moyen', 'formule', 'montant', 'mois', 'compte'], pub: ['type', 'etape', 'os'], widget: ['etape', 'cible', 'os'], sondage: ['id', 'etape', 'choix'] };   // soutien et pubs de l'appli (sections Soutien et Pubs de /visiteurs, 22/12)   // appli : bulle, clics pour l'installer (bloc Appli de /visiteurs, 20/12)   // cartes (MESURE.carteVue / carteUtil) : liste blanche aussi côté serveur (/api/suivi)
+    soutien: ['etape', 'canal', 'moyen', 'formule', 'montant', 'mois', 'compte'], pub: ['type', 'etape', 'os'], widget: ['etape', 'cible', 'os'], sondage: ['id', 'etape', 'choix'],
+    alerte_ouverte: ['canal', 'genre'] };   // alerte touchée : notification (appli, navigateur) ou lien d'un e-mail (31/12, Raph)
+  // soutien et pubs de l'appli (sections Soutien et Pubs de /visiteurs, 22/12)   // appli : bulle, clics pour l'installer (bloc Appli de /visiteurs, 20/12)   // cartes (MESURE.carteVue / carteUtil) : liste blanche aussi côté serveur (/api/suivi)
   const act = (nom, p) => { if (!(nom in ACT) || E.length > 200) return; const x = {}; for (const k of ACT[nom]) if (p && p[k] != null && p[k] !== '') x[k] = String(p[k]).slice(0, 60);
     E.push({ i: P ? P.i : Math.max(0, s.i - 1), t: now(), n: nom, x }); if (nom === 'alerte_creee') s.al += 1; mod = true; };
   // ville de l'accueil (voir MESURE.ville) : état gardé pour la page d'accueil, première façon de la trouver et premier choix de la visite
@@ -621,6 +624,10 @@ const SUIVI_FAB = (W, o = {}) => {
    visite (embellie-vid, depuis le 16/12), sinon une ville mémorisée (visiteur d'avant le traceur) ; lu avant que SUIVI ne crée l'identifiant */
 const NV_AVANT = (() => { try { const v = JSON.parse(localStorage.getItem('embellie-vid')); return { t: v && v.t ? +v.t : null, ville: !!localStorage.getItem('embellie-ville'), ancien: !!localStorage.getItem('embellie-nv-ancien') }; } catch (e) { return { t: null, ville: false, ancien: false }; } })();
 const SUIVI = (() => { try { return SUIVI_FAB(window, { ap: NATIF ? 'appli-' + NATIF.os : undefined, arrivee: () => { if (!NAVA.chemin || !location.hash) return null; let c = null; try { c = CHEM(NAVA.ancre); } catch (e) {} return c ? { ch: c, h: '' } : null; } }); } catch (e) { return { page() {}, titre() {}, act() {}, envoie() {}, adresse() {}, etat: 'erreur' }; } })();
+/* visite venue d'une alerte (31/12, Raph : « et ça génère du trafic ? ») : le lien porte « ?al=n-pluie » (notification du navigateur, sw.js) ou « ?al=e-pluie »
+   (e-mail, serveur Embellie). Compté une fois, puis retiré de l'adresse (rechargement et liens partagés ne recomptent pas). Appli : pushNotificationActionPerformed. */
+try { const u = new URL(location.href), al = u.searchParams.get('al'); if (al != null) { u.searchParams.delete('al'); History.prototype.replaceState.call(history, history.state, '', u.href);
+  const m = /^([ne])-([a-z]{2,10})$/.exec(al); if (m) SUIVI.act('alerte_ouverte', { canal: m[1] === 'e' ? 'email' : 'notification', genre: m[2] }); } } catch (e) {}
 /* SUIVI:fin */
 /* ---------- AVIS:debut — « Ton avis » : une bulle propose de noter Embellie (pictos météo, de l'orage au grand soleil) et de laisser une idée ----------
    Moteur d'apparition, sans affichage (composant Avis plus bas ; essai : node outils/avis_test.js). La bulle se montre :
