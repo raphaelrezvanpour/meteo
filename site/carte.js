@@ -39,7 +39,7 @@ const wEnvoie = m => new Promise(ok => { const P = WK; let i = 0; for (let k = 1
 // iPhone et iPad (22/12, vidéo pour Apple : en Prévision la page se rechargeait et l'animation revenait en arrière) : une image de nuages ou de pluie ouverte en entier pèse
 // 23 à 25 Mo, trois fois pendant son décodage, et jusqu'à 4 se décodaient ensemble. Maintenant : un seul décodage à la fois, et images réduites en largeur (RLARG ; nuages
 // à 750 px comme en mode Observé, pluie à 1500 px comme le radar), soit ≈ 5,6 Mo par heure au lieu de 13. Hauteur en proportion : les panneaux empilés gardent leur place
-const RLARG = IOS ? { nuages: 750, pluie: 1500, vent: 600 } : {};
+const RLARG = IOS ? { nuages: 800, pluie: 1600, vent: 640 } : {};
 const DEC = new Map(), DECA = {}, DECMAX = IOS ? 4e7 : 12e7; let DECO = 0, DECN = 0;
 const decB = (id, b, o, ko) => { const e = DEC.get(id); if (e && e.b === b) { e.vu = performance.now(); return e; } if (e) { DECO -= e.px.length; DEC.delete(id); }
   if (!WK || !b || DECA[id] || DECN >= (IOS ? 1 : 2 * WK.w.length)) return null; DECA[id] = 1; DECN++;
@@ -108,10 +108,10 @@ vec3 hach(vec3 c, float a){ float v = smoothstep(.35,.65,vgx())*a; if (v <= 0.) 
 float rr(vec4 e, vec2 q){ if (wp >= 1.) return pis(q); float c = mix(g(C,q-e.xy,0.,n2), g(D,q+e.zw,0.,n2), u); return wp > 0. ? mix(c, pis(q), wp) : c; }
 float vr(vec4 d, vec2 q){ if (wp >= 1.) return pis(q); float c = v(d,q,0.); return wp > 0. ? mix(c, pis(q), wp) : c; }
 // lisse les paliers de compression sans toucher aux vrais contrastes
-float doux(sampler2D s, float seuil){ float c = g(s,p,0.), m = c*2.; vec2 e = vec2(1./1500.,1./938.)*3.2; for(int i=0;i<8;i++){ float a = float(i)*.7854, q = i%2==0?1.:2.; m += g(s,p+vec2(cos(a),sin(a))*e*q,0.); } m/=10.; return mix(m,c,smoothstep(seuil*.6,seuil*1.6,abs(c-m))); }
+float doux(sampler2D s, float seuil){ float c = g(s,p,0.), m = c*2.; vec2 e = vec2(1./1600.,1./1000.)*3.2; for(int i=0;i<8;i++){ float a = float(i)*.7854, q = i%2==0?1.:2.; m += g(s,p+vec2(cos(a),sin(a))*e*q,0.); } m/=10.; return mix(m,c,smoothstep(seuil*.6,seuil*1.6,abs(c-m))); }
 // température à paliers : là où le champ varie doucement (mer, plaines), lissage plus large (anneaux de 2,6 et 5,2 points) pour que la limite d'un palier
 // ne suive pas les crans de 0,28 °C de l'image ; les vrais contrastes (côtes, fronts, relief) gardent la valeur de doux()
-float douxT(sampler2D s){ float d = doux(s,.0075), m = 0.; vec2 e = vec2(1./1500.,1./938.); for (int i=0;i<12;i++){ float a = float(i)*1.0472 + (i<6 ? 0. : .5236), r = i<6 ? 2.6 : 5.2; m += g(s,p+vec2(cos(a),sin(a))*e*r,0.); }
+float douxT(sampler2D s){ float d = doux(s,.0075), m = 0.; vec2 e = vec2(1./1600.,1./1000.); for (int i=0;i<12;i++){ float a = float(i)*1.0472 + (i<6 ? 0. : .5236), r = i<6 ? 2.6 : 5.2; m += g(s,p+vec2(cos(a),sin(a))*e*r,0.); }
   m = (m + d*4.)/16.; return mix(m, d, smoothstep(.0035,.009,abs(d-m))); }
 vec3 pal(float x){ return texture(P, vec2(clamp(x,.002,.998),.5)).rgb; }
 // mode Observé des couches Température et Vent (oc = 1) : part mesurée (canal vert du 1er panneau : 1 près d'une station, 0 sans station à moins de 40-50 km)
@@ -137,8 +137,8 @@ vec3 cl3(vec4 d, vec2 q){ vec3 c = vec3(v(d,q,0.), v(d,q,1.), v(d,q,2.)); if (ob
 float cv(vec3 c){ return 1.-(1.-.95*smoothstep(.16,.5,c.x))*(1.-.86*smoothstep(.16,.58,c.y)); }
 // épaisseur : bas + moyens + sommets froids (infrarouge) là où il y a des nuages
 float ep(vec3 c){ float cov = 1.-(1.-c.x)*(1.-c.y); return clamp(.45*c.x + .3*c.y + .5*smoothstep(.22,.6,c.z)*cov, 0., 1.); }
-vec4 nuage(vec4 d, float jo){ vec2 e = vec2(1./1500.,1./938.)*3.4; vec3 c0 = cl3(d,p), x1 = cl3(d,p+vec2(e.x,0.)), x2 = cl3(d,p-vec2(e.x,0.)), y1 = cl3(d,p+vec2(0.,e.y)), y2 = cl3(d,p-vec2(0.,e.y)), m3 = (c0*2.+x1+x2+y1+y2)/6.;
-  float bord = smoothstep(0.,.8,mix(g(A,p,3.),g(B,p,3.),uv)); vec2 qn = (p-d.xy)*vec2(1500.,938.); float nz = fb(qn*.45), ne = fb(qn*.2)-fb(qn*.2+vec2(.25,.25));
+vec4 nuage(vec4 d, float jo){ vec2 e = vec2(1./1600.,1./1000.)*3.4; vec3 c0 = cl3(d,p), x1 = cl3(d,p+vec2(e.x,0.)), x2 = cl3(d,p-vec2(e.x,0.)), y1 = cl3(d,p+vec2(0.,e.y)), y2 = cl3(d,p-vec2(0.,e.y)), m3 = (c0*2.+x1+x2+y1+y2)/6.;
+  float bord = smoothstep(0.,.8,mix(g(A,p,3.),g(B,p,3.),uv)); vec2 qn = (p-d.xy)*vec2(1600.,1000.); float nz = fb(qn*.45), ne = fb(qn*.2)-fb(qn*.2+vec2(.25,.25));
   float E = ep(m3), En = E + nz*.16*(1.-.6*E), x = clamp((En-.03)/.97, 0., 1.);
   // opacité progressive : fins ~0,15-0,3, moyens ~0,6-0,65, épais ~0,9
   float cov = 1.-(1.-m3.x)*(1.-m3.y), sh = smoothstep(.12,.42, cov+nz*.3), Ex = E+nz*.12, ab = sh*(.15+.42*smoothstep(.05,.4,Ex)+.4*smoothstep(.38,.78,Ex)), body = smoothstep(.12,.6,E), th = smoothstep(.35,.85,E);
@@ -185,8 +185,8 @@ void main(){
       cc += vec3(.97,.98,1.)*flocons()*smoothstep(.45,.85,sf)*smoothstep(.085,.15,x)*.85; }
     o = vec4(croix(cc, A, B, n),1.); }
   else if (L==1 || L==4) { vec4 c = ciel(d); vec3 fo = sol_(); float tr = smoothstep(.2,.35,texture(T,p).b), sh2 = texture(T,p).r*2.; fo *= mix(1., .55+.55*pow(clamp(sh2,0.,1.6),1.2), tr*.9);
-    { vec2 so = vec2(-1./1500.,-1./938.)*4.; float co = smoothstep(.1,.7,max(v(d,p+so,0.),v(d,p+so,1.)*.85)) - smoothstep(.1,.7,max(v(d,p,0.),v(d,p,1.)*.85))*.8; fo *= 1.-.3*max(co,0.)*jour()*vec3(1.,.95,.86); }
-    { float ca = min(c.a*1.4,1.)*jour(); fo = mix(fo, mix(fo, vec3(dot(fo,vec3(.3,.59,.11)))*vec3(.95,.98,1.04), .6)*.88, .6*ca); } fo = mix(fo, c.rgb, c.a); if (L==4) { vec4 e = f(0.); vec2 r1 = vec2(1./2250.,1./1406.); float x0 = rr(e,p), xb = x0*2., xw = 0.; for (int i=0;i<4;i++){ float an = float(i)*1.5708+.7854; vec2 q = vec2(cos(an),sin(an))*r1; xb += rr(e,p+q*1.4); xw += rr(e,p+q*3.6); } xb /= 6.; xw /= 4.;
+    { vec2 so = vec2(-1./1600.,-1./1000.)*4.; float co = smoothstep(.1,.7,max(v(d,p+so,0.),v(d,p+so,1.)*.85)) - smoothstep(.1,.7,max(v(d,p,0.),v(d,p,1.)*.85))*.8; fo *= 1.-.3*max(co,0.)*jour()*vec3(1.,.95,.86); }
+    { float ca = min(c.a*1.4,1.)*jour(); fo = mix(fo, mix(fo, vec3(dot(fo,vec3(.3,.59,.11)))*vec3(.95,.98,1.04), .6)*.88, .6*ca); } fo = mix(fo, c.rgb, c.a); if (L==4) { vec4 e = f(0.); vec2 r1 = vec2(1./2400.,1./1500.); float x0 = rr(e,p), xb = x0*2., xw = 0.; for (int i=0;i<4;i++){ float an = float(i)*1.5708+.7854; vec2 q = vec2(cos(an),sin(an))*r1; xb += rr(e,p+q*1.4); xw += rr(e,p+q*3.6); } xb /= 6.; xw /= 4.;
       float x = mix(xb, x0, .4), s2 = x; vec3 r = texture(Q, vec2(clamp(x,.002,.998),.5)).rgb;
       float sf = sfx(tr); r = mix(r, mix(palN(x), palN(s2), .35), smoothstep(.25,.75,sf)); float a = smoothstep(.065,.105,xb)*mix(mix(.38,.72,sf),.95,smoothstep(.15,.27,xb)), rim = smoothstep(.06,.08,xb)*(1.-smoothstep(.085,.11,xb));
       fo *= 1.-.12*smoothstep(.045,.13,max(xw,xb))*(1.-a); fo *= 1.-.1*a; fo = hach(mix(fo, r, a), a); fo = mix(fo, mix(vec3(.10,.30,.52), vec3(.56,.08,.34), smoothstep(.25,.75,sf)), rim*.24); float ls = 1.-smoothstep(0., fwidth(sf)*1.6+.002, abs(sf-.5)); fo = mix(fo, vec3(1.,.97,1.), ls*a*.75); fo += paillette()*smoothstep(.5,.9,sf)*a*.5; if (sf > .5) fo = mix(fo, vec3(1.), grain()*smoothstep(.5,.9,sf)*min(a*1.3,1.)*GR);
@@ -376,7 +376,7 @@ const FMOB = { 'terrain.webp': 'terrain-m.webp', 'jour.jpg': 'jour-m.webp', 'lum
 // radar observé : chaque image (2 panneaux de 2250 x 1406, le 2e vide) est décodée recadrée sur le 1er panneau et réduite à 1500 px de large,
 // hors du fil principal (createImageBitmap) et en avance ; la carte en fait une texture dédiée puis libère l'image (fenêtre glissante, voir Carte.radar)
 const RHIST = 2 * 36e5 + 6e4;   // radar : 2 dernières heures au plus (22/12, Raph)
-const RW = 1500, RH = 938, RAV = IOS ? 2 : 8, RDEC = {}, RCARTES = new Set(), RKO = {}; let RENC = 0, RATT = 0, RBOU = null;   // RBOU : début de la boucle de lecture (ms) quand elle ne part pas de la première image (lecture automatique de la page Carte : 2 dernières heures)   // RKO[k] : essais de décodage ratés (3 : image sautée)   // RDEC[k] : { b : image décodée (null en cours) } ; RENC : décodages en cours ; RATT : lecture retenue (mesure)
+const RW = 1600, RH = 1000, RAV = IOS ? 2 : 8, RDEC = {}, RCARTES = new Set(), RKO = {}; let RENC = 0, RATT = 0, RBOU = null;   // RBOU : début de la boucle de lecture (ms) quand elle ne part pas de la première image (lecture automatique de la page Carte : 2 dernières heures)   // RKO[k] : essais de décodage ratés (3 : image sautée)   // RDEC[k] : { b : image décodée (null en cours) } ; RENC : décodages en cours ; RATT : lecture retenue (mesure)
 // image recadrée sur le premier panneau (2250 x 1406) et réduite à RW x RH ; avec worker : octets bruts { px, w, h, c, close } envoyés ensuite par bandes (mêmes octets
 // qu'avant, vérifié), sinon ImageBitmap envoyée d'un bloc
 const decPan = (b, c) => WK ? wEnvoie({ op: 'img', b, c, cr: [0, 0, 2250, 1406], rs: [RW, RH] }).then(m => { if (m.err) throw m.err; return { px: m.px, w: m.w, h: m.h, c, close() {} }; })
@@ -694,7 +694,7 @@ let NOBG = 0; const chargeNuagesObs = (L, fl) => { const nL = (L || []).length; 
   const p = Promise.all(L.map(f => prendre('d/' + f.f + '?t=' + f.t.replace(/\W/g, '')).catch(() => null))).then(B => { const ok = L.filter((f, k) => B[k]); if (!ok.length) { NOB = null; return null; }
     const Bs = B.filter(Boolean); Bs.forEach((b, k) => { brut[dir + (k + 1)] = new Blob([b], { type: 'image/webp' }); });
     // toutes les images sont décodées d'avance (750 px de large, un seul canal) : l'animation ne décode plus rien en route, donc ni saccade ni trou
-    const W = 750, H = Math.round(W * 3752 / 1500), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d', { willReadFrequently: true });
+    const W = 800, H = Math.round(W * 3752 / 1500), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d', { willReadFrequently: true });
     const canal = b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none', resizeWidth: W, resizeHeight: H, resizeQuality: 'medium' }).then(im => { cx.clearRect(0, 0, W, H); cx.drawImage(im, 0, 0); im.close(); const d = cx.getImageData(0, 0, W, H).data, r = new Uint8Array(W * H); for (let i = 0; i < r.length; i++) r[i] = d[i * 4]; return r; }).catch(() => new Uint8Array(W * H));   // image illisible : ciel vide à cette heure plutôt qu'un chargement sans fin
     const px = [], fil = async () => { for (let k; (k = px.length) < Bs.length;) { px[k] = null; px[k] = await canal(Bs[k]); } };   // 3 décodages en parallèle
     return Promise.all([fil(), IOS ? 0 : fil(), IOS ? 0 : fil(), vfl]).then(x => { NOB = { t: ok.map(f => Date.parse(f.t)), f: ok, dir, cle, px, W, H, fl: x[3] }; dit(); return NOB; }); });

@@ -10,7 +10,8 @@ sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'outils
 
 BASE = ['https://files.data.gouv.fr/meteofrance-pnt/pnt', 'https://meteofrance-pnt.s3.rbx.io.cloud.ovh.net/pnt']
 OUT, TMP = 'sortie', 'grib'; os.makedirs(OUT, exist_ok=True); os.makedirs(TMP, exist_ok=True)
-W, H = 2250, 1406                                  # la maille d'AROME : un pixel par centième de degré
+W = round(100 * emprise.L); H = round(W * .625 - .01)   # la maille d'AROME : un pixel par centième de degré (2400 x 1500 pour 24°, 2250 x 1406 pour 22,5°)
+MI, TV = (round(W / 1.5), round(H / 1.5 + .2)), (round(W * 1200 / 2250), round(W * 750 / 2250))   # nuages et températures (1600 x 1000), vent (1280 x 800)
 
 def chemin(run, res, pkg, ech): return f'{run}/arome/{res}/{pkg}/arome__{res}__{pkg}__{ech}__{run}.grib2'
 
@@ -112,7 +113,7 @@ def flux(a, b):
     """Déplacement entre deux heures (en pixels), lissé : sert à animer, pas à prévoir."""
     q = lambda z: cv2.GaussianBlur(cv2.resize((np.clip(z, 0, 1) * 255).astype('uint8'), (W // 4, H // 4), interpolation=cv2.INTER_AREA), (0, 0), 2.2)
     f = cv2.calcOpticalFlowFarneback(q(a), q(b), None, .5, 6, 45, 4, 7, 1.5, cv2.OPTFLOW_FARNEBACK_GAUSSIAN); p = cv2.resize(((q(a) > 8) | (q(b) > 8)).astype('f4'), (W // 4, H // 4)) + .004
-    return np.dstack([cv2.resize(cv2.GaussianBlur(f[..., c] * p, (0, 0), 16) / cv2.GaussianBlur(p, (0, 0), 16), (112, 70), interpolation=cv2.INTER_AREA) * 4 for c in (0, 1)])
+    return np.dstack([cv2.resize(cv2.GaussianBlur(f[..., c] * p, (0, 0), 16) / cv2.GaussianBlur(p, (0, 0), 16), (112, 70), interpolation=cv2.INTER_AREA) * 4 * 2250 / W for c in (0, 1)])   # déplacements toujours en 1/2250 de la largeur (unité du site)
 def flux2(a, b, grille=(112, 70), sig=0):
     """Utilisé pour les cartes (validé par Raph le 12/12). Remplaçant de flux() : flot optique DIS (OpenCV) à demi-résolution, peu lissé, pondéré par l'intensité.
     Mesuré sur le run du 12/12 15 h (41 paires d'heures) : accord à mi-heure entre l'image h et h+1 déplacées (pluie > 0,1 mm/h)
@@ -123,7 +124,7 @@ def flux2(a, b, grille=(112, 70), sig=0):
     if sig:   # lissage facultatif, pondéré par l'intensité (les noyaux de pluie comptent plus que la bruine)
         p = np.sqrt(cv2.resize(np.maximum(qa, qb), (W // 4, H // 4), interpolation=cv2.INTER_AREA).astype('f4') / 255) + .004
         f = np.dstack([cv2.GaussianBlur(f[..., c] * p, (0, 0), sig) / cv2.GaussianBlur(p, (0, 0), sig) for c in (0, 1)])
-    return cv2.resize(f, grille, interpolation=cv2.INTER_AREA)
+    return cv2.resize(f, grille, interpolation=cv2.INTER_AREA) * 2250 / W   # en 1/2250 de la largeur (unité du site)
 def ecrire(dossier, h, panneaux, taille, q):
     """Valeurs brutes en niveaux de gris, un panneau sous l'autre ; q=None : sans perte."""
     os.makedirs(f'{OUT}/{dossier}', exist_ok=True); a = np.vstack([np.clip(cv2.resize(np.asarray(p, 'f4'), taille, interpolation=cv2.INTER_AREA) if taille != p.shape[::-1] else p, 0, 255) for p in panneaux]).round().astype('uint8')
@@ -857,8 +858,8 @@ def phase_arome(run, NH, V, la, lo, g0, ZT, t0):
                 m = (np.nan_to_num(r0) + np.nan_to_num(r1)) / 2; fl = lambda x: cv2.GaussianBlur(x.astype('f4'), (0, 0), 13); gs = fl(g); p = np.clip(gs / .12, 0, 1) * .75; x = m * (1 - p) + p * fl(m) * np.clip(g / (gs + .03), 0, 5); x[cv2.dilate(m.astype('f4'), np.ones((7, 7), 'uint8')) < .04] = 0
                 Z = np.clip(np.log(np.maximum(carte(x), .01) / .06) / np.log(1000), 0, 1) * bord.ok; o = (np.nan_to_num(o0) + np.nan_to_num(o1)) / 2 if o0 is not None else np.zeros_like(m); ecrire('pluie', hh, [np.round(Z * 63) * 4, np.clip(carte(o), 0, 1) * 255 * bord.ok], (W, H), None); return Z
             g = np.nan_to_num(C['z']); Z = pluie(h - 1, rav, r, gav, oav, orx) if h > 1 else None; rav, gav, oav = r, g, orx
-            e = [np.clip(pl(C[k]), 0, 100) * 2.55 for k in 'lmh']; BT = np.clip((295 - pl(C['bt'])) * 3, 0, 255); ecrire('nuages', h, [e[0], 255 - (255 - e[1]) * (255 - .6 * e[2]) / 255, BT, bord.f * 255], (1500, 938), 80)
-            ecrire('temp', h, [(pl(C['t'] - 273.15) + 25) * 3.6], (1500, 938), 88); ecrire('vent', h, [pl(gu * 3.6) * 1.25, pl(gaussian_filter(np.nan_to_num(u), 2)) * 3.6 + 128, pl(gaussian_filter(np.nan_to_num(v), 2)) * 3.6 + 128], (1200, 750), 85)
+            e = [np.clip(pl(C[k]), 0, 100) * 2.55 for k in 'lmh']; BT = np.clip((295 - pl(C['bt'])) * 3, 0, 255); ecrire('nuages', h, [e[0], 255 - (255 - e[1]) * (255 - .6 * e[2]) / 255, BT, bord.f * 255], MI, 80)
+            ecrire('temp', h, [(pl(C['t'] - 273.15) + 25) * 3.6], MI, 88); ecrire('vent', h, [pl(gu * 3.6) * 1.25, pl(gaussian_filter(np.nan_to_num(u), 2)) * 3.6 + 128, pl(gaussian_filter(np.nan_to_num(v), 2)) * 3.6 + 128], TV, 85)
             ci = (e[0] * .45 + e[1] * .25 + BT * .5) / 255
             if zav is not None and Z is not None: FP.append(flux2(zav * 1.4, Z * 1.4))
             if av is not None: FN.append(flux2(av, ci))

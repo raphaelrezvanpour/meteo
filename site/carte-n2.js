@@ -29,7 +29,7 @@ vec2 f(float s){ vec2 q = vec2(p.x*.5, (s+p.y)*.5), m = vec2(.5/224.,.5/140.); q
 float v(vec2 d, vec2 q, float k){ return mix(g(A,q-d*u,k), g(B,q+d*(1.-u),k), u); }
 float rr(vec2 e, vec2 q){ return mix(g(C,q-e*u,0.,n2), g(D,q+e*(1.-u),0.,n2), u); }
 // lisse les paliers de compression sans toucher aux vrais contrastes
-float doux(sampler2D s, float seuil){ float c = g(s,p,0.), m = c*2.; vec2 e = vec2(1./1500.,1./938.)*3.2; for(int i=0;i<8;i++){ float a = float(i)*.7854, q = i%2==0?1.:2.; m += g(s,p+vec2(cos(a),sin(a))*e*q,0.); } m/=10.; return mix(m,c,smoothstep(seuil*.6,seuil*1.6,abs(c-m))); }
+float doux(sampler2D s, float seuil){ float c = g(s,p,0.), m = c*2.; vec2 e = vec2(1./1600.,1./1000.)*3.2; for(int i=0;i<8;i++){ float a = float(i)*.7854, q = i%2==0?1.:2.; m += g(s,p+vec2(cos(a),sin(a))*e*q,0.); } m/=10.; return mix(m,c,smoothstep(seuil*.6,seuil*1.6,abs(c-m))); }
 vec3 pal(float x){ return texture(P, vec2(clamp(x,.002,.998),.5)).rgb; }
 // jour ou nuit, point par point : hauteur réelle du soleil, la nuit avance d'est en ouest
 float jour(){ float lon = radians(-12.6+p.x*22.5), lat = 2.*atan(exp(radians(60.2789-p.y*14.0625)))-1.5708, ha = radians((sol.x-12.)*15.)+lon; float e = sin(lat)*sin(sol.y)+cos(lat)*cos(sol.y)*cos(ha); return smoothstep(-.15,.06,e); }
@@ -39,15 +39,15 @@ float vn(vec2 q){ vec2 i = floor(q), w = fract(q); w = w*w*(3.-2.*w); return mix
 float fb(vec2 q){ return vn(q)*.62 + vn(q*2.17+vec2(7.3,1.9))*.38 - .5; }
 vec3 cl3(vec2 d, vec2 q){ return vec3(v(d,q,0.), v(d,q,1.), v(d,q,2.)); }
 float cv(vec3 c){ return 1.-(1.-.95*smoothstep(.16,.5,c.x))*(1.-.86*smoothstep(.16,.58,c.y)); }
-vec4 nuage(vec2 d, float jo){ vec2 e = vec2(1./1500.,1./938.)*3.4; vec3 c0 = cl3(d,p), x1 = cl3(d,p+vec2(e.x,0.)), x2 = cl3(d,p-vec2(e.x,0.)), y1 = cl3(d,p+vec2(0.,e.y)), y2 = cl3(d,p-vec2(0.,e.y)), m3 = (c0*2.+x1+x2+y1+y2)/6.;
-  float gx = cv(x1)-cv(x2)+dot(x1-x2,vec3(.3,.2,0.)), gy = cv(y1)-cv(y2)+dot(y1-y2,vec3(.3,.2,0.)), bord = smoothstep(0.,.8,g(A,p,3.)); vec2 qn = (p-d*u)*vec2(1500.,938.); float nz = fb(qn*.45), ne = fb(qn*.2)-fb(qn*.2+vec2(.25,.25));
+vec4 nuage(vec2 d, float jo){ vec2 e = vec2(1./1600.,1./1000.)*3.4; vec3 c0 = cl3(d,p), x1 = cl3(d,p+vec2(e.x,0.)), x2 = cl3(d,p-vec2(e.x,0.)), y1 = cl3(d,p+vec2(0.,e.y)), y2 = cl3(d,p-vec2(0.,e.y)), m3 = (c0*2.+x1+x2+y1+y2)/6.;
+  float gx = cv(x1)-cv(x2)+dot(x1-x2,vec3(.3,.2,0.)), gy = cv(y1)-cv(y2)+dot(y1-y2,vec3(.3,.2,0.)), bord = smoothstep(0.,.8,g(A,p,3.)); vec2 qn = (p-d*u)*vec2(1600.,1000.); float nz = fb(qn*.45), ne = fb(qn*.2)-fb(qn*.2+vec2(.25,.25));
   // bas et moyens : amas cotonneux, plus légers là où le ciel n'est que partiellement couvert
   float cold = smoothstep(.3,.58,m3.z), my = m3.y*(1.-.8*cold*(1.-smoothstep(.2,.6,m3.x))), lo = smoothstep(.16,.5, m3.x+nz*.34)*mix(.5,1.,smoothstep(.35,.9,m3.x)), mi = smoothstep(.16,.58, my+nz*.24)*mix(.5,1.,smoothstep(.35,.9,my));
   float ab = (1.-(1.-.95*lo)*(1.-.88*mi))*.73, body = clamp(lo+mi*.8,0.,1.);
   vec3 nr = normalize(vec3(-gx*2.2, -gy*2.2, 1.)); float sd = clamp(dot(nr, normalize(vec3(-1.,-1.,1.2)))/.647-1., -.8, .6)*body*mix(.35,1.,jo);
   vec3 c = vec3(.995,.997,1.) + (sd > 0. ? vec3(.07)*sd : vec3(.16,.15,.115)*sd) + ne*.1*lo*mix(.3,1.,jo);
   // hauts : voiles en filaments étirés dans le sens du vent, nacrés
-  vec2 dr = normalize(d+vec2(2e-4,6e-5)), qh = (p-d*u)*vec2(1500.,938.); float al = dot(qh,dr), ac = dot(qh,vec2(-dr.y,dr.x));
+  vec2 dr = normalize(d+vec2(2e-4,6e-5)), qh = (p-d*u)*vec2(1600.,1000.); float al = dot(qh,dr), ac = dot(qh,vec2(-dr.y,dr.x));
   float fz = vn(vec2(al*.05, ac*.55)+vec2(fb(qh*.12)*1.6, 0.)), ri = pow(1.-abs(fz*2.-1.), 3.), fz2 = vn(vec2(al*.09, ac*1.1)+vec2(3.7,9.1)), ri2 = pow(1.-abs(fz2*2.-1.), 4.);
   float hi = smoothstep(.08,.45, m3.y)*cold*(.2+.8*clamp(ri*.85+ri2*.55,0.,1.)), ah = .5*hi*(1.-.6*body);
   float vt = smoothstep(.08,.45, m3.y)*cold, fi = clamp(ri*.85+ri2*.55,0.,1.); c = mix(c, vec3(.84,.885,.97), vt*(.12+.3*(1.-fi))*body) + vec3(.035)*fi*vt*body;
@@ -74,8 +74,8 @@ void main(){
       cc += vec3(.97,.98,1.)*flocons()*smoothstep(.45,.85,sf)*smoothstep(.085,.15,x)*.85; }
     o = vec4(croix(cc, A, B, n),1.); }
   else if (L==1 || L==4) { vec4 c = ciel(d); vec3 fo = sol_(); float tr = smoothstep(.2,.35,texture(T,p).b), sh2 = texture(T,p).r*2.; fo *= mix(1., .55+.55*pow(clamp(sh2,0.,1.6),1.2), tr*.9);
-    { vec2 so = vec2(-1./1500.,-1./938.)*4.; float co = smoothstep(.1,.7,max(v(d,p+so,0.),v(d,p+so,1.)*.85)) - smoothstep(.1,.7,max(v(d,p,0.),v(d,p,1.)*.85))*.8; fo *= 1.-.3*max(co,0.)*jour()*vec3(1.,.95,.86); }
-    { float ca = min(c.a*1.3,1.)*jour(); fo = mix(fo, mix(fo, vec3(dot(fo,vec3(.3,.59,.11)))*vec3(.96,.99,1.05), .5)*.6+.36, .45*ca); } fo = mix(fo, c.rgb, c.a); if (L==4) { vec2 e = f(0.), r1 = vec2(1./2250.,1./1406.); float x0 = rr(e,p), xb = x0*2., xw = 0.; for (int i=0;i<4;i++){ float an = float(i)*1.5708+.7854; vec2 q = vec2(cos(an),sin(an))*r1; xb += rr(e,p+q*1.4); xw += rr(e,p+q*3.6); } xb /= 6.; xw /= 4.;
+    { vec2 so = vec2(-1./1600.,-1./1000.)*4.; float co = smoothstep(.1,.7,max(v(d,p+so,0.),v(d,p+so,1.)*.85)) - smoothstep(.1,.7,max(v(d,p,0.),v(d,p,1.)*.85))*.8; fo *= 1.-.3*max(co,0.)*jour()*vec3(1.,.95,.86); }
+    { float ca = min(c.a*1.3,1.)*jour(); fo = mix(fo, mix(fo, vec3(dot(fo,vec3(.3,.59,.11)))*vec3(.96,.99,1.05), .5)*.6+.36, .45*ca); } fo = mix(fo, c.rgb, c.a); if (L==4) { vec2 e = f(0.), r1 = vec2(1./2400.,1./1500.); float x0 = rr(e,p), xb = x0*2., xw = 0.; for (int i=0;i<4;i++){ float an = float(i)*1.5708+.7854; vec2 q = vec2(cos(an),sin(an))*r1; xb += rr(e,p+q*1.4); xw += rr(e,p+q*3.6); } xb /= 6.; xw /= 4.;
       float x = mix(xb, x0, .4), s2 = x; vec3 r = texture(Q, vec2(clamp(x,.002,.998),.5)).rgb;
       float sf = neigeF(tr); r = mix(r, mix(palN(x), palN(s2), .35), smoothstep(.25,.75,sf)); float a = smoothstep(.065,.105,xb)*mix(mix(.38,.72,sf),.95,smoothstep(.15,.27,xb)), rim = smoothstep(.06,.08,xb)*(1.-smoothstep(.085,.11,xb));
       fo *= 1.-.12*smoothstep(.045,.13,max(xw,xb))*(1.-a); fo *= 1.-.1*a; fo = mix(fo, r, a); fo = mix(fo, mix(vec3(.10,.30,.52), vec3(.56,.08,.34), smoothstep(.25,.75,sf)), rim*.24); float ls = 1.-smoothstep(0., fwidth(sf)*1.6+.002, abs(sf-.5)); fo = mix(fo, vec3(1.,.97,1.), ls*a*.75); fo += paillette()*smoothstep(.5,.9,sf)*a*.5; fo = mix(fo, vec3(1.), grain()*smoothstep(.5,.9,sf)*a*.5);

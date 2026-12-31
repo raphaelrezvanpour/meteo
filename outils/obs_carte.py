@@ -34,6 +34,7 @@ ICI = os.path.dirname(os.path.abspath(__file__))
 LON0, DLON, LAT0 = emprise.LON0, emprise.L, emprise.LAT0
 my = lambda la: np.degrees(np.log(np.tan(np.pi / 4 + np.radians(la) / 2)))
 Y1, DY = float(my(LAT0)), emprise.DY
+MI, TV = ((1500, 938), (1200, 750)) if DLON == 22.5 else (tuple(round(DLON * x) for x in (200 / 3, 125 / 3)), tuple(round(DLON * x) for x in (160 / 3, 100 / 3)))   # mêmes tailles que collecte.py (24° : 1600 x 1000, 1280 x 800)
 GAMMA = -.0065                          # °C par mètre (atmosphère standard)
 # emprise des stations retenues : France et pays voisins couverts par la grille d'affichage (Belgique, Luxembourg, Suisse) ; les stations un peu à l'est du bord
 # de la carte (Grisons, jusqu'à 10,6° E) ne sont pas dessinées mais servent encore aux valeurs estimées près du bord
@@ -99,7 +100,7 @@ def ecrit_webp(nom, planes):
 def temperature(o, P=ST):
     S = [s for s in o['s'] if s[3] is not None and s[4] is not None and EMPRISE(s[1], s[2])]
     sla, slo, sz, t = (np.array([s[i] for s in S], 'f8') for i in (1, 2, 3, 4))
-    w, h = 1500, 938; lo, la = grille(w, h); z = relief(w, h)
+    w, h = MI; lo, la = grille(w, h); z = relief(w, h)
     T, cov = champ(sla, slo, sz, t, la, lo, z, P, GAMMA)
     img = np.zeros((h, w, 3), 'u1'); img[..., 0] = np.clip(np.round((np.nan_to_num(T, nan=0) + 25) * 3.6), 0, 255); img[..., 1] = np.round(cov * 255)
     pastilles = [[x[0], x[1], x[2], x[3], x[4], 1 if len(x) > 6 else 0] for x in S]   # 6e valeur : station principale (mesure aussi l'humidité, le vent…), montrée d'abord
@@ -139,7 +140,7 @@ def vent(V, P=SV):
     sla, slo, sz = (np.array([s[i] for s in V], 'f8') for i in (1, 2, 3))
     dd, ff = np.radians([s[4] for s in V]), np.array([s[5] for s in V], 'f8')
     u, v = -ff * np.sin(dd), -ff * np.cos(dd)   # composantes vers l'est et vers le nord (direction où va le vent)
-    w, h = 1200, 750; lo, la = grille(w, h); z = relief(w, h)
+    w, h = TV; lo, la = grille(w, h); z = relief(w, h)
     X, cov = champ(sla, slo, sz, np.c_[ff, u, v], la, lo, z, P, 0.)
     X = np.nan_to_num(X, nan=0.); X[..., 0] = np.maximum(X[..., 0], 0)
     p0 = np.zeros((h, w, 3), 'u1'); p0[..., 0] = np.clip(np.round(X[..., 0] * 1.25), 0, 255); p0[..., 1] = np.round(cov * 255)
@@ -344,7 +345,7 @@ def releves(o, fobs, fst):
         if len(ii) >= 200: champs[nom] = tuple(np.array([St[K[i]][j] for i in ii], 'f8') for j in (1, 2, 3)) + (np.array([col[i] for i in ii], 'f8'),)
     return obsc, obsh, champs
 
-def carte_t(sla, slo, sz, val, w=1500, h=938, P=ST):
+def carte_t(sla, slo, sz, val, w=MI[0], h=MI[1], P=ST):
     lo, la = grille(w, h); z = relief(w, h)
     X, cov = champ(sla, slo, sz, val, la, lo, z, P, GAMMA)
     img = np.zeros((h, w, 3), 'u1'); img[..., 0] = np.clip(np.round((np.nan_to_num(X, nan=0) + 25) * 3.6), 0, 255); img[..., 1] = np.round(cov * 255)
@@ -384,7 +385,7 @@ def neige_obs(o):
         dz = A[:, 2] - A[i, 2]; d = np.hypot(*(K - K[i]).T); neige[i] = bool(np.any(froid & (dz >= 150) & (dz <= 700) & (d < 15)))
     pluie = A[:, 3] >= 1.4
     if not neige.any(): return None, 0
-    w, h = 1500, 938; lo, la = grille(w, h); z = relief(w, h); Px, Py = (lo * 111.2 * math.cos(math.radians(46.5))), la * 111.2
+    w, h = MI; lo, la = grille(w, h); z = relief(w, h); Px, Py = (lo * 111.2 * math.cos(math.radians(46.5))), la * 111.2
     Ws, Ls, Wr = np.zeros((h, w)), np.zeros((h, w)), np.zeros((h, w))
     def fen(i):   # fenêtre de la grille à moins de 15 km de la station i (lignes, colonnes) et distances (km)
         c = (A[i, 1] - LON0) / DLON * w; r = (Y1 - my(A[i, 0])) / DY * h; n = 15 / (111.2 * math.cos(math.radians(A[i, 0])) * DLON / w) + 2
@@ -423,7 +424,7 @@ def main():
         hh = o['t'][11:13]; nom = f'obsc_ne_h{hh}.webp'
         if ok:
             from PIL import Image
-            Image.fromarray(ne).resize((750, 469), Image.BOX).save(f'{D}/{nom}', 'WEBP', lossless=True, quality=100, method=4)
+            Image.fromarray(ne).resize((MI[0] // 2, (MI[1] + 1) // 2), Image.BOX).save(f'{D}/{nom}', 'WEBP', lossless=True, quality=100, method=4)
         try: H = json.load(open(f'{D}/obsc_ne.json', encoding='utf-8')); H = H.get('h') or [] if emprise.meme(H) else []
         except Exception: H = []
         H = [x for x in H if isinstance(x, list) and len(x) == 2 and x[0][:13] != o['t'][:13]] + [[o['t'], nom if ok else None]]

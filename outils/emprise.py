@@ -1,7 +1,7 @@
 """Emprise commune des cartes (accueil, En direct, Tempêtes) : une seule valeur à changer, dans emprise.json (racine du dépôt), pour les calculs ET le site
 (le site lit « emp » dans previsions.json, radar.json, pi.json, sat.json, obsc.json et choisit ses fonds de carte en conséquence).
   L = 22,5 : longitudes -12,6 à 9,9, bas à 41,89° N (le sud de la Corse manque ; avis Google Play de paul, 30/12/2026)
-  L = 24   : longitudes -12,6 à 11,4, bas à 41,19° N (Corse entière) ; mêmes tailles d'images (2250 x 1406, 1500 x 938), 6 % moins fin
+  L = 24   : longitudes -12,6 à 11,4, bas à 41,19° N (Corse entière) ; prévisions en 2400 x 1500 et 1600 x 1000 (même finesse qu’à 22,5°) ; radar, AROME-PI et satellite calculés en 2250 x 1406, affichés en 1600 x 1000
 Deux clés : « L » = prévisions (collecte.py, qui appelle collecte()) ; « direct » = radar, satellite, AROME-PI, stations (tous les autres scripts).
 Bascule : « L » d'abord, puis « direct » dès que la nouvelle prévision est publiée (sinon ces couches attendraient la fin de la collecte).
 Retour arrière : remettre 22.5. Les images gardées d'un passage à l'autre et faites avec une autre emprise sont refaites ou reprojetées (meme, reprojette)."""
