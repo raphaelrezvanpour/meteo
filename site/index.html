@@ -133,7 +133,9 @@ setTimeout(window.EMB_PRE_LANCE,8000);
 /* lieu hors des grandes villes (commune « c… », sommet « p… ») : ville mémorisée, villes suivies ou adresse demandée. app.js (demarre) lit alors communes.json
    (et sommets.json) avant le premier affichage, une fois les scripts exécutés : demandés dès maintenant, repris par indexC / index (app.js) */
 try{var g=function(k){try{return JSON.parse(localStorage.getItem('embellie-'+k))}catch(e){return null}},su=g('suivies'),I=[g('ville')].concat(Array.isArray(su)?su:[],(/ville-((?:[cp]\d|c[A-Z]{2})\w+)|jour-((?:[cp]\d|c[A-Z]{2})\w+)-/.exec('#'+a)||[]).slice(1)).filter(function(x){return typeof x==='string'&&/^(?:[cp]\d|c[A-Z]{2})/.test(x)});
- if(I.length){P['communes.json']=fetch('communes.json').catch(function(){return null});if(I.some(function(x){return x[0]==='p'}))P['sommets.json']=fetch('sommets.json').catch(function(){return null})}
+ /* 31/12 : une commune française n'a besoin que des fiches de son département (seo/com/<dép>.json, fiches() dans app.js), pas des 1,8 Mo de communes.json */
+ var FI=I.filter(function(x){return !/^c\d[\dAB]\d{3}$/.test(x)});I.forEach(function(x){var m=/^c(\d[\dAB])\d{3}$/.exec(x),u=m&&'seo/com/'+m[1].toLowerCase()+'.json';if(u&&!P[u])P[u]=fetch(u).catch(function(){return null})});
+ if(FI.length){P['communes.json']=fetch('communes.json').catch(function(){return null});if(I.some(function(x){return x[0]==='p'}))P['sommets.json']=fetch('sommets.json').catch(function(){return null})}
  /* et le fichier de prévisions de leur département (d/c/<dép>.webp?v=<collecte>, adresse de commune() dans app.js), dès que l'en-tête des prévisions arrive */
  var DP={},DJ=g('communes')||{};I.forEach(function(x){var m=/^c(97\d|\d\w)/.exec(x),e=DJ[x];if(m)DP[m[1]]=1;else if(/^c[A-Z]{2}/.test(x)&&e&&e.dep)DP[e.dep]=1});   /* Belgique, Suisse, Luxembourg : province ou canton retenu avec le lieu */
  if(Object.keys(DP).length)P['d/previsions.json'].then(function(r){return r&&r.ok?r.clone().text():''}).then(function(t){var m=/^\s*\{"run":"[^"]*","collecte":"([^"]*)"/.exec(t);if(!m)return;var q='?v='+m[1].replace(/\W/g,'');
