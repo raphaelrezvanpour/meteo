@@ -48,7 +48,7 @@ const decB = (id, b, o, ko) => { const e = DEC.get(id); if (e && e.b === b) { e.
     if (P) P.ok++; const v = { w: m.w, h: m.h, px: m.px, b, vu: performance.now() }; DEC.set(id, v); DECO += v.px.length;
     if (DECO > DECMAX) { const L = [...DEC.entries()].sort((x, y) => x[1].vu - y[1].vu); for (const [k, x] of L) { if (DECO <= DECMAX * .85) break; if (k === id) continue; DEC.delete(k); DECO -= x.px.length; } } dit(); }); return null; };
 const VS = `#version 300 es
-in vec2 a; uniform vec4 vue; out vec2 p; void main(){ p = vue.xy + (a*.5+.5)*vec2(1.,-1.)*vue.zw + vec2(0.,vue.w); gl_Position = vec4(a,0.,1.); }`;
+in vec2 a; uniform vec4 vue; out vec2 p; out float hb; void main(){ hb = step(.0005, max(max(-vue.x, vue.x+vue.z-1.), max(-vue.y, vue.y+vue.w-1.))); p = vue.xy + (a*.5+.5)*vec2(1.,-1.)*vue.zw + vec2(0.,vue.w); gl_Position = vec4(a,0.,1.); }`;
 // fond de la carte Observé : teintes d'altitude version C (choix de Raph, 17/12 : vert en plaine, brun en montagne) ; ?fond=0 pour l'ancien fond
 const FOBS = (new URLSearchParams(location.search).get('fond') || 'C').toUpperCase();
 const HYP0 = `  vec3 c = z < 300. ? mix(vec3(.875,.914,.835), vec3(.902,.925,.820), z/300.) : z < 800. ? mix(vec3(.902,.925,.820), vec3(.937,.922,.800), (z-300.)/500.) : z < 1400. ? mix(vec3(.937,.922,.800), vec3(.910,.851,.737), (z-800.)/600.)
@@ -159,6 +159,7 @@ vec3 croix(vec3 c, sampler2D a, sampler2D b, float m){ if (m < 1.5 || ox < .5) r
   float x = mix(g(a,q,1.,m), g(b,q,1.,m), u); if (x < .1) return c; float k = smoothstep(.1,.35,x), s = cs*mix(.17,.26,k), d = min(abs(l.x+l.y), abs(l.x-l.y))*.7071, inb = step(max(abs(l.x),abs(l.y)), s);
   c = mix(c, vec3(.05,.06,.09), (1.-smoothstep(1.4,2.4,d))*step(max(abs(l.x),abs(l.y)), s+1.2)*.75); return mix(c, mix(vec3(1.,.87,.42), vec3(1.,.96,.2), k), (1.-smoothstep(.55,1.25,d))*inb); }
 vec4 ciel(vec4 d){ float jo = jour(); vec4 c = nuage(d, jo); vec3 k = mix(c.rgb*vec3(.83,.86,.93), c.rgb, jo); if (VAR==2) k = mix(k, k*vec3(.55,.62,.85), (1.-jo)*.35); return vec4(k, c.a); }
+in float hb;
 void main(){
   EP = wp > 0. ? fpi() : vec4(0.); vec3 t = texture(T,p).rgb; float sh = t.r*2., terre = smoothstep(.2,.35,t.b), fr = smoothstep(.6,.85,t.b); vec4 d = f(L==0?0.:1.);
   if (L==0 && ng > .5) { /* couche Neige (choix de Raph : variante A) : où il neige (blanc / bleu glacier selon l'intensité), pluie discrète, zones assez froides pour la neige en voile glacier */
@@ -198,6 +199,7 @@ void main(){
     if (VAR==2) { vec2 q = p; float acc = 0., wsum = 0.; for (int i=0;i<14;i++){ vec2 w = vec2(mix(g(A,q,1.),g(B,q,1.),u)-.5, -(mix(g(A,q,2.),g(B,q,2.),u)-.5)); float sp = length(w); vec2 dir = sp > .001 ? w/sp : vec2(0.); vec2 cell = floor(q/(px*3.)); float ph = fract(hs(cell) - tm*.35*(.4+sp*4.) + float(i)/14.); float wt = 1.-float(i)/14.; acc += smoothstep(.82,1.,ph)*wt; wsum += wt; q -= dir*px*2.2; }
       float st = acc/wsum; c = mix(c*.78, c, .6) + vec3(1.)*st*1.25*smoothstep(4.,25.,x); }
     if (oc > .5) { float cv = couv(); c = nonMes(mix(hyp(terre,sh), c, ap*.62*cv*terre), cv, terre); } o = vec4(c,1.); }
+  if (hb > .5) { vec2 q = max(-p, p-1.); o.rgb = mix(o.rgb, vec3(.016,.063,.106), max(smoothstep(-.018, 0., q.x), smoothstep(-.006, 0., q.y))); }   // hors des données (dézoom sur écran large) : fondu vers le fond
 }`;
 const VARIANTE = 2;
 const hex = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)), NOMS = ['pluie', 'nuages', 'temp', 'vent', 'ciel'], PAN = { pluie: 1, nuages: 4, temp: 1, vent: 3, ciel: 4 };
