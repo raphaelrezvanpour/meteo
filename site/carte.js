@@ -390,16 +390,20 @@ const rDec = k => { if (!RAD || k < 1 || k > RAD.t.length || RDEC[k] || RENC >= 
     // et la lecture attendait cette image sans fin, figée avant la dernière image
     .then(b => { RENC--; if (RDEC[k] !== o || !RAD || RAD.g !== o.g) { b.close(); if (RDEC[k] === o) delete RDEC[k]; dit(); return; } o.b = b; dit(); }, () => { RENC--; if (RDEC[k] === o) delete RDEC[k]; RKO[k] = (RKO[k] || 0) + 1; dit(); }); };
 // images prêtes pour l'instant q (ms) : 0 = la paire affichée manque, 1 = paire prête, 2 = paire et image suivante prêtes (sans carte en mode Observé : 2)
-// radar fin (31/12, Raph : un utilisateur trouvait le radar grossier) : au zoom, animation arrêtée, la dernière image observée est remplacée par la même à 500 m sans lissage
-// (d/radar_fin_MM.webp, 3750 px de large, outils/radar.py ; MM = minute de l'image). Chargée seulement quand elle sert ; absente ou d'une autre heure (Last-Modified) : on garde
+// radar fin (31/12, Raph : un utilisateur trouvait le radar grossier) : au zoom, animation arrêtée, l'image observée est remplacée par la même à 500 m sans lissage
+// (3750 px de large, outils/radar.py). Chargée seulement quand elle sert ; absente ou d'une autre heure (Last-Modified) : on garde
 // l'image habituelle et on réessaie. Une seule image à la fois en mémoire (≈ 9 Mo).
 const RFKM = .95, RF = { k: '', b: null, n: 0, en: 0, t: 0 };   // RFKM : km par pixel CSS en dessous duquel l'image fine sert (téléphone : vue de moins de ~370 km de large)
-const finCle = () => RAD && RAD.t.length ? new Date(RAD.t[RAD.t.length - 1]).toISOString().slice(0, 16) : '';
-const finUtile = (vue, w, q) => !!RAD && !window.ANIMJEU && q >= RAD.t[RAD.t.length - 1] - 3e4 && vue[2] / w * (devicePixelRatio || 1) * EMPL() * 111.3 * .69 < RFKM && !/[?&]radarfin=0(&|$)/.test(location.search);
-const finCharge = () => { const k = finCle(); if (RF.k !== k) { if (RF.b && RF.b.close) RF.b.close(); Object.assign(RF, { k, b: null, n: 0, en: 0, t: 0 }); } if (!k || RF.b || RF.en || RF.n >= 5 || performance.now() < RF.t) return; RF.en = 1; const T = RAD.t[RAD.t.length - 1];
-  const rate = () => { if (RF.k !== k) return; RF.en = 0; RF.n++; RF.t = performance.now() + 2e4; setTimeout(dit, 20100); };
-  fetch('d/radar_fin_' + k.slice(14, 16) + '.webp?t=' + k.replace(/\D/g, '')).then(x => { const lm = Date.parse(x.headers.get('last-modified') || ''); if (!x.ok || (lm && lm < T)) throw 0; return x.blob(); })
-    .then(b => WK ? wEnvoie({ op: 'img', b, c: 1 }).then(m => { if (m.err) throw m.err; return { px: m.px, w: m.w, h: m.h }; }) : bmp(b)).then(b => { if (RF.k !== k) { if (b.close) b.close(); return; } RF.b = b; RF.en = 0; dit(); }).catch(rate); };
+// toutes les images des 2 dernières heures (31/12, Raph : « j'ai que la toute dernière qui est détaillée ») : à l'arrêt, l'image observée la plus proche du curseur ; en lecture, images habituelles.
+// Fichier : d/radar_fin_HMM.webp (H = heure UTC modulo 4). On attend 0,2 s que le curseur se pose avant de télécharger ; les 6 derniers fichiers restent en mémoire (~0,3 Mo chacun).
+const finI = q => { if (!RAD || !RAD.t.length) return -1; const T = RAD.t; let k = T.length - 1; while (k > 0 && Math.abs(T[k - 1] - q) <= Math.abs(T[k] - q)) k--; return k === T.length - 1 && q > T[k] || Math.abs(T[k] - q) <= 1.6e5 ? k : -1; };
+const finUtile = (vue, w, q) => !!RAD && !window.ANIMJEU && vue[2] / w * (devicePixelRatio || 1) * EMPL() * 111.3 * .69 < RFKM && finI(q) >= 0 && !/[?&]radarfin=0(&|$)/.test(location.search);
+const FINB = new Map(), finCharge = q => { const i = finI(q), T = i < 0 ? 0 : RAD.t[i], k = T ? new Date(T).toISOString().slice(0, 16) : '', der = i === RAD.t.length - 1;
+  if (RF.k !== k) { if (RF.b && RF.b.close) RF.b.close(); const att = der || FINB.has(k) ? 0 : 200; Object.assign(RF, { k, b: null, n: 0, en: 0, t: performance.now() + att }); if (att) setTimeout(dit, att + 10); }
+  if (!k || RF.b || RF.en || RF.n >= 5 || performance.now() < RF.t) return; RF.en = 1;
+  const rate = () => { if (RF.k !== k) return; RF.en = 0; RF.n += der ? 1 : 3; RF.t = performance.now() + 2e4; setTimeout(dit, 20100); };
+  (FINB.has(k) ? Promise.resolve(FINB.get(k)) : fetch('d/radar_fin_' + (+k.slice(11, 13) % 4) + k.slice(14, 16) + '.webp?t=' + k.replace(/\D/g, '')).then(x => { const lm = Date.parse(x.headers.get('last-modified') || ''); if (!x.ok || (lm && lm < T)) throw 0; return x.blob(); }))
+    .then(b => { FINB.delete(k); FINB.set(k, b); if (FINB.size > 6) FINB.delete(FINB.keys().next().value); return WK ? wEnvoie({ op: 'img', b, c: 1 }).then(m => { if (m.err) throw m.err; return { px: m.px, w: m.w, h: m.h }; }) : bmp(b); }).then(b => { if (RF.k !== k) { if (b.close) b.close(); return; } RF.b = b; RF.en = 0; dit(); }).catch(rate); };
 const radarPret = q => { if (!RAD || !RCARTES.size) return 2; const T = RAD.t, n = T.length; let k = 0; while (k < n - 1 && T[k + 1] <= q) k++; const ok = j => j > n || RKO[j] >= 3 || [...RCARTES].some(c => c.rT[j]) || !!(RDEC[j] && RDEC[j].b);
   const r = ok(k + 1) && ok(k + 2) ? ok(k + 3) ? 2 : 1 : 0; if (r < 2) RATT = 1; return r; };
 // lecture douce en mode Observé (comme prevVit) : [facteur de vitesse voulu, instant (ms) le plus loin possible] ; ralentit sur le dernier quart d'heure prêt
@@ -555,7 +559,7 @@ class Carte {
     if (this.derR && ok(this.derR[0]) && ok(this.derR[1])) return [this.derR[0], this.derR[1], -9, this.derR[2], 1, -1];
     return [this.vide, this.vide, -9, 0, 1, -1]; }
   // radar fin : texture prête (ou null : en route) ; envoyée par bandes comme les autres (pompe)
-  finTex() { finCharge(); const k = RF.k; if (this.fT && this.fT.k !== k) { this.g.deleteTexture(this.fT.t); this.fT = null; } if (this.fT) return this.fT.px ? null : this.fT.t; const b = RF.b; if (!b) return null;
+  finTex(q) { finCharge(q); const k = RF.k; if (this.fT && this.fT.k !== k) { this.g.deleteTexture(this.fT.t); this.fT = null; } if (this.fT) return this.fT.px ? null : this.fT.t; const b = RF.b; if (!b) return null;
     const t = b.px ? this.texB(b.w, b.h, 1) : this.tex(b, 'r'); t._id = 'radarfin'; this.fT = b.px ? { k, t, px: b.px, w: b.w, h: b.h, c: 1, y: 0 } : { k, t }; return b.px ? null : t; }
   // AROME-PI : texture de l'image k (1 = première échéance) ; vient : la téléverser maintenant si elle est décodée
   pTex(k, vient, now = true) { const o = this.pT[k]; if (o) { if (o.px) { if (!now) return null; this.finit(o); } return o.t; } const d = PDEC[k]; if (!d || !d.b) { pDec(k); return null; } if (!vient) return null;
@@ -620,7 +624,7 @@ class Carte {
     return [this.vide, this.vide, -9, 0, 1]; }
   // x : heure du modèle (1 = première), vue : [x0, y0, largeur, hauteur] en fractions du monde, quand : instant affiché (ms)
   // fige : geste en cours (déplacement, zoom) : on ne redessine que si la vue change, animations arrêtées, rien n'est préparé d'avance
-  dessine(L, x, vue, quand, w, h, orx, rad, fige) { if (this.mort) return; const g = this.g; const ng = L === 'neige' ? 1 : 0; if (ng) L = 'pluie'; this.ng = ng; let l = NOMS.indexOf(L); const dir = l === 4 ? 'nuages' : L, fin = rad && rad !== 'sat' && rad !== 'st' && !ng && (l === 0 || l === 4) && finUtile(vue, w, quand) ? this.finTex() : null, cle = [L + (ng ? 'N' : ''), fin ? 1 : 0, x.toFixed(3), vue.map(v => v.toFixed(6)), Math.round(quand / 6e4), w, h, !!orx, String(rad), !!RAD, SAT ? SAT.dir : '', NOB ? NOB.dir : '', PI ? PI.g : 0, OBC ? OBC.g : 0, rad === 'st' ? [OBV.k, OBV.ap, OBC && OBC.tn ? 1 : 0, OBC && OBC.tx ? 1 : 0].join('/') : ''].join(); const anime = !fige && (window.ANIMJEU || (l === 3 && window.ANIM));   // hors lecture, seul le vent bouge tout seul (filets) : les autres couches ne changent qu'avec l'heure ou la vue (flocons et paillettes sont retirés)
+  dessine(L, x, vue, quand, w, h, orx, rad, fige) { if (this.mort) return; const g = this.g; const ng = L === 'neige' ? 1 : 0; if (ng) L = 'pluie'; this.ng = ng; let l = NOMS.indexOf(L); const dir = l === 4 ? 'nuages' : L, fin = rad && rad !== 'sat' && rad !== 'st' && !ng && (l === 0 || l === 4) && finUtile(vue, w, quand) ? this.finTex(quand) : null, cle = [L + (ng ? 'N' : ''), fin ? 1 : 0, x.toFixed(3), vue.map(v => v.toFixed(6)), Math.round(quand / 6e4), w, h, !!orx, String(rad), !!RAD, SAT ? SAT.dir : '', NOB ? NOB.dir : '', PI ? PI.g : 0, OBC ? OBC.g : 0, rad === 'st' ? [OBV.k, OBV.ap, OBC && OBC.tn ? 1 : 0, OBC && OBC.tx ? 1 : 0].join('/') : ''].join(); const anime = !fige && (window.ANIMJEU || (l === 3 && window.ANIM));   // hors lecture, seul le vent bouge tout seul (filets) : les autres couches ne changent qu'avec l'heure ou la vue (flocons et paillettes sont retirés)
     this.fige = !!fige; if (!this.neuf && cle === this.cle && !anime) { this.occupe = this.pompe(fige); return; } this.nd = (this.nd || 0) + 1; this.cle = cle; this.neuf = false; this.manque = false; if (WK) this.win = {};   // fenêtre d'avance refaite par paire()
     x = Math.max(1, Math.min(DB.nh, x)); const vs = rad === 'sat' && SAT;   // mode satellite : les images observées remplacent la prévision (rien d'autre n'est chargé)
     let [A, B, a, u, nA] = vs ? this.sat(quand) : this.paire(dir, x), R = l === 4 && !vs ? this.paire('pluie', x) : [null, null, -9, 0, 1]; if (l === 4 && R[2] < 0) a = -9; if (vs) l = 5;

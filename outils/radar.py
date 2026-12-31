@@ -56,13 +56,13 @@ def image(b):
 WF, HF = 3750, 2344                                                                    # image fine : ~500 m par pixel, la finesse de la mosaïque
 def fine(b):
     """Image fine pour le zoom (site/carte.js, finCharge) : même code des intensités que image(), à 500 m, sans aucun lissage. Un seul panneau.
-    -> (nom du fichier, octets). Nom par minute de l'heure (radar_fin_00 à _55) : douze fichiers réécrits d'une heure sur l'autre, rien à nettoyer."""
+    -> (nom du fichier, octets). Nom radar_fin_HMM, H = heure UTC modulo 4 : 48 fichiers réécrits toutes les 4 h (le site montre les 2 dernières heures), rien à nettoyer."""
     f = h5py.File(io.BytesIO(b)); d = f['dataset1/data1/data'][()].astype('f4'); q = dict(f['dataset1/data1/what'].attrs); k = WF / emprise.L
     y = my(51.5) - (np.arange(HF) + .5) * (H / W * WF / HF) / k; la = np.degrees(2 * np.arctan(np.exp(np.radians(y))) - np.pi / 2); lo = -12.6 + (np.arange(WF) + .5) / k
     mm = np.where(d >= q['undetect'], 0, d * q['gain'] + q['offset']) * 12; r, c = index(f, lo, la)
     x = cv2.remap(mm, c, r, cv2.INTER_LINEAR, borderValue=0); x[x < .06] = 0; Z = np.clip(np.log(np.maximum(x, .01) / .06) / np.log(1000), 0, 1)
     o = io.BytesIO(); Image.fromarray((np.round(Z * 63) * 4).astype('uint8')).convert('RGB').save(o, 'webp', lossless=True, quality=70, method=4)
-    w = f['dataset1/what'].attrs; return f"radar_fin_{(w['enddate'] + w['endtime']).decode()[10:12]}.webp", o.getvalue()
+    w = f['dataset1/what'].attrs; t = (w['enddate'] + w['endtime']).decode(); return f"radar_fin_{int(t[8:10]) % 4}{t[10:12]}.webp", o.getvalue()
 
 Z2R = lambda Z: np.where(Z > 0, .06 * 1000 ** Z, 0.)                                  # niveau d'image (0-1) -> mm/h
 R2Z = lambda x: np.clip(np.log(np.maximum(x, .01) / .06) / np.log(1000), 0, 1) * (x >= .1)
