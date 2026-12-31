@@ -1,0 +1,43 @@
+name: Carte agrandie (essai, rien de publié)
+on:
+  push:
+    branches: [claude/carte-corse-test]
+permissions:
+  contents: write
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EMPRISE: '24'
+      METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      RADAR_DIR: radar
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy h5py pyproj pillow opencv-python-headless requests eccodes eccodeslib
+      - name: Reprendre les données publiées (lecture seule)
+        run: |
+          mkdir -p radar obs && git fetch -q --depth 1 origin radar && git archive FETCH_HEAD | tar -x -C radar
+          git fetch -q --depth 1 origin satpi && git archive FETCH_HEAD | tar -x -C radar
+          git fetch -q --depth 1 --filter=blob:none origin historique && git show FETCH_HEAD:obs/stations.csv > obs/stations.csv; git show FETCH_HEAD:obs/dernieres.json.gz > obs/dernieres.json.gz || true
+      - name: Radar
+        run: python outils/radar.py 2>&1 | tee -a journal.txt
+      - name: Satellite
+        if: always()
+        run: python outils/satellite.py radar 2>&1 | tee -a journal.txt
+      - name: AROME-PI
+        if: always()
+        run: python outils/aromepi.py radar 2>&1 | tee -a journal.txt
+      - name: Stations
+        if: always()
+        run: python outils/obs_carte.py 2>&1 | tee -a journal.txt
+      - name: Prévisions (6 h)
+        if: always()
+        run: HEURES=6 timeout 40m python collecte.py 2>&1 | tail -80 | tee -a journal.txt
+      - name: Garder le résultat dans une branche d'essai
+        if: always()
+        run: |
+          mkdir -p res && cp journal.txt res/; rm -rf radar/.git; cp -r radar res/radar; for d in pluie nuages temp vent previsions.json flux.webp; do cp -r sortie/$d res/ 2>/dev/null || true; done
+          cd res && git init -q -b r && git add -A && git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "essai carte agrandie" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" r:claude/carte-corse-resultat
