@@ -81,6 +81,8 @@ jobs:
         if: always()
         run: |
           s=$(python3 -c "import time; n=time.time(); c=300; o=90; t=(n//c)*c+o; t=t+c if t-n<45 else t; print(int(max(0,t-n-25)))")
-          echo "relance dans $s s"; sleep $s && gh workflow run satpi.yml --ref main --repo ${{ github.repository }}
+          echo "relance dans $s s"; sleep $s
+          # 31/12 : une erreur 500 de GitHub à cet instant arrêtait toute la chaîne (nuages et AROME-PI figés une heure) : cinq essais, puis secours de radar.yml
+          for att in 5 15 30 60 0; do gh workflow run satpi.yml --ref main --repo ${{ github.repository }} && exit 0; echo "relance refusée, nouvel essai dans $att s"; sleep $att; done; exit 1
         env:
           GH_TOKEN: ${{ github.token }}

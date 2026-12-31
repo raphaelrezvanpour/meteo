@@ -251,6 +251,18 @@ jobs:
                 if d > now: continue
                 h = min(51, math.ceil((now - d).total_seconds() / 3600) + 30); run = d.strftime('%Y-%m-%dT%H:00:00Z')
                 if all(ok(f'{run}/arome/001/{q}/arome__001__{q}__{h:02d}H__{run}.grib2') for q in ('SP1', 'SP2', 'SP3')): print(run); break
+      # Satellite et AROME-PI (satpi.yml) : se relance lui-même toutes les 5 min ; si la chaîne s'est cassée (31/12 : erreur 500 de GitHub, une heure sans
+      # nuages observés), on la relance ici : aucun passage en cours ou en attente, et dernier départ il y a plus de 12 min.
+      - name: "Satellite et AROME-PI arrêtés : les relancer"
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 1
+        run: |
+          gh run list --workflow satpi.yml -L 5 --json status,createdAt --repo ${{ github.repository }} > /tmp/satpi.json
+          AGIR=$(jq -r 'if length == 0 then "non" elif any(.[]; .status != "completed") then "non" elif (now - (map(.createdAt | fromdateiso8601) | max)) > 720 then "oui" else "non" end' /tmp/satpi.json)
+          if [ "$AGIR" = "oui" ]; then gh workflow run satpi.yml --ref main --repo ${{ github.repository }} && echo "satpi.yml relancé"; else echo "satellite et AROME-PI : en marche"; fi
+        env:
+          GH_TOKEN: ${{ github.token }}
       # Cartes des modèles : même problème (le cron toutes les 2 h de cartes-modeles.yml part ~1 fois par jour). Dès qu'un modèle a un run
       # plus récent complet que celui publié sur la branche modeles, on relance le calcul pour ce(s) modèle(s) seulement (≈ 3 s par passage ici).
       # Pas de relance si un calcul est en cours ou a été lancé il y a moins de 25 min (un extracteur en panne n'est pas relancé toutes les 5 min).
