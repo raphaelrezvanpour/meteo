@@ -5,7 +5,8 @@ import base64, datetime as dt, glob, gzip, io, json, os, tarfile, time, requests
 import numpy as np, h5py, cv2
 from PIL import Image
 from pyproj import Transformer
-W, H = 2250, 1406; K = W / 22.5; my = lambda la: np.degrees(np.log(np.tan(np.pi / 4 + np.radians(la) / 2)))
+import emprise
+W, H = 2250, 1406; K = W / emprise.L; my = lambda la: np.degrees(np.log(np.tan(np.pi / 4 + np.radians(la) / 2)))
 _y = my(51.5) - (np.arange(H) + .5) / K; LAT = np.degrees(2 * np.arctan(np.exp(np.radians(_y))) - np.pi / 2); LON = -12.6 + (np.arange(W) + .5) / K
 D = os.environ.get('RADAR_DIR', 'radar'); os.makedirs(D, exist_ok=True)
 
@@ -58,7 +59,9 @@ def lit(f): return np.array(Image.open(f))[:H, :, 0].astype('f4') / 252
 def modele(T):
     """Pluie prévue par le mélange Embellie à l'instant T (interpolée entre deux heures), lue dans la dernière prévision publiée (dossier prevision/)."""
     try:
-        m = json.load(open('prevision/previsions.json')); R0 = dt.datetime.fromisoformat(m['run'].replace('Z', '+00:00')); h = (T - R0).total_seconds() / 3600
+        m = json.load(open('prevision/previsions.json'))
+        if not emprise.meme(m): return None
+        R0 = dt.datetime.fromisoformat(m['run'].replace('Z', '+00:00')); h = (T - R0).total_seconds() / 3600
         a, u = int(h), h - int(h); f = lambda n: f'prevision/pluie/{n:02d}.webp'
         if not (os.path.exists(f(a)) and os.path.exists(f(a + 1))): return None
         return (1 - u) * Z2R(lit(f(a))) + u * Z2R(lit(f(a + 1)))
@@ -121,8 +124,18 @@ def flux_radar(B):
     t0 = time.time(); r = mouvement.b64(mouvement.tuiles(B, champs, f'{D}/fl_cache.npz', 'mouvement radar'))
     print('mouvement radar en', round(time.time() - t0, 1), 's', flush=True); return r
 
+def change_emprise():
+    """Emprise des cartes changée (emprise.json) depuis le dernier passage : les images gardées (4 h) sont remises à la nouvelle échelle."""
+    try: o = json.load(open(f'{D}/radar.json'))
+    except Exception: return
+    if emprise.meme(o): return
+    for f in glob.glob(f'{D}/2*.webp'):
+        a = np.array(Image.open(f)); a[:H] = emprise.reprojette(a[:H], float(o.get('emp') or 22.5)); Image.fromarray(a).save(f, 'webp', lossless=True, quality=70, method=4)
+    if os.path.exists(f'{D}/fl_cache.npz'): os.remove(f'{D}/fl_cache.npz')
+    print('radar : emprise changée, images gardées remises à', emprise.L, flush=True)
+
 def main():
-    t0 = time.time(); P = paquet(); P.update(dernier())
+    change_emprise(); t0 = time.time(); P = paquet(); P.update(dernier())
     for n, b in sorted(P.items()):
         t, w, part = image(b); f = f'{D}/{t:%Y%m%d%H%M}.webp'
         if not os.path.exists(f): open(f, 'wb').write(w); print('radar', t.isoformat(), round(len(w) / 1e3), 'ko, pluie sur', round(100 * part, 1), '% de la carte', flush=True)
@@ -130,7 +143,7 @@ def main():
     for f in L[:-48]: os.remove(f)
     L = L[-48:]; ts = [dt.datetime.strptime(os.path.basename(f)[:12], '%Y%m%d%H%M').strftime('%Y-%m-%dT%H:%MZ') for f in L]; B = [open(f, 'rb').read() for f in L]
     P = []   # radar prolongé : mis de côté (la carte radar montre seulement ce qui a été observé)
-    B += [b for _, b in P]; o = dict(t=ts + [t.strftime('%Y-%m-%dT%H:%MZ') for t, _ in P], obs=len(ts), i=[base64.b64encode(b).decode() for b in B])
+    B += [b for _, b in P]; o = dict(emp=emprise.L, t=ts + [t.strftime('%Y-%m-%dT%H:%MZ') for t, _ in P], obs=len(ts), i=[base64.b64encode(b).decode() for b in B])
     try: o['fl'] = flux_radar(B)
     except Exception as e: print('mouvement radar : échec', repr(e)[:200], flush=True)
     json.dump(o, open(f'{D}/radar.json', 'w'), separators=(',', ':'))

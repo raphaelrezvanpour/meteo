@@ -6,6 +6,7 @@ from scipy.ndimage import map_coordinates, gaussian_filter, distance_transform_e
 from PIL import Image
 import cv2
 import jour_passe
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'outils')); import emprise
 
 BASE = ['https://files.data.gouv.fr/meteofrance-pnt/pnt', 'https://meteofrance-pnt.s3.rbx.io.cloud.ovh.net/pnt']
 OUT, TMP = 'sortie', 'grib'; os.makedirs(OUT, exist_ok=True); os.makedirs(TMP, exist_ok=True)
@@ -50,7 +51,7 @@ def relief_approche(la, lo, f=os.path.join(os.path.dirname(os.path.abspath(__fil
     de la grille des cartes (outils/relief_carte.npz, 0,01°) lissé à la maille d'AROME (~2,5 km). Approché (quelques dizaines de mètres d'écart,
     davantage en montagne) : la collecte le signale (MODE DÉGRADÉ)."""
     e = gaussian_filter(np.load(f)['e'].astype('f4'), sig)
-    i = (my(51.5) - my(np.asarray(la, 'f8'))) * K - .5; j = (np.asarray(lo, 'f8') + 12.6) * K - .5
+    i = (my(51.5) - my(np.asarray(la, 'f8'))) * 100 - .5; j = (np.asarray(lo, 'f8') + 12.6) * 100 - .5   # relief_carte.npz : toujours 100 pixels par degré, quelle que soit l'emprise des cartes
     return map_coordinates(e, [np.ravel(i), np.ravel(j)], order=1, mode='nearest').reshape(np.shape(la)).astype('f4')
 
 def existe(p):
@@ -102,7 +103,7 @@ def lire(f, voulu):
     return o
 
 my = lambda la: np.degrees(np.log(np.tan(np.pi / 4 + np.radians(la) / 2)))
-K = W / 22.5; _y = my(51.5) - (np.arange(H) + .5) / K; LAT = np.degrees(2 * np.arctan(np.exp(np.radians(_y))) - np.pi / 2); LON = -12.6 + (np.arange(W) + .5) / K
+K = W / emprise.L; _y = my(51.5) - (np.arange(H) + .5) / K; LAT = np.degrees(2 * np.arctan(np.exp(np.radians(_y))) - np.pi / 2); LON = -12.6 + (np.arange(W) + .5) / K
 def en(ch, la, lo, ordre=1):
     a, b, dj, di, s = GRILLE[ch.shape]; return map_coordinates(np.nan_to_num(ch), [np.ravel((la - a) / dj * s), np.ravel((lo - b) / di)], order=ordre, mode='nearest').reshape(np.shape(la))
 LA2, LO2 = np.meshgrid(LAT, LON, indexing='ij'); carte = lambda ch: en(ch, LA2, LO2)
@@ -1096,7 +1097,7 @@ def phase_fin(run, NH, V, CO, SO, la, lo, g0, GRr, GRc, OB, S, bord, mont, jours
     except Exception: pass
     if jours: jours = {k: (v[:nV] if (k in JC or k in JC2) and v is not None else v) for k, v in jours.items() if k not in PRIVES}   # champs internes (sommets, mélange de l'iso 0), pas publiés
     if tend: tend = {k: (v[:nV] if k in TC else v) for k, v in tend.items()}
-    json.dump(dict(run=run, collecte=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:00Z'), heures=NH, jours=jours, tend=tend, communes=dict(cles=CC, jcles=JC, tcles=TC if tend else [], cles2=CC2, jcles2=JC2 if jours else [], **({'tj': TJ[0]} if TJ[0] else {})), source='Météo-France, modèle AROME, Licence Ouverte 2.0', four=four_villes(nV), villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k] and k != 'gam'}, **({'tj': [round(float(x), 1) for x in TJ[1][i]]} if TJ[0] and np.isfinite(TJ[1][i]).all() else {})) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))
+    json.dump(dict(run=run, emp=emprise.L, collecte=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:00Z'), heures=NH, jours=jours, tend=tend, communes=dict(cles=CC, jcles=JC, tcles=TC if tend else [], cles2=CC2, jcles2=JC2 if jours else [], **({'tj': TJ[0]} if TJ[0] else {})), source='Météo-France, modèle AROME, Licence Ouverte 2.0', four=four_villes(nV), villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k] and k != 'gam'}, **({'tj': [round(float(x), 1) for x in TJ[1][i]]} if TJ[0] and np.isfinite(TJ[1][i]).all() else {})) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))
     try: import tempete; tempete.calcule(OUT, 'site')   # page Tempête : rafales de toutes les communes, lieux les plus exposés (d/tempete.json)
     except Exception as e: print('tempête : résumé non écrit :', repr(e)[:200], flush=True)
     try: import evenement; evenement.calcule(OUT, 'site')   # épisode suivi (page /tempete-eric) : rafales prévues commune par commune, carte par créneau (d/evt/)
