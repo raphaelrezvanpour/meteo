@@ -24,7 +24,7 @@ PARTIES = ('arome', 'ifs', 'arpege', 'icon', 'noaa', 'montagne', 'ens', 'ch2')
 FORMAT = 1                                    # à changer si le contenu d'une partie change de forme (les reprises d'un autre format sont écartées)
 DOS = os.environ.get('PARTIES', 'parties')
 AGE_MAX = dict(arome=15, ifs=48, arpege=36, icon=36, noaa=42, montagne=48, ens=36, ch2=30)   # âge maximal (h, depuis l'heure du run) d'une partie reprise ; ch2 : un run de 30 h couvre encore J+2 et J+3 (120 h)
-CODE = ('collecte.py', 'modeles.py', 'ens.py', 'ich2.py', 'sondes.py', 'montagne.py', 'gradient.py', 'lpn.py', 'parallele.py', 'villes.json', 'site/communes.json', 'site/sommets.json', 'stations3d.json', 'grilles.json', 'stations_ski.json', 'outils/relief_carte.npz',
+CODE = ('collecte.py', 'modeles.py', 'ens.py', 'ich2.py', 'sondes.py', 'montagne.py', 'gradient.py', 'lpn.py', 'parallele.py', 'villes.json', 'site/communes.json', 'site/sommets.json', 'stations3d.json', 'grilles.json', 'emprise.json', 'outils/emprise.py', 'stations_ski.json', 'outils/relief_carte.npz',
         'site/complements/sommets-bas.json', 'site/complements/be.json', 'site/complements/ch.json', 'site/complements/lu.json')   # lieux lus à la demande (collecte.complements)
 ENVS = ('HEURES', 'ZONE', 'ISO0', 'ISO0_IFS', 'GRADIENT', 'ARCHIVE_STATIONS')
 log = lambda *a: print(*a, flush=True)
