@@ -61,13 +61,16 @@ def twb(t, h=90.):
             + .00391838 * h ** 1.5 * math.atan(.023101 * h) - 4.686035)
 
 
+EMP = 22.5   # largeur de la carte en degrés : « emp » de previsions.json (22,5 sans indication ; 24 = Corse entière), lue par main()
+
+
 def coords():
-    """latitude et longitude de chaque point de la grille (Mercator de la carte : 12,6° O à 9,9° E, 51,5° N en haut, 14,0625° de Mercator en hauteur)"""
+    """latitude et longitude de chaque point de la grille (Mercator de la carte : 12,6° O à 9,9° E, 51,5° N en haut, 14,0625° de Mercator en hauteur ; plus large si EMP change)"""
     my = lambda la: math.log(math.tan(math.pi / 4 + la * math.pi / 360)) * 180 / math.pi
     fx = (np.arange(W) + .5) / W
     fy = (np.arange(H) + .5) / H
-    lo = -12.6 + fx * 22.5
-    la = (2 * np.arctan(np.exp((my(51.5) - fy * 14.0625) * math.pi / 180)) - math.pi / 2) * 180 / math.pi
+    lo = -12.6 + fx * EMP
+    la = (2 * np.arctan(np.exp((my(51.5) - fy * EMP * .625) * math.pi / 180)) - math.pi / 2) * 180 / math.pi
     return la, lo
 
 
@@ -153,13 +156,16 @@ def lisse(a):
 
 
 def main():
+    global EMP
     t_dep = time.time()
     C = f'{D}/neigecm'
     shutil.rmtree(C, ignore_errors=True)
     try:
-        run = dt.datetime.fromisoformat(json.load(open(f'{D}/previsions.json'))['run'].replace('Z', '+00:00'))
-        z = np.asarray(Image.open(f'{P}/img/hypso.webp').convert('RGB').getchannel(0), np.float32) / 255 * 4700
-        tr = Image.open(f'{P}/img/terrain.webp').convert('RGB').getchannel(1).resize((W, H), Image.BOX)
+        pv = json.load(open(f'{D}/previsions.json'))
+        run = dt.datetime.fromisoformat(pv['run'].replace('Z', '+00:00'))
+        EMP = float(pv.get('emp') or 22.5); sx = '' if EMP == 22.5 else f'-{EMP:g}'   # fonds de la même emprise (hypso-24.webp…)
+        z = np.asarray(Image.open(f'{P}/img/hypso{sx}.webp').convert('RGB').getchannel(0), np.float32) / 255 * 4700
+        tr = Image.open(f'{P}/img/terrain{sx}.webp').convert('RGB').getchannel(1).resize((W, H), Image.BOX)
         dz = (np.asarray(tr, np.float32) - 128) * 6 * .0065   # correction de température vers l'altitude du point (comme la carte)
     except Exception as e:
         print(f'neige fraîche : données de base manquantes ({e}), pas de couche')
