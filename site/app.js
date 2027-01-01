@@ -4341,6 +4341,32 @@ function TrioM({ c, quatre }) {
   ${det === 'air' && html`<${DetAir} c=${c} x=${ferme}/>`}${det === 'fete' && html`<${DetFete} x=${ferme}/>`}`;
 }
 
+/* ---------- La mer sur la page d'une ville du bord de mer (1/1/2027, promis à un utilisateur ; validé par Raph) ----------
+   Trois petites cartes sous Soleil, Lune, Air : vagues, température de l'eau, marée (Méditerranée : le moment où la mer sera la plus calme, la marée n'y est que de quelques centimètres).
+   Mêmes fichiers que les pages Vagues, Océans et Marées (chargeSuivi, une seule lecture) ; rien n'est inventé : point trop loin ou donnée trop vieille, la carte manque. */
+const merPres = (L, c, max) => { let b = null, m = max; for (const x of L || []) { const d = dkm(c.la, c.lo, x.la, x.lo); if (d < m) { m = d; b = x; } } return b; };
+const merMom = t => { const a = paris(t), n = paris(Date.now()), j = Math.round((minuitP(t) - minuitP(Date.now())) / 864e5), h = +HMN.format(t).split(':')[0];
+  const m = h < 6 ? 'nuit' : h < 12 ? 'matin' : h < 18 ? 'après-midi' : 'soir';
+  return j <= 0 ? (m === 'nuit' ? 'cette nuit' : m === 'après-midi' ? 'cet après-midi' : 'ce ' + m) : j === 1 ? (m === 'nuit' ? 'la nuit prochaine' : 'demain ' + m) : ''; };
+function Mer({ c, ord }) { const [J, setJ] = useState(null), mer = surMer(c);
+  useEffect(() => { let vif = true; setJ(null); if (mer) Promise.all(['vagues', 'oceans', 'marees'].map(chargeJS)).then(([v, o, m]) => vif && setJ({ v, o, m })); return () => { vif = false; }; }, [c.id, mer]);
+  if (!mer || !J) return null; const now = Date.now(), un = x => (Math.round(x * 10) / 10).toFixed(1).replace('.', ',').replace(',0', '');
+  const sp = merPres(J.v && J.v.spots, c, 45), w = sp && sp.maintenant && Math.abs(now - Date.parse(sp.maintenant.t)) < 8 * 36e5 && sp.maintenant.h != null ? sp.maintenant : null;
+  const pl = J.o && now - Date.parse(J.o.date) < 5 * 864e5 ? merPres(J.o.plages, c, 45) : null, po = merPres(J.m && J.m.ports, c, 50);
+  const ev = po && po.coef ? [...po.pm.map(x => ({ ...x, t: Date.parse(x.h), pm: 1 })), ...po.bm.map(x => ({ ...x, t: Date.parse(x.h) }))].filter(x => x.t > now).sort((a, b) => a.t - b.t) : [], e0 = ev[0], e1 = ev[1], cf = ev.find(x => x.pm && x.coef);
+  const mx = w && sp.max24 != null && sp.max24 >= w.h * 1.25 && sp.max24 - w.h >= .3 && merMom(Date.parse(sp.t_max));
+  const K = [];
+  if (w) K.push(html`<a class="vm-k vm-kb" href="#vagues"><i class="vm-chv" aria-hidden="true">›</i><p class="vm-kt">${SV_MER.vague}Vagues</p><strong>${un(w.h)}${NB}m</strong><span>${mx ? html`Jusqu’à ${un(sp.max24)}${NB}m ${mx}` : MAJ(sp.note || '')}</span></a>`);
+  if (pl) K.push(html`<a class="vm-k vm-kb" href="#oceans"><i class="vm-chv" aria-hidden="true">›</i><p class="vm-kt">${SV_MER.eau}Eau</p><strong>${Math.round(pl.t)}${NB}°C</strong><span>${Math.abs(pl.a) < .5 ? 'Comme d’habitude' : `${un(Math.abs(pl.a))}° de ${pl.a > 0 ? 'plus' : 'moins'} que d’habitude`}</span></a>`);
+  if (e0) K.push(html`<a class="vm-k vm-kb" href=${'#marees-' + po.id}><i class="vm-chv" aria-hidden="true">›</i><p class="vm-kt">${SV_MER.maree}Marée</p><strong class="nw">${e0.pm ? 'Haute' : 'Basse'} ${hm2(hmn(e0.t))}</strong>${e1 && html`<span>${e1.pm ? 'Haute' : 'Basse'} ${hm2(hmn(e1.t))}</span>`}${cf && html`<span>Coefficient ${cf.coef}</span>`}</a>`);
+  else if (w && sp.meilleur && sp.meilleur.genre === 'calme' && Date.parse(sp.meilleur.t) > now) { const q = Date.parse(sp.meilleur.t), h = +HMN.format(q).split(':')[0];
+    K.push(html`<a class="vm-k vm-kb" href="#vagues"><i class="vm-chv" aria-hidden="true">›</i><p class="vm-kt">${SV_MER.calme}Calme</p><strong>${un(sp.meilleur.h)}${NB}m</strong><span>${MAJ(merMom(q) || `${new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long' }).format(q)} ${h < 6 ? 'nuit' : h < 12 ? 'matin' : h < 18 ? 'après-midi' : 'soir'}`)}</span></a>`); }
+  if (K.length < 2) return null;
+  const np = po && po.nom.replace(/ \(.*\)$/, ''), src = [w && sp.nom !== c.n && `Vagues : ${sp.nom}`, e0 && np !== c.n && `Marée : ${np}`].filter(Boolean).join(' · ');   // lieu de la mesure, seulement s'il n'est pas la ville
+  return html`<section class=${'mer-v' + (ord ? ' mer-o' : '')} aria-label="La mer"><h2 class="mer-t">La mer${src && html`<small>${src}</small>`}</h2><div class="vm-trio vm-trio-m">${K}</div></section>`; }
+const SV_MER = { vague: LI('<path d="M3 9c2.2 0 2.2 2 4.5 2S9.700 9 12 9s2.200 2 4.500 2S18.800 9 21 9M3 14.500c2.200 0 2.200 2 4.500 2s2.200-2 4.500-2 2.200 2 4.500 2 2.300-2 4.500-2"/>', 18), eau: LI('<path d="M10 14V5a2 2 0 1 1 4 0v9a4 4 0 1 1-4 0z"/><path d="M12 9v7"/>', 18),
+  maree: LI('<path d="M4 19h16M12 15V5M8.500 8.500 12 5l3.500 3.500"/>', 18), calme: LI('<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>', 18) };
+
 // couleur de la température (même échelle que l'ancien graphique : chaud ambre → vert → turquoise → bleu → froid indigo)
 const TST = [[25, '#F0A818'], [16, '#7DBB3C'], [8, '#19B09A'], [0, '#2686F0'], [-5, '#4B62D8']];
 // « Plus de données » sous la frise (bouton à droite de la légende, fermé par défaut, choix retenu dans le navigateur) : lignes en plus, alignées sur les mêmes colonnes d'heures,
@@ -6815,7 +6841,7 @@ function VilleM({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   const S = serie(c), fav = favs.includes(c.id), k0 = KN();
   htmPreact.useLayoutEffect(() => { document.body.classList.add('cielm'); return () => document.body.classList.remove('cielm'); }, []);   // avant l'affichage : pas d'image avec l'en-tête blanc au premier rendu
   return html`<${CielM} c=${c} S=${S} k0=${k0} fav=${fav} favs=${favs} setFavs=${setFavs} setCity=${setCity}/>
-    <div class="vm-corps" data-nosnippet><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><${HeuresV} S=${S} c=${c} t=${t} setT=${setT}/>${(!DIX || FIL_TEST) && html`<${EvoP} S=${S} c=${c}/>`}<${TrioM} c=${c}/></div>
+    <div class="vm-corps" data-nosnippet><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><${HeuresV} S=${S} c=${c} t=${t} setT=${setT}/>${(!DIX || FIL_TEST) && html`<${EvoP} S=${S} c=${c}/>`}<${TrioM} c=${c}/><${Mer} c=${c}/></div>
     <div class="vm-corps" data-nosnippet><div class="vm-vignette"><${CarteVue} city=${c} setCity=${setCity} t=${t} setT=${setT} L="ciel" setL=${setL} auto=${true} cls="mapa vm-carte vm-vign"/>
     <a href="#carte" class="vm-vlien" onClick=${() => carteMes('carte_utilisee', (ANCR() ? 'ville' : 'accueil') + '_mobile', 'plein_ecran', { mode: 'prevision', couche: 'ciel' })}><span>Pluie et radar autour de toi</span><b>Ouvrir la carte</b></a></div>
     <${Sept7} S=${S} c=${c}/></div>
@@ -6830,7 +6856,7 @@ function VilleD({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   htmPreact.useLayoutEffect(() => { document.body.classList.add('cield'); return () => document.body.classList.remove('cield'); }, []);   // avant l'affichage : pas d'image avec l'en-tête blanc au premier rendu
   return html`<${CielM} large c=${c} S=${S} k0=${k0} fav=${fav} favs=${favs} setFavs=${setFavs} setCity=${setCity}><${Carte} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${La} setL=${v => { setLa(v); setL(v); }} auto=${true} cls="mapa vd-carte"/></${CielM}>
     <div class="vd-corps" data-nosnippet><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><div class="vd-duo"><${HeuresV} S=${S} c=${c} t=${t} setT=${setT} grand/>
-      <${TrioM} c=${c} quatre/></div>${(!DIX || FIL_TEST) && html`<${EvoP} S=${S} c=${c}/>`}
+      <${TrioM} c=${c} quatre/></div><${Mer} c=${c} ord/>${(!DIX || FIL_TEST) && html`<${EvoP} S=${S} c=${c}/>`}
       <${BasCote} c=${c} S=${S} setL=${setL} sept=${html`<${Sept7} S=${S} c=${c}/><${LienMeth}/>`}/></div>
     <div class="vd-corps lir-d"><${LireVille} c=${c} S=${S}/></div>
     <div class="vd-corps lir-d" data-nosnippet><${Autour} c=${c} setCity=${setCity}/></div>`;
