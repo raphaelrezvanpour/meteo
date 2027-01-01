@@ -77,8 +77,9 @@
 .bqx-place{position:relative;width:min(100%,max(470px,74vh),760px);margin:-6px auto 0}
 .bqx-disc{position:relative;aspect-ratio:1;overflow:hidden;touch-action:pan-y;cursor:zoom-in;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .bqx-disc.bqx-z{touch-action:none;cursor:grab}.bqx-disc.bqx-z:active{cursor:grabbing}.bqx-disc.bqx-cmp:not(.bqx-z){cursor:ew-resize}
-.bqx-disc>img,.bqx-disc>svg,.bqx-disc>canvas{position:absolute;max-width:none;pointer-events:none;-webkit-user-drag:none}
-.bqx-disc>svg{left:0;top:0;width:100%;height:100%}
+.bqx-fond{position:absolute;inset:0;pointer-events:none}
+.bqx-fond>img,.bqx-fond>svg,.bqx-fond>canvas{position:absolute;max-width:none;pointer-events:none;-webkit-user-drag:none}
+.bqx-fond>svg{left:0;top:0;width:100%;height:100%}
 .bqx-b1{stroke:#071933af;stroke-width:4px}.bqx-b2{stroke:#ffce57;stroke-width:2.4px}
 .bqx-nom{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:700;line-height:1.2;white-space:nowrap;color:#fff;text-shadow:0 0 2px #06152c,0 0 3px #06152c,0 0 5px #06152c,0 1px 6px #06152c;pointer-events:none}
 .bqx .bqx-nom.bqx-mer{pointer-events:auto;padding:4px 3px;color:#cfeaff;font-size:12px;font-weight:700;border-radius:8px;text-shadow:0 0 2px #06152c,0 0 3px #06152c,0 0 5px #06152c,0 1px 6px #06152c}
@@ -143,8 +144,6 @@ dialog.bqx-dl.bqx::backdrop{background:#031630bb}body:has(.bqx-dl[open]){overflo
 .bqx-cle{display:flex;flex-wrap:wrap;gap:5px 14px;font-size:12.5px;color:#52677d;margin:8px 0 14px}.bqx-cle span{display:inline-flex;align-items:center;gap:6px}.bqx-cle i{width:16px;height:3px;border-radius:2px}
 .bqx-svg{display:block;width:100%;height:auto}.bqx-svg text{font:11.5px EmDM,Geist,system-ui,sans-serif;fill:#597089}
 .bqx .bqx-plein{display:inline-block;background:#ffca60;color:#0c1a32;padding:11px 18px;margin:4px 0 2px}
-/* secours sans WebGL : image estompée sur les bords ; sans dégradés composés, image entière */
-@supports (mask-composite:intersect){.bqx-disc.bqx-fondu>img{mask-image:linear-gradient(90deg,transparent,#000 21%,#000 79%,transparent),linear-gradient(transparent,#000 20%,#000 80%,transparent);mask-composite:intersect}}
 @media(max-width:950px){.bqx-stats{gap:12px}.bqx-stats div+div{padding-left:12px}}
 @media(min-width:801px) and (max-width:1060px){.bqx-stats{font-size:12px}.bqx-stats b{font-size:16px}.bqx-ciel .bqx-intro .bqx-seg button{padding:9px 14px}}
 @media(max-width:800px){
@@ -203,7 +202,7 @@ dialog.bqx-dl.bqx::backdrop{background:#031630bb}body:has(.bqx-dl[open]){overflo
 
   // ---------- la glace dessinée par la carte graphique (WebGL), à partir des données du jour (outils/banquise.py, sauve_gl) ----------
   // la concentration de deux jours voisins est mêlée pixel par pixel (t = 3,4 : 60 % du jour 3, 40 % du jour 4), le bord de la glace (15 %) est retracé net à tous les zooms ;
-  // terres et côte d'après un masque de 2048 px (4096 px une fois zoomé) ; mêmes couleurs que rendu() d'outils/banquise.py ; ni quadrillage, ni masque circulaire.
+  // terres et côte d'après un masque de 2048 px (4096 px une fois zoomé) ; mêmes couleurs que rendu() d'outils/banquise.py ; jamais de quadrillage ; le contour rond (ordinateur) est posé par la page, pas par le calcul.
   // coupe : abscisse (px) de la séparation de « Comparer », à gauche le jour kL (négatif : pas de comparaison) ;
   // fd : fondus des bords (carte non agrandie sur ordinateur, ou téléphone) : image (x, y), cadre (gauche-droite, haut, bas), part du fondu « lumière » (la glace claire reste visible plus loin que la terre)
   const FS_GLACE = `#version 300 es
@@ -366,23 +365,27 @@ void main(){
 
     const { z, x, y } = V.current, [W, Hh] = D.current, S = cote() * z, vue = { l: W / 2 + x - S / 2, t: Hh / 2 + y - S / 2, S }, n = jours.length, ep = mode === 1, cmp = mode === 2, der = n - 1, k0 = Math.min(debut, der), ordi = W > 0 && matchMedia('(min-width:801px)').matches;
     const gl = !!(P.gl && glOk !== false && F && F.gl.ok) && (!ep || !!(P.ep && P.ep.gl)), pretG = gl && glOk === true, q = borne((z - 1) / .35, 0, 1);
-    const fondu = full ? { ix: S < W ? .05 : 0, iy: 0, cx: 0, ch: 0, cb: 0, lum: 0 } : ordi ? { ix: .21 * (1 - q), iy: .2 * (1 - q), cx: .08 - .03 * q, ch: .04 + .01 * q, cb: .09 - .04 * q, lum: 1 } : { ix: 0, iy: .1 * (1 - q), cx: 0, ch: .02 * (1 - q), cb: .02 * (1 - q), lum: 1 };
+// contour rond et doux (ordinateur seulement, 1/1 Raph : « plutôt ronde, comme avant ») ; en plein écran il s'ouvre quand on agrandit, sinon la carte agrandie reste dans le rond
+    const rond = ordi && !(full && q >= 1), Rr = full ? cote() * z * (.5 + .3 * q) : W / 2, rx = full ? vue.l + S / 2 : W / 2, ry = full ? vue.t + S / 2 : Hh / 2,
+      mq = rond ? (g => `;-webkit-mask-image:${g};mask-image:${g}`)(`radial-gradient(circle ${Rr.toFixed(1)}px at ${rx.toFixed(1)}px ${ry.toFixed(1)}px,#000 80%,#000c 86%,#0005 94%,transparent)`) : '';
+    const fondu = full || ordi ? { ix: full && !ordi && S < W ? .05 : 0, iy: 0, cx: 0, ch: 0, cb: 0, lum: 0 } : { ix: 0, iy: .1 * (1 - q), cx: 0, ch: .02 * (1 - q), cb: .02 * (1 - q), lum: 1 };
     const cx = cut / 100 * W, img = k => { const f = (P.anim || []).find(a => jours[k] && a.includes(jours[k].replace(/-/g, ''))); return k >= der ? (hd && P.carte_zoom) || P.carte_hd || P.carte || f : f; };
     useEffect(() => { if (gl || ep || z < 1.5 || hd || !P.carte_zoom) return; let fini = false; const im = new Image(); im.onload = () => { if (!fini) setHd(true); }; im.src = url(P.carte_zoom); return () => { fini = true; }; }, [gl, ep, z > 1.5, hd, id]);   // haute définition seulement à la demande
     const st = `left:${vue.l.toFixed(1)}px;top:${vue.t.toFixed(1)}px;width:${S.toFixed(1)}px;height:${S.toFixed(1)}px`, im = (f, s = '') => f && !casse[f] ? html`<img src=${url(f)} alt="" draggable="false" style=${st + s} onError=${() => setCasse(o => ({ ...o, [f]: 1 }))}/>` : null,
       fond = ep ? P.ep && (P.ep.carte_hd || P.ep.carte) : img(gl || cmp ? der : kj), manque = !pretG && (!fond || (casse[fond] && glOk === false)) || (ep && !P.ep);
     const px = e => [vue.l + e.x / 100 * S, vue.t + e.y / 100 * S], f = ordi ? 12 : 10.5, sel = mer && (P.mers || []).find(m => m.id === mer);
+    const hors = (a, b) => mq && Math.hypot(a - rx, b - ry) > Rr * .97;   // pas de nom là où la carte ronde est effacée
     const labs = W ? place([...(cmp ? [{ b: [cx - 22, Hh / 2 - 22, cx + 22, Hh / 2 + 22] }] : []), ...(noms ? (P.etiq || []).map(e => { const [a, b] = px(e); return { t: e.nom, x: a, y: b, f, p: e.type === 'pole' ? 3 : 2 }; }) : []),
-      ...(P.mers || []).filter(m => ok(m.x) && ok(m.y) && (noms || m.id === mer)).map(m => { const [a, b] = px(m); return { m, t: m.nom, tc: court(m.nom), x: a, y: b + (m.id === mer ? 27 : 0), f, p: m.id === mer ? 9 : 1 }; })], W, Hh) : [];
+      ...(P.mers || []).filter(m => ok(m.x) && ok(m.y) && (noms || m.id === mer)).map(m => { const [a, b] = px(m); return { m, t: m.nom, tc: court(m.nom), x: a, y: b + (m.id === mer ? 27 : 0), f, p: m.id === mer ? 9 : 1 }; })], W, Hh).filter(l => !hors(l.x, l.y)) : [];
     const aria = ep ? `Carte de l’épaisseur de la glace ${POLE[id].autour}, ${P.ep ? deA(P.ep.debut, P.ep.fin) : ''}` : `Carte de la glace de mer ${POLE[id].autour}, ${cmp ? `${dL(jours[k0])} à gauche, ${dL(jours[der])} à droite` : `le ${dL(jours[Math.min(kj, der)] || P.carte_date)}`}${bord && P.bord ? ', avec le bord habituel en trait jaune' : ''}`;
     const bt = (lab, i, f, x = {}) => html`<button type="button" class="bqx-bt" aria-label=${lab} title=${lab} onClick=${f} ...${x}>${i}</button>`;
     return html`<div class="bqx-atlas"><div class="bqx-seg bqx-modes" role="group" aria-label="Ce que montre la carte">${['Étendue', 'Épaisseur', 'Comparer'].map((t, i) => html`<button type="button" aria-pressed=${mode === i} onClick=${() => setMode(i)}>${t}</button>`)}</div>
       ${full && html`<${Tete} P=${P} id=${id} mode=${mode} jours=${jours} debut=${k0} H=${H}/>`}
-      <div class="bqx-place"><div ref=${disc} class=${`bqx-disc${z > 1 ? ' bqx-z' : ''}${cmp ? ' bqx-cmp' : ''}${!full && z === 1 && ordi ? ' bqx-fondu' : ''}`} role="group" aria-label=${aria}>
-          ${W > 0 && !manque && html`${!pretG && (cmp ? html`${im(img(der), `;clip-path:inset(0 0 0 ${borne((cx - vue.l) / S * 100, 0, 100)}%)`)}${im(img(k0), `;clip-path:inset(0 ${borne(100 - (cx - vue.l) / S * 100, 0, 100)}% 0 0)`)}` : im(ep ? P.ep.carte_hd || P.ep.carte : img(gl ? der : kj)))}
+      <div class="bqx-place"><div ref=${disc} class=${`bqx-disc${z > 1 ? ' bqx-z' : ''}${cmp ? ' bqx-cmp' : ''}`} role="group" aria-label=${aria}>
+          ${W > 0 && !manque && html`<div class="bqx-fond" style=${mq.slice(1)}>${!pretG && (cmp ? html`${im(img(der), `;clip-path:inset(0 0 0 ${borne((cx - vue.l) / S * 100, 0, 100)}%)`)}${im(img(k0), `;clip-path:inset(0 ${borne(100 - (cx - vue.l) / S * 100, 0, 100)}% 0 0)`)}` : im(ep ? P.ep.carte_hd || P.ep.carte : img(gl ? der : kj)))}
             ${gl && html`<${CarteGlace} key=${id} P=${P} url=${url} H=${H} vue=${vue} Wc=${W} Hc=${Hh} zoomZ=${z > 1.5} ep=${ep} coupe=${cmp ? cx : -1} kL=${k0} fondu=${fondu} onPret=${setGlOk}/>`}
             ${!ep && bord && P.bord && html`<svg fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${cmp && html`<defs><clipPath id="bqx-cg"><rect x="0" y="0" width=${Math.max(0, cx)} height=${Hh}/></clipPath><clipPath id="bqx-cd"><rect x=${cx} y="0" width=${Math.max(0, W - cx)} height=${Hh}/></clipPath></defs>`}
-              ${(cmp ? [['url(#bqx-cg)', Trait(bordD(P, k0))], ['url(#bqx-cd)', Trait(bordD(P, der))]] : [[undefined, html`<${BordJ} P=${P} H=${H}/>`]]).map(([c, t], i) => html`<g key=${(cmp ? 'c' : 'j') + i} clip-path=${c}><g transform=${`translate(${vue.l.toFixed(2)} ${vue.t.toFixed(2)}) scale(${S.toFixed(3)})`}>${t}</g></g>`)}</svg>`}`}
+              ${(cmp ? [['url(#bqx-cg)', Trait(bordD(P, k0))], ['url(#bqx-cd)', Trait(bordD(P, der))]] : [[undefined, html`<${BordJ} P=${P} H=${H}/>`]]).map(([c, t], i) => html`<g key=${(cmp ? 'c' : 'j') + i} clip-path=${c}><g transform=${`translate(${vue.l.toFixed(2)} ${vue.t.toFixed(2)}) scale(${S.toFixed(3)})`}>${t}</g></g>`)}</svg>`}</div>`}
           ${manque && html`<div class="bqx-vide">${ep ? 'Carte d’épaisseur indisponible pour le moment.' : 'Carte du jour indisponible : l’image de la glace n’a pas pu être lue au dernier calcul.'}</div>`}
           ${sel && !manque && html`<span class="bqx-ici" style=${`left:${px(sel)[0].toFixed(1)}px;top:${px(sel)[1].toFixed(1)}px`}></span>`}
           ${!manque && labs.map(l => l.m ? html`<button type="button" key=${l.m.id} class="bqx-nom bqx-mer" style=${`left:${l.x.toFixed(1)}px;top:${l.y.toFixed(1)}px`} onClick=${() => setMer(l.m)}>${l.t}</button>` : html`<span key=${l.t} class="bqx-nom" style=${`left:${l.x.toFixed(1)}px;top:${l.y.toFixed(1)}px`}>${l.t}</span>`)}
