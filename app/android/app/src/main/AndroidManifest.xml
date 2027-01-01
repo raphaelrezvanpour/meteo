@@ -37,6 +37,30 @@
                 android:resource="@xml/widget_meteo_info" />
         </receiver>
 
+        <receiver
+            android:name=".WidgetCarte"
+            android:label="@string/widget_radar_nom"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_radar_info" />
+        </receiver>
+
+        <receiver
+            android:name=".WidgetGrand"
+            android:label="@string/widget_grand_nom"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_grand_info" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

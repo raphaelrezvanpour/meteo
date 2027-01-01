@@ -1,5 +1,6 @@
 package com.embelliemeteo.app;
 
+import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
@@ -75,6 +76,7 @@ public class EmbelliePlugin extends Plugin {
         r.put("version", BuildConfig.VERSION_NAME);
         r.put("essai", BuildConfig.ADMOB_ESSAI);
         r.put("widget", true);
+        r.put("widgets", "mcg"); // sortes de widgets de cette version : m météo, c carte de pluie, g grand ; chacun peut avoir sa ville
         r.put("pubLancement", true);
         r.put("installation", true);
         call.resolve(r);
@@ -141,6 +143,7 @@ public class EmbelliePlugin extends Plugin {
         JSObject r = new JSObject();
         Context c = getContext();
         r.put("nombre", WidgetMeteo.nombre(c));
+        for (String g : WidgetMeteo.GENRES) r.put(g, WidgetMeteo.nombre(c, g));
         boolean epingle = false;
         try {
             epingle = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && AppWidgetManager.getInstance(c).isRequestPinAppWidgetSupported();
@@ -168,17 +171,28 @@ public class EmbelliePlugin extends Plugin {
         call.resolve(etatWidget());
     }
 
-    /** propose de poser le widget sur l'écran d'accueil (fenêtre du téléphone, Android 8 et plus, selon l'écran d'accueil) */
+    /**
+     * propose de poser un widget sur l'écran d'accueil (fenêtre du téléphone, Android 8 et plus, selon l'écran d'accueil).
+     * genre : m (météo, par défaut), c (carte de pluie), g (grand) ; lieu et id : une ville à part pour ce widget (vide : celle de l'appli).
+     */
     @PluginMethod
     public void widgetAjoute(PluginCall call) {
         JSObject r = new JSObject();
         boolean ok = false;
         try {
             Context c = getContext();
+            String g = call.getString("genre", "m"), lieu = call.getString("lieu", ""), id = call.getString("id", "");
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 AppWidgetManager m = AppWidgetManager.getInstance(c);
                 if (m.isRequestPinAppWidgetSupported()) {
-                    ok = m.requestPinAppWidget(new ComponentName(c, WidgetMeteo.class), null, null);
+                    Class<?> k = WidgetMeteo.classe(g);
+                    PendingIntent suite = null;
+                    if (lieu != null && lieu.matches("[a-z0-9/-]{1,120}")) {
+                        // le téléphone rend le numéro du widget posé : sa ville est alors gardée pour lui seul (WidgetMeteo.POSE) ; l'intention doit être modifiable
+                        Intent i = new Intent(c, k).setAction(WidgetMeteo.POSE).putExtra(WidgetMeteo.EXTRA_LIEU, lieu).putExtra(WidgetMeteo.EXTRA_ID, id == null ? "" : id);
+                        suite = PendingIntent.getBroadcast(c, 7, i, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? PendingIntent.FLAG_MUTABLE : 0));
+                    }
+                    ok = m.requestPinAppWidget(new ComponentName(c, k), null, suite);
                 }
             }
         } catch (Throwable e) {

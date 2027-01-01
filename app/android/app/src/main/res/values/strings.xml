@@ -6,13 +6,22 @@
     <string name="custom_url_scheme">com.embelliemeteo.app</string>
     <!-- widget de l'écran d'accueil -->
     <string name="widget_nom">Embellie · météo</string>
-    <string name="widget_description">La météo de ta ville : température, pluie à venir, demain, et des raccourcis vers l\'heure par heure, les 10 jours et la carte.</string>
+    <string name="widget_description">La météo de ta ville : température, pluie à venir et demain. Étire-le vers le bas pour voir 5 jours.</string>
     <string name="widget_heures">Heure par heure ›</string>
     <string name="widget_heures_court">Heures ›</string>
     <string name="widget_jours">10 jours ›</string>
     <string name="widget_carte">Carte ›</string>
     <string name="widget_demain">Demain</string>
+    <string name="widget_aujourdhui">Aujourd’hui</string>
     <string name="widget_chargement">Chargement de la météo…</string>
     <string name="widget_sans_ville">Ouvre Embellie pour choisir ta ville</string>
     <string name="widget_vieux">Météo à mettre à jour\nTouche pour ouvrir Embellie</string>
+    <string name="widget_radar_nom">Embellie · carte de pluie</string>
+    <string name="widget_radar_description">La pluie et la neige autour de ta ville, vues par le radar.</string>
+    <string name="widget_grand_nom">Embellie · grand widget</string>
+    <string name="widget_grand_description">La météo du jour, les heures à venir et la carte de pluie, réunies.</string>
+    <string name="widget_actualiser">Actualiser</string>
+    <string name="widget_ouvre_carte">Ouvrir la carte ›</string>
+    <string name="widget_carte_lue">Carte de la pluie autour de la ville</string>
+    <string name="widget_encours">Mise à jour…</string>
 </resources>

@@ -56,7 +56,7 @@ public class WidgetTravail extends Worker {
                 arrete(c);
                 return Result.success();
             }
-            long depuis = System.currentTimeMillis() - WidgetMeteo.prefs(c).getLong("quand", 0);
+            long depuis = System.currentTimeMillis() - WidgetMeteo.plusVieux(c);
             if (saute(Calendar.getInstance().get(Calendar.HOUR_OF_DAY), depuis)) return Result.success();
             WidgetMeteo.charge(c, false);
             WidgetMeteo.dessine(c); // même sans nouvelle réponse : l'heure et le jour affichés restent justes

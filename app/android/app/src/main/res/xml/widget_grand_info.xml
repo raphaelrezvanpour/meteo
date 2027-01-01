@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Grand widget (météo du jour, heures, carte de pluie) : 4 cases sur 5 -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="320dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="5"
+    android:minResizeWidth="220dp"
+    android:minResizeHeight="240dp"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/widget_grand"
+    android:previewImage="@drawable/widget_apercu_grand"
+    android:description="@string/widget_grand_description"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen" />

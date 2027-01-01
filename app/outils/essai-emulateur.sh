@@ -67,4 +67,4 @@ grep -E "Capacitor|EmbelliePub|Ads|AndroidRuntime|UserMessaging|ANR " $S/journal
 rm -f $S/journal-complet.txt
 cat $S/adresses.txt $S/journal-pub.txt
 ls -la $S
-grep -q "OK (2 tests)" $S/widget-essai.txt
+grep -q "OK (3 tests)" $S/widget-essai.txt

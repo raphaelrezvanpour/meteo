@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- widgets à carte : étiquette sombre posée sur la carte -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#E60A1A24" />
+    <corners android:radius="10dp" />
+</shape>

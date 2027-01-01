@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget « Carte de pluie » (WidgetCarte) : l'image (fond de relief, pluie du radar, ville) est dessinée par CarteRadar. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_carte"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_fond_nuit">
+
+    <ImageView
+        android:id="@+id/w_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/widget_carte_lue"
+        android:scaleType="fitXY" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="11dp">
+
+        <TextView
+            android:id="@+id/w_titre"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/widget_pastille"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:paddingLeft="10dp"
+            android:paddingTop="7dp"
+            android:paddingRight="10dp"
+            android:paddingBottom="7dp"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <ImageView
+            android:id="@+id/w_actu"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="@drawable/widget_rond"
+            android:contentDescription="@string/widget_actualiser"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/widget_actu_blanc" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/w_ouvre"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_margin="11dp"
+        android:background="@drawable/widget_pilule"
+        android:fontFamily="sans-serif-medium"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:paddingLeft="13dp"
+        android:paddingTop="8dp"
+        android:paddingRight="13dp"
+        android:paddingBottom="8dp"
+        android:text="@string/widget_ouvre_carte"
+        android:textColor="#0B4CC4"
+        android:textSize="12sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/w_message"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:lineSpacingExtra="2dp"
+        android:padding="16dp"
+        android:text="@string/widget_chargement"
+        android:textColor="#FFFFFF"
+        android:textSize="14sp" />
+</FrameLayout>
