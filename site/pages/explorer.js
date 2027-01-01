@@ -1,4 +1,6 @@
-// page Explorer V10 (#explorer, 01/01/2027) : tous les suivis en photos, la une du moment, les outils et les articles. Maquette et médias : kit Embellie-Explorer-V10
+// menu Explorer V10 (01/01/2027) : tous les suivis en photos, la une du moment, les outils et les articles. Un seul contenu, trois présentations (Raph, 01/01) :
+// tiroir sur téléphone (onglet Explorer, Tiroir), menu déroulant sur ordinateur (Deroulant), page entière pour qui arrive par l'adresse /explorer (Explorer).
+// Maquette et médias : kit Embellie-Explorer-V10
 // (images générées, img/explorer/ ; elles illustrent un thème, jamais un évènement réel). Remplace « Suivis » dans la barre du bas des téléphones.
 // Données : les jour.json des pages de suivi, déjà mis en commun par le site (E.suivi, 10 min de cache). Une ligne absente, périmée ou en erreur n'est pas affichée ;
 // « aucun » seulement si la source le confirme. Lignes locales (feux, crues) : la ville choisie, sinon rien (jamais une ville par défaut).
@@ -49,13 +51,14 @@ const EXPL_LIGNES = {
 /* EXPLR:fin */
 (window.EMB_PAGES = window.EMB_PAGES || {}).explorer = E => {
   const { html, useState, useEffect, useRef, XIc, paris, barre } = E;
+  const CROIX = html`<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
   const IMG = n => 'img/explorer/' + n + '.webp';
   const CSS = `.em-explorer{--pad:16px;--paper:#FCFAF6;--ink:#122542;background:var(--paper);color:var(--ink);font:1rem/1.35 EmDM,Geist,sans-serif;padding:12px var(--pad) 28px;min-height:70vh}
 .em-explorer *,.emx-f *{box-sizing:border-box}
 .em-in{max-width:720px;margin:0 auto}
-.em-explorer h1,.em-explorer h2{margin:0;color:inherit;font-family:inherit;font-style:normal;font-weight:700;border:0;padding:0}
+.em-explorer .em-ti,.em-explorer h2{margin:0;color:inherit;font-family:inherit;font-style:normal;font-weight:700;border:0;padding:0}
 .em-hd{display:flex;align-items:center;gap:7px;min-height:38px;margin-bottom:3px}
-.em-hd h1{margin-right:auto;font-size:1.75rem;line-height:1.2;letter-spacing:-1px}
+.em-hd .em-ti{margin-right:auto;font-size:1.75rem;line-height:1.2;letter-spacing:-1px}
 .em-hd button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;border:1px solid #DFE4EB;border-radius:20px;background:#fff;color:#173B67;font:700 .86rem EmDM,Geist,sans-serif;padding:0 12px;cursor:pointer}
 .em-hd .em-rg{width:36px;padding:0;border-color:#E6E5E0;color:var(--ink)}
 .em-hd [aria-pressed=true]{color:#fff;background:var(--ink);border-color:var(--ink)}
@@ -96,6 +99,26 @@ const EXPL_LIGNES = {
 @media(max-width:365px){.em-hd{gap:5px}.em-hd button{padding:0 9px}.em-ot a{padding:10px 8px;gap:7px;font-size:.855rem}.em-ot svg{width:20px}.em-un{padding:15px;gap:8px}.em-un p{font-size:.87rem;max-width:197px}}
 @media(max-width:350px){.em-fl{gap:3px}.em-fl button{font-size:.75rem;padding:6px 3px}.em-nm{font-size:.98rem}}
 @media(min-width:901px){.em-explorer{padding-top:28px;padding-bottom:48px}}
+body.emt-o{overflow:hidden}
+.emt-f{position:fixed;inset:0 0 calc(64px + env(safe-area-inset-bottom)) 0;z-index:1100;display:flex;align-items:flex-end;background:#04142d73;animation:emt-v .2s}
+.emt-p{width:100%;height:calc(100% - env(safe-area-inset-top) - 30px);overflow-y:auto;overscroll-behavior:contain;background:#FCFAF6;border-radius:22px 22px 0 0;outline:0;animation:emt-m .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes emt-v{from{opacity:0}}@keyframes emt-m{from{transform:translateY(60%)}}@media(prefers-reduced-motion:reduce){.emt-f,.emt-p{animation:none}}
+.em-tir{min-height:100%;padding-top:0}.em-tir .em-hd{position:sticky;top:0;z-index:4;margin:0 calc(-1*var(--pad));padding:20px var(--pad) 6px;background:var(--paper)}
+.em-tir .em-hd::before{content:"";position:absolute;top:8px;left:50%;width:44px;height:4px;margin-left:-22px;border-radius:4px;background:#C6CCD6}
+.em-tir .em-fl{top:61px}.em-tir .em-un{margin-top:6px}
+.emd{display:grid;gap:14px 20px;padding:18px 20px 16px;min-height:0;border-radius:inherit}.emd-c{grid-template-columns:272px minmax(0,1fr)}
+.em-explorer.emd section,.em-explorer.emd section:first-child{margin:0!important;min-width:0}.emd-r{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:13px 16px}
+.emd-5{grid-column:span 6}.emd-4{grid-column:span 4}.emd-2{grid-column:span 2}
+.em-explorer.emd h2{margin:0 0 7px;font-size:.95rem;line-height:1.3;letter-spacing:-.25px}
+.emd-g{display:grid;gap:9px;grid-template-columns:repeat(2,minmax(0,1fr))}.emd-4 .emd-g{grid-template-columns:repeat(4,minmax(0,1fr))}.emd-5 .emd-g{grid-template-columns:repeat(6,minmax(0,1fr))}
+.emd .em-st,.emd .em-st.em-sp{min-height:92px;padding:9px 10px;border-radius:12px;gap:2px}.emd .em-ph .em-st{min-height:124px}.emd .em-lg{grid-column:span 2}
+.emd .em-nm{font-size:.95rem;letter-spacing:-.25px}.emd .em-li{font-size:.76rem}.emd .em-po{top:7px;left:7px}
+.emd .em-st>img,.emd .em-un>img{transition:transform .3s}@media(hover:hover){.emd .em-st:hover>img,.emd .em-un:hover>img{transform:scale(1.05)}}
+.emd-l{display:flex;flex-direction:column;gap:8px;min-width:0}.emd .em-un{flex:1 1 auto;margin:0;min-height:230px;border-radius:14px;padding:16px}.emd .em-un strong{font-size:1.85rem}.emd .em-un>img{object-position:72% 30%}
+.emd-l>h2{margin:4px 0 0!important}.emd-p{display:flex;gap:10px;padding:9px 12px;border:1px solid #F3D9B4;border-radius:12px;background:#FFF4E6;color:#5A2C00;text-decoration:none;font-size:.82rem;line-height:1.3}.emd-p i{flex:none;width:9px;height:9px;margin-top:4px;border-radius:50%}.emd-p b{display:block;font-size:.9rem}
+.emd-a a{display:block;padding:3.5px 0;color:inherit;text-decoration:none;font-weight:400;font-size:.84rem;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.emd-a .emd-t{color:#0A58D4;font-weight:700}.emd-a a:hover{text-decoration:underline}
+.emd-o{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;padding-top:13px;border-top:1px solid #E9E6DF}.emd-o a{display:flex;flex:1 1 auto;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 12px;border:1px solid #E0E5EC;border-radius:11px;background:#fff;color:inherit;text-decoration:none;font-weight:700;font-size:.82rem;letter-spacing:-.15px;white-space:nowrap}.emd-o svg{flex:none;color:#155FCE}.emd-o a:hover{background:#F3F8FF}
+@media(max-width:1180px){.emd-c{grid-template-columns:minmax(0,1fr)}.emd-l{flex-flow:row wrap}.emd .em-un{flex:2 1 340px;min-height:120px;gap:4px;padding:12px 16px}.emd .em-un p{display:none}.emd .em-un>img{object-position:50% 22%}.emd .em-un strong{font-size:1.5rem}.emd-l>h2{display:none}.emd-p{flex:1 1 200px;align-items:flex-start}.emd .em-nm{font-size:.86rem}}
 body:has(>#app>.em-explorer){background:#FCFAF6}
 body.emx-o{overflow:hidden}
 .emx-f{position:fixed;inset:0;z-index:1200;display:flex;align-items:flex-end;justify-content:center;background:#04142d55;color:#122542;font:1rem/1.35 EmDM,Geist,sans-serif}
@@ -121,7 +144,7 @@ body.emx-o{overflow:hidden}
   // filtre et position gardés le temps de la visite : on les retrouve en revenant d'un suivi ; l'onglet Explorer de la barre repart de « Tout »
   const CLE = 'embellie-explorer', lit = () => { try { return JSON.parse(sessionStorage.getItem(CLE)) || {}; } catch (e) { return {}; } }, M = Object.assign({ f: -1, y: 0 }, lit());
   const garde = () => { try { sessionStorage.setItem(CLE, JSON.stringify(M)); } catch (e) { /* navigation privée */ } };
-  let J0 = null;
+  let J0 = null, A0 = null;
 
   const Tuile = ({ id, large, ligne }) => { const p = EXPL_PORTEE[id]; return html`<a class=${'em-st' + (p ? '' : ' em-sp') + (large ? ' em-lg' : '')} href=${'#' + id}><img src=${IMG(id)} alt="" width="309" height="246" loading="lazy" decoding="async"/>
     ${p && html`<span class="em-po"><${XIc} n=${p === 'France' ? 'map' : 'earth'} s=${12}/>${p}</span>`}<span class="em-nm">${EXPL_TITRES[id]}</span>${p && ligne && html`<span class="em-li">${ligne}</span>`}</a>`; };
@@ -133,36 +156,57 @@ body.emx-o{overflow:hidden}
       document.addEventListener('keydown', k); return () => { document.removeEventListener('keydown', k); document.body.classList.remove('emx-o'); a && a.focus && a.focus({ preventScroll: true }); }; }, []);
     const touche = id => { const l = c.slice(), i = l.indexOf(id), v = l.indexOf(null); if (i >= 0) l[i] = null; else if (v >= 0) l[v] = id; else l[1] = id; setC(l); };
     return html`<div class="emx-f" onClick=${e => { if (e.target === e.currentTarget) ferme(); }}><div class="emx-p" role="dialog" aria-modal="true" aria-labelledby="emx-t" tabindex="-1" ref=${r}>
-      <div class="emx-h"><h2 id="emx-t">Personnaliser la barre</h2><button type="button" aria-label="Fermer" onClick=${ferme}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="emx-h"><h2 id="emx-t">Personnaliser la barre</h2><button type="button" aria-label="Fermer" onClick=${ferme}>${CROIX}</button></div>
       <div class="emx-c"><p>Désélectionne un raccourci, puis choisis celui qui prendra sa place.</p>
         <div class="emx-a" aria-hidden="true">${['meteo', 'cartes', c[0], c[1], 'explorer'].map((id, i) => html`<span class=${i === 2 || i === 3 ? 'on' : ''}>${id ? html`<${XIc} n=${id === 'cartes' ? 'direct' : id} s=${21} w=${1.8}/>${N[id]}` : html`<i>＋</i>`}</span>`)}</div>
         <div class="emx-l">${barre.CHOIX.map(id => html`<button type="button" key=${id} aria-pressed=${c.includes(id)} onClick=${() => touche(id)}><${XIc} n=${id} s=${22} w=${1.8}/>${id === 'oceans' ? 'Température des océans' : N[id]}<b>${c.includes(id) ? c.indexOf(id) + 1 : ''}</b></button>`)}</div>
         <button type="button" class="emx-ok" disabled=${n > 0} onClick=${() => { barre.pose(c); ferme(); }}>${n > 0 ? `Choisis encore ${n} raccourci${n > 1 ? 's' : ''}` : 'Enregistrer'}</button>
         <button type="button" class="emx-rz" onClick=${() => setC(barre.DEF.slice())}>Rétablir les raccourcis par défaut</button></div></div></div>`; }
 
-  return function Explorer() {
-    css();
-    const [f, setF0] = useState(() => { if (window.EMB_EXPL_RAZ) { M.f = -1; M.y = 0; } return M.f; }), [J, setJ] = useState(J0 || {}), [A, setA] = useState(null), [rg, setRg] = useState(false), [, maj] = useState(0), barreF = useRef(null);
-    const setF = (v, y = 0) => { M.f = v; M.y = y; garde(); setF0(v); };
-    useEffect(() => { const y = window.EMB_EXPL_RAZ ? 0 : M.y; window.EMB_EXPL_RAZ = false; if (y > 0) { scrollTo(0, y); requestAnimationFrame(() => requestAnimationFrame(() => { if (Math.abs(scrollY - y) > 4) scrollTo(0, y); })); }
-      const s = () => { if (E.ancre() === 'explorer') { M.y = Math.round(scrollY); } }, g = () => garde(), z = () => { window.EMB_EXPL_RAZ = false; setF(-1); scrollTo({ top: 0, behavior: 'smooth' }); };
-      addEventListener('scroll', s, { passive: true }); addEventListener('pagehide', g); addEventListener('emb-explorer-raz', z); return () => { garde(); removeEventListener('scroll', s); removeEventListener('pagehide', g); removeEventListener('emb-explorer-raz', z); }; }, []);
+  // données partagées par les trois présentations : lignes des suivis, articles en ligne, une du moment (qui apparaît et disparaît à l'heure)
+  function useMenu() { const [J, setJ] = useState(J0 || {}), [A, setA] = useState(A0), [, maj] = useState(0);
     useEffect(() => { let vu = true; const lis = () => Promise.all(['cyclones', 'seismes', 'feux', 'crues'].map(id => E.suivi(id).then(j => [id, j]))).then(L => { if (vu) setJ(J0 = Object.fromEntries(L)); });
-      lis(); E.artListe().then(j => { if (vu && j) setA(j.articles.map(a => a.slug)); }); const t = setInterval(() => { if (!document.hidden) lis(); }, 6e5), e = () => lis(); addEventListener('emb-suivi', e); return () => { vu = false; clearInterval(t); removeEventListener('emb-suivi', e); }; }, []);
-    // la une apparaît et disparaît à l'heure, page ouverte
+      lis(); E.artListe().then(j => { if (vu && j) setA(A0 = j.articles.map(a => a.slug)); }); const t = setInterval(() => { if (!document.hidden) lis(); }, 6e5), e = () => lis(); addEventListener('emb-suivi', e); return () => { vu = false; clearInterval(t); removeEventListener('emb-suivi', e); }; }, []);
     const now = Date.now(), b = explBorne(UNES, now); useEffect(() => { if (!isFinite(b)) return; const t = setTimeout(() => maj(x => x + 1), Math.min(b - Date.now() + 500, 2147483e3)); return () => clearTimeout(t); }, [b]);
+    const X = { J, v: E.ville(), now, jour: new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(now), dkm: E.dkm };
+    return { une: explUne(UNES, now), ligne: id => { try { return EXPL_LIGNES[id] ? EXPL_LIGNES[id](X) : null; } catch (e) { console.warn('explorer', id, e); return null; } }, lire: f => (A || []).length ? EXPL_LIRE[f].filter(s => A.includes(s)) : [] }; }
+  const outil = id => id === 'cartes' || id === 'stations' || id === 'favoris' ? { href: '#carte', onClick: e => { e.preventDefault(); E.ouvreOutil(id); } } : { href: '#' + id };
+  const Une = ({ u }) => html`<a class="em-un" href=${'#' + u.lien}><img src=${IMG(u.image)} alt="" width="358" height="222" fetchpriority="high" decoding="async"/><small>${u.zone} · ${u.moment()}</small><strong>${u.titre}</strong><p>${u.phrase}</p><b>${u.action}</b></a>`;
+
+  // pan : zone qui défile (tiroir) ; sans elle, c'est la page. ferme : bouton Fermer du tiroir
+  function Explorer({ pan, ferme }) {
+    css(); const vaY = (y, doux) => { const o = { top: y, behavior: doux ? 'smooth' : 'auto' }; pan ? pan.current && pan.current.scrollTo(o) : scrollTo(o); }, litY = () => pan ? pan.current ? pan.current.scrollTop : 0 : scrollY;
+    const [f, setF0] = useState(() => { if (window.EMB_EXPL_RAZ) { M.f = -1; M.y = 0; } return M.f; }), [rg, setRg] = useState(false), barreF = useRef(null), { une, ligne, lire: lis } = useMenu();
+    const setF = (v, y = 0) => { M.f = v; M.y = y; garde(); setF0(v); };
+    useEffect(() => { const y = window.EMB_EXPL_RAZ ? 0 : M.y, cible = pan ? pan.current : window; window.EMB_EXPL_RAZ = false; if (y > 0) { vaY(y); requestAnimationFrame(() => requestAnimationFrame(() => { if (Math.abs(litY() - y) > 4) vaY(y); })); }
+      const s = () => { if (pan || E.ancre() === 'explorer') M.y = Math.round(litY()); }, g = () => garde(), z = () => { window.EMB_EXPL_RAZ = false; setF(-1); vaY(0, true); };
+      cible.addEventListener('scroll', s, { passive: true }); addEventListener('pagehide', g); addEventListener('emb-explorer-raz', z); return () => { garde(); cible.removeEventListener('scroll', s); removeEventListener('pagehide', g); removeEventListener('emb-explorer-raz', z); }; }, []);
     useEffect(() => { const B = barreF.current, a = B && B.querySelector('[aria-pressed=true]'); if (a) B.scrollLeft = a.offsetLeft + a.offsetWidth / 2 - B.clientWidth / 2; }, [f]);
-    const va = v => { setF(f === v ? -1 : v); scrollTo(0, 0); }, u = f < 0 ? explUne(UNES, now) : null, ville = E.ville(), X = { J, v: ville, now, jour: new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(now), dkm: E.dkm };
-    const ligne = id => { try { return EXPL_LIGNES[id] ? EXPL_LIGNES[id](X) : null; } catch (e) { console.warn('explorer', id, e); return null; } };
-    // rubriques dans leur propre bloc, en une seule liste sans trou : sinon, d'un filtre à l'autre, « Comprendre la météo » passait au-dessus des filtres
-    const lire = (A || []).length ? EXPL_LIRE[f].filter(s => A.includes(s)) : [];
-    const outil = id => id === 'cartes' || id === 'stations' || id === 'favoris' ? { href: '#carte', onClick: e => { e.preventDefault(); E.ouvreOutil(id); } } : { href: '#' + id };
-    return html`<main class="em-explorer"><div class="em-in">
-      <div key="hd" class="em-hd"><h1>Explorer</h1><button type="button" aria-pressed=${f === 5} aria-label="Outils météo" onClick=${() => va(5)}><${XIc} n="toolbox" s=${17}/>Outils</button><button type="button" class="em-rg" aria-label="Personnaliser la barre" aria-haspopup="dialog" onClick=${() => setRg(true)}><${XIc} n="tune" s=${20}/></button></div>
-      ${u && html`<a key="une" class="em-un" href=${'#' + u.lien}><img src=${IMG(u.image)} alt="" width="358" height="222" fetchpriority="high" decoding="async"/><small>${u.zone} · ${u.moment()}</small><strong>${u.titre}</strong><p>${u.phrase}</p><b>${u.action}</b></a>`}
+    const va = v => { setF(f === v ? -1 : v); vaY(0); }, u = f < 0 ? une : null, lire = lis(f), T = pan ? 'h2' : 'h1', B = pan ? 'div' : 'main';
+    return html`<${B} class=${'em-explorer' + (pan ? ' em-tir' : '')}><div class="em-in">
+      <div key="hd" class="em-hd"><${T} class="em-ti" id=${pan ? 'em-ti' : undefined}>Explorer<//><button type="button" aria-pressed=${f === 5} aria-label="Outils météo" onClick=${() => va(5)}><${XIc} n="toolbox" s=${17}/>Outils</button><button type="button" class="em-rg" aria-label="Personnaliser la barre" aria-haspopup="dialog" onClick=${() => setRg(true)}><${XIc} n="tune" s=${20}/></button>${ferme && html`<button type="button" class="em-rg em-fe" aria-label="Fermer" onClick=${ferme}>${CROIX}</button>`}</div>
+      ${u && html`<${Une} key="une" u=${u}/>`}
       <div key="fl" class="em-fl" role="group" aria-label="Thèmes" ref=${barreF}>${[[-1, 'Tout'], ...EXPL_GROUPES.map((g, i) => [i, g[1]])].map(([i, t]) => html`<button type="button" key=${i} aria-pressed=${f === i} onClick=${() => va(i)}>${t}</button>`)}</div>
       <div key="co" class="em-co">${[...explGroupes(f).map(([t, , ids]) => html`<section key=${t} class=${ids.includes('cyclones') ? 'em-ph' : ''}><h2>${t}</h2><div class="em-dk">${ids.map((id, i) => html`<${Tuile} key=${id} id=${id} large=${id === 'crues' || (ids.length === 3 && !i)} ligne=${ligne(id)}/>`)}</div></section>`),
       (f < 0 || f === 5) && html`<section key="outils"><h2>Outils météo</h2><div class="em-ot">${EXPL_OUTILS.map(([id, t]) => html`<a key=${id} ...${outil(id)}><${XIc} n=${id} s=${23} w=${1.8}/><span>${t}</span></a>`)}</div></section>`,
       lire.length > 0 && html`<section key="lire"><h2>Comprendre la météo</h2><div class="em-ar">${lire.map(s => html`<a key=${s} href=${'#article-' + s}><img src=${IMG(EXPL_ARTICLES[s][1])} alt="" width="68" height="53" loading="lazy" decoding="async"/><span>${EXPL_ARTICLES[s][0]}</span><${XIc} n="external" s=${16}/></a>`)}</div><a class="em-ta" href="#articles">Tous les articles</a></section>`].filter(Boolean)}</div>
-    </div>${rg && html`<${Reglage} ferme=${() => setRg(false)}/>`}</main>`; };
+    </div>${rg && html`<${Reglage} ferme=${() => setRg(false)}/>`}<//>`; }
+
+  // tiroir du téléphone : monte du bas, au-dessus de la barre (qui reste utilisable) ; se ferme par la croix, le fond, Échap, un glissement vers le bas ou le retour du téléphone
+  Explorer.Tiroir = function Tiroir({ ferme, suit }) { css(); const r = useRef(null), y0 = useRef(null);
+    useEffect(() => { const a = document.activeElement, k = e => { if (e.key === 'Escape' && !document.querySelector('.emx-f')) ferme(); }; document.addEventListener('keydown', k); document.body.classList.add('emt-o'); r.current.focus({ preventScroll: true });
+      return () => { document.removeEventListener('keydown', k); document.body.classList.remove('emt-o'); a && a.isConnected && a.focus && a.focus({ preventScroll: true }); }; }, []);
+    return html`<div class="emt-f" onClick=${e => { if (e.target === e.currentTarget) ferme(); else if (e.target.closest('a[href]') && !e.ctrlKey && !e.metaKey && !e.shiftKey) suit(); }}><div class="emt-p" role="dialog" aria-labelledby="em-ti" tabindex="-1" ref=${r}
+      onTouchStart=${e => { y0.current = r.current.scrollTop <= 0 && !e.target.closest('.em-fl,.emx-f') ? e.touches[0].clientY : null; }} onTouchEnd=${e => { if (y0.current != null && e.changedTouches[0].clientY - y0.current > 90) ferme(); }}><${Explorer} pan=${r} ferme=${ferme}/></div></div>`; };
+
+  // menu déroulant de l'ordinateur : tout d'un coup d'œil, par thème. pres, TP : « Près de chez toi » et tempête en cours (app.js) ; plus : autres liens de l'ancien menu Suivis
+  Explorer.Deroulant = function Deroulant({ ferme, pres = [], TP, plus = [] }) { css(); const { une, ligne, lire } = useMenu(), G = Object.fromEntries(EXPL_GROUPES.map(g => [g[1], g])), L = lire(-1), cote = une || TP || pres.length > 0;
+    const bloc = k => html`<section key=${k} class=${'emd-' + G[k][2].length + (k === 'Phénomènes' ? ' em-ph' : '')}><h2>${G[k][0]}</h2><div class="emd-g">${G[k][2].map(id => html`<${Tuile} key=${id} id=${id} large=${id === 'crues'} ligne=${ligne(id)}/>`)}</div></section>`, ext = h => /^http/.test(h);
+    return html`<div class=${'em-explorer emd' + (cote ? ' emd-c' : '')} onClick=${e => { if (e.target.closest('a[href]')) ferme(); }}>
+      ${cote && html`<div class="emd-l">${une && html`<${Une} u=${une}/>`}${TP && html`<a class="emd-p" href="#tempete"><i style=${`background:${TP.col}`} aria-hidden="true"/><span><b>${TP.titre}</b>${TP.sous}</span></a>`}
+        ${pres.length > 0 && html`<h2>Près de chez toi</h2>${pres.map(e => html`<a key=${e.h + e.t} class="emd-p" href=${e.h} target=${ext(e.h) ? '_blank' : undefined} rel=${ext(e.h) ? 'noopener' : undefined}><i style=${`background:${e.col}`} aria-hidden="true"/><span><b>${e.t}</b>${e.s}</span></a>`)}`}</div>`}
+      <div class="emd-r">${['Phénomènes', 'Mer', 'Neige', 'Climat', 'Ciel'].map(bloc)}
+        <section class="emd-2 emd-a"><h2>Comprendre la météo</h2>${L.map(s => html`<a key=${s} href=${'#article-' + s}>${EXPL_ARTICLES[s][0]}</a>`)}<a class="emd-t" href="#articles">Tous les articles</a></section></div>
+      <nav class="emd-o" aria-label="Outils météo">${EXPL_OUTILS.filter(o => o[0] !== 'marees' && o[0] !== 'oceans').map(([id, t]) => html`<a key=${id} ...${outil(id)}><${XIc} n=${id} s=${20} w=${1.8}/><span>${t}</span></a>`)}${plus.map(([t, id]) => html`<a key=${id} href=${'#' + id}><span>${t}</span></a>`)}</nav></div>`; };
+  return Explorer;
 };
