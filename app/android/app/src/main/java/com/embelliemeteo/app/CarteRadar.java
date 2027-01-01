@@ -267,18 +267,24 @@ final class CarteRadar {
         k.drawCircle(vx, vy, 4.5f * e, q);
         q.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         q.setTextSize(14 * e);
-        float place = W - vx - 20 * e;
+        // à droite du point ; nom trop long : centré sous le point, un peu plus petit s'il le faut, coupé en dernier recours
         String s = ville == null ? "" : ville;
-        while (s.length() > 3 && q.measureText(s) > place) s = s.substring(0, s.length() - 2).trim() + "…";
-        float ty = vy + 5 * e;
+        float tx = vx + 10 * e, ty = vy + 5 * e;
+        if (q.measureText(s) > W - vx - 18 * e) {
+            for (float z = 14; z > 11.5f && q.measureText(s) > W - 20 * e; z -= .5f) q.setTextSize(z * e);
+            while (s.length() > 3 && q.measureText(s) > W - 20 * e) s = s.substring(0, s.length() - 2).trim() + "…";
+            float n = q.measureText(s);
+            tx = Math.max(10 * e, Math.min(W - 10 * e - n, vx - n / 2));
+            ty = vy + 20 * e;
+        }
         q.setStyle(Paint.Style.STROKE);
         q.setStrokeJoin(Paint.Join.ROUND);
         q.setStrokeWidth(3.5f * e);
         q.setColor(0xD90A1A24);
-        k.drawText(s, vx + 10 * e, ty, q);
+        k.drawText(s, tx, ty, q);
         q.setStyle(Paint.Style.FILL);
         q.setColor(Color.WHITE);
-        k.drawText(s, vx + 10 * e, ty, q);
+        k.drawText(s, tx, ty, q);
         // coins arrondis
         Bitmap f = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Paint z = new Paint(Paint.ANTI_ALIAS_FLAG);
