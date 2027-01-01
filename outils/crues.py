@@ -977,10 +977,18 @@ def main():
     resume, zones = res
     # stations qui montent le plus : sans les marégraphes ni les stations qui font des allers-retours (marée, éclusées des barrages) : au plus 1 demi-tour en 24 h
     fr_ = [x for x in resume if x['p'] == 'FR' and x.get('h') is not None and x.get('dh24') is not None and not x.get('marin') and (x.get('osc') or 0) <= 1 and (x.get('dh6') or 0) >= 0]
-    vus = set(); fr_ = [x for x in sorted(fr_, key=lambda x: -x['dh24']) if not ((x.get('r'), x.get('l')) in vus or vus.add((x.get('r'), x.get('l'))))]   # une station par rivière et par commune
-    J['montees'] = [dict(c=x['c'], n=x['n'], r=x.get('r'), l=x.get('l'), la=x['la'], lo=x['lo'], x=frac(x['lo'], x['la'])[0], y=frac(x['lo'], x['la'])[1], h=x['h'], q=x.get('q'),
-                         dh24=x['dh24'], dh6=x.get('dh6'), ten=x.get('ten'), niv=x.get('niv'), dep=x.get('dep'))
-                    for x in sorted(fr_, key=lambda x: -x['dh24'])[:12] if x['dh24'] > 0 and LON0 <= x['lo'] <= LON1 and LAT0 <= x['la'] <= LAT1] if fr_ else None
+    def monte(cle):   # les 12 plus fortes hausses sur 24 h (dh24) ou sur 6 h (dh6), avec leur courbe de 50 h (hs, mêmes heures que les tuiles : h0)
+        vus = set(); L = [x for x in sorted((x for x in fr_ if (x.get(cle) or 0) > 0 and LON0 <= x['lo'] <= LON1 and LAT0 <= x['la'] <= LAT1), key=lambda x: -x[cle])
+                          if not ((x.get('r'), x.get('l')) in vus or vus.add((x.get('r'), x.get('l'))))]   # une station par rivière et par commune
+        return [dict(c=x['c'], n=x['n'], r=x.get('r'), l=x.get('l'), la=x['la'], lo=x['lo'], x=frac(x['lo'], x['la'])[0], y=frac(x['lo'], x['la'])[1], h=x['h'], q=x.get('q'), t=x.get('t'),
+                     dh24=x['dh24'], dh6=x.get('dh6'), ten=x.get('ten'), niv=x.get('niv'), dep=x.get('dep'), hs=x.get('hs')) for x in L[:12]]
+    J['montees'] = monte('dh24') if fr_ else None
+    J['montees6'] = monte('dh6') if fr_ else None
+    # grandes rivières : position, tendance et variation sur 6 h de leur station (carte de France de la page)
+    RES = {x['c']: x for x in resume}
+    for r in riv or []:
+        x = RES.get(r.get('code'))
+        if x: r.update(la=x['la'], lo=x['lo'], dh6=x.get('dh6'), ten=x.get('ten'))
     nfr = sum(1 for v in (SER or {}).values() if v.get('t') or v.get('tq'))
     J['etat'] = dict(vigicrues=dict(ok=vig is not None, maj=VIG_META.get('maj'), reprise=VIG_META.get('reprise')),
                      hubeau=dict(ok=SER is not None, stations=nfr), ofev=dict(ok=CH is not None, stations=len(CH or {}), source=SUISSE_SRC[0] if CH else None),

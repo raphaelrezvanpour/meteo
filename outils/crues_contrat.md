@@ -86,7 +86,10 @@ Essai sans toucher au site : workflow lancé depuis une autre branche que main (
  "etat": {"vigicrues": {"ok": true, "maj": "…", "reprise": false}, "hubeau": {"ok": true, "stations": 2951},
           "ofev": {"ok": true, "stations": 232}, "previsions": {"stations": 0, "stations_prevision": 64}},
  "montees": [{"c": "code", "n": "L'Isère à Grenoble [Bastille]", "r": "L'Isère", "l": "Grenoble", "la": 45.19, "lo": 5.72, "x": 0.66, "y": 0.6,
-              "h": 2.1, "q": 148, "dh24": 0.42, "dh6": 0.1, "ten": "monte", "niv": 1, "dep": "38"}],   // 12 plus fortes hausses en 24 h (France), null sans séries
+              "h": 2.1, "q": 148, "dh24": 0.42, "dh6": 0.1, "ten": "monte", "niv": 1, "dep": "38",
+              "t": "ISO", "hs": [50 hauteurs horaires]}],   // 12 plus fortes hausses en 24 h (France), null sans séries
+ "montees6": [ … ],                     // même forme : 12 plus fortes hausses en 6 h
+ // et chaque station de « rivieres » porte aussi la, lo, dh6, ten quand sa mesure est récente
  "zones": ["45_5", "48_2", …],          // tuiles st/<lat>_<lon>.json qui existent (carré de 1° : lat ≤ φ < lat+1, lon ≤ λ < lon+1)
  "couverture": {"texte": "…", "pays": ["France", "Suisse"], "vigilance": ["France métropolitaine", "Corse"]}
 }
