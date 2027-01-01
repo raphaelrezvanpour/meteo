@@ -64,7 +64,14 @@ const float GRC = 3., GRD = .62, GRR = .3, GR = .7;   // grain de la neige : cas
 float hs(vec2 q){ return fract(sin(dot(q, vec2(127.1,311.7)))*43758.5453); }
 vec2 hs2(vec2 q){ return vec2(hs(q), hs(q+17.3)); }
 // température au sol, recalée sur le relief fin (comme la couche Température)
-float tC(float terre){ float x = mix(texture(TA, vec2(clamp(p.x,.0006,.9994), clamp(p.y,.0006,.9994)/nt)).r, texture(TB, vec2(clamp(p.x,.0006,.9994), clamp(p.y,.0006,.9994)/nt)).r, ut)*255./3.6-25.; return x - (texture(T,p).g*255.-128.)*6.*.0065*terre; }
+// (1/1/2027, Raph, dimanche 7 h : carrés de pluie au milieu de la neige) la compression des deux images (température, relief) laisse des carrés d'un ou deux crans, invisibles en couleurs mais pas
+// quand 1 °C sépare la pluie de la neige : température lissée là où elle varie peu (plaine, plateau ; en montagne, rien ne change), relief lissé et sans les écarts de moins de ~40 m (du bruit en plaine)
+float tx0(vec2 q){ vec2 m = vec2(clamp(q.x,.0006,.9994), clamp(q.y,.0006,.9994)/nt); return mix(texture(TA, m).r, texture(TB, m).r, ut); }
+float tC(float terre){ float c = tx0(p), b0 = c*255./3.6-25.-(texture(T,p).g*255.-128.)*6.*.0065*terre; if (b0 > 5.5 || b0 < -3.5) return b0;   // loin de la limite : rien à lisser
+  vec2 s = vec2(textureSize(TA,0)), e = 2.4/vec2(s.x, s.y/nt), w = vec2(5.*e.x/2.4,0.), y = vec2(0.,5.*e.y/2.4), h = 1.5/vec2(textureSize(T,0)); float a = tx0(p+e), b = tx0(p-e), d = tx0(p+vec2(e.x,-e.y)), f = tx0(p+vec2(-e.x,e.y)), g1 = tx0(p+w), g2 = tx0(p-w), g3 = tx0(p+y), g4 = tx0(p-y);
+  float mx = max(max(max(a,b),max(d,f)),c), mn = min(min(min(a,b),min(d,f)),c), m5 = (c+a+b+d+f)/5., mX = max(mx,max(max(g1,g2),max(g3,g4))), mN = min(mn,min(min(g1,g2),min(g3,g4)));
+  float x = mix(mix((m5*5.+g1+g2+g3+g4)/9., m5, smoothstep(.016,.036,mX-mN)), c, smoothstep(.014,.032,mx-mn))*255./3.6-25., r = (texture(T,p).g*2.+texture(T,p+h).g+texture(T,p-h).g+texture(T,p+vec2(h.x,-h.y)).g+texture(T,p+vec2(-h.x,h.y)).g)/6.*255.-128.;
+  return x - sign(r)*max(0., abs(r)-7.*(1.-smoothstep(8.,30.,abs(r))))*6.*.0065*terre; }
 // part de neige (même règle que le site : tout en neige sous -0,5 °C, moitié à +1 °C)
 float neigeF(float terre){ if (nt < .5) return 0.; return clamp((2.5 - tC(terre))/3., 0., 1.); }
 // neige façon Météociel (Raph, 19/12 : on ne distinguait pas les nuances du violet) : rose clair (faible, < 0,5 mm d'eau/h ≈ 0,5 cm/h), rose franc (modérée, 0,5 à 2),
@@ -177,7 +184,7 @@ void main(){
     vec2 e2 = px*vec2(6.,6.); float gw = 0.; for (int i=0;i<6;i++){ float an = float(i)*1.047; gw += smoothstep(.35,.7, vr(d,p+vec2(cos(an),sin(an))*e2)); } gw /= 6.; c += vec3(.55,.75,1.)*gw*sn*.18;   /* halo des fortes chutes */
     o = vec4(c,1.); }
   else if (L==0) { vec3 oc = mix(vec3(.010,.040,.075), vec3(.020,.075,.120), smoothstep(0.,1.,p.y)); vec3 c = mix(oc, mix(vec3(.070,.120,.150), vec3(.110,.200,.255), fr), terre); float shd = pow(clamp(sh,0.,1.6), 1.35); c *= mix(1., .28+.86*shd, terre); c += vec3(.05,.07,.09)*smoothstep(1.,1.5,sh)*terre;
-    float x = vr(d,p), e = fwidth(x)*.7+.004, s = (floor(x*14.)+.5)/14.; float sf = sfx(terre); vec3 r = pcl(P,x); vec3 rn = mix(palN(x), palN(s), .35); r = mix(r, rn, smoothstep(.25,.75,sf));
+    float x = vr(d,p), e = fwidth(x)*.7+.004, s = (floor(x*14.)+.5)/14.; float sf = x > .02 ? sfx(terre) : 0.; vec3 r = pcl(P,x); vec3 rn = mix(palN(x), palN(s), .35); r = mix(r, rn, smoothstep(.25,.75,sf));
     float a = smoothstep(.085-max(fwidth(x)*.7,.002),.085+max(fwidth(x)*.7,.002),x)*apl(x); vec3 cc = hach(mix(c, r, a), a);
     // liseré pluie / neige
     float ls = 1.-smoothstep(0., fwidth(sf)*1.6+.002, abs(sf-.5)); cc = mix(cc, vec3(1.,.97,1.), ls*a*.8);
@@ -191,7 +198,7 @@ void main(){
     { vec2 so = vec2(-1./1600.,-1./1000.)*4.; float co = smoothstep(.1,.7,max(v(d,p+so,0.),v(d,p+so,1.)*.85)) - smoothstep(.1,.7,max(v(d,p,0.),v(d,p,1.)*.85))*.8; fo *= 1.-.3*max(co,0.)*jour()*vec3(1.,.95,.86); }
     { float ca = min(c.a*1.4,1.)*jour(); fo = mix(fo, mix(fo, vec3(dot(fo,vec3(.3,.59,.11)))*vec3(.95,.98,1.04), .6)*.88, .6*ca); } fo = mix(fo, c.rgb, c.a); if (L==4) { vec4 e = f(0.); vec2 r1 = vec2(1./2400.,1./1500.); float x0 = rr(e,p), xb = x0*2., xw = 0.; for (int i=0;i<4;i++){ float an = float(i)*1.5708+.7854; vec2 q = vec2(cos(an),sin(an))*r1; xb += rr(e,p+q*1.4*(1.-fn)); xw += rr(e,p+q*3.6); } xb /= 6.; xw /= 4.;
       float x = mix(xb, x0, .4), s2 = x; vec3 r = pcl(Q,x);
-      float sf = sfx(tr); r = mix(r, mix(palN(x), palN(s2), .35), smoothstep(.25,.75,sf)); float a = smoothstep(.085-max(fwidth(xb)*.7,.002),.085+max(fwidth(xb)*.7,.002),xb)*apl(xb), rim = 0.;
+      float sf = xb > .02 ? sfx(tr) : 0.;   /* rien ne tombe ici : type inutile */ r = mix(r, mix(palN(x), palN(s2), .35), smoothstep(.25,.75,sf)); float a = smoothstep(.085-max(fwidth(xb)*.7,.002),.085+max(fwidth(xb)*.7,.002),xb)*apl(xb), rim = 0.;
       fo *= 1.-.1*a; fo = hach(mix(fo, r, a), a); fo = mix(fo, mix(vec3(.10,.30,.52), vec3(.56,.08,.34), smoothstep(.25,.75,sf)), rim*.24); float ls = 1.-smoothstep(0., fwidth(sf)*1.6+.002, abs(sf-.5)); fo = mix(fo, vec3(1.,.97,1.), ls*a*.75); fo += paillette()*smoothstep(.5,.9,sf)*a*.5; if (sf > .5) fo = mix(fo, vec3(1.), grain()*smoothstep(.5,.9,sf)*min(a*1.3,1.)*GR);
       if (VAR>=1) { vec2 e2 = px*vec2(7.,7.); float gw = 0.; for (int i=0;i<6;i++){ float an = float(i)*1.047; gw += smoothstep(.5,.85, rr(e,p+vec2(cos(an),sin(an))*e2)); } gw /= 6.; fo += texture(Q, vec2(.72,.5)).rgb*gw*.2*(1.-a*.5);
         float og = mix(g(C,p,1.,n2), g(D,p,1.,n2), u); if (n2 > 1.5) fo += vec3(.95,.25,.85)*smoothstep(.15,.6,og)*.35; fo += vec3(.97,.98,1.)*flocons()*smoothstep(.45,.85,sf)*smoothstep(.085,.15,x)*.8; }

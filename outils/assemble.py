@@ -59,7 +59,8 @@ for k in ('pluie', 'nuages', 'temp', 'vent'):
 def reduit_(f):
     import io
     from PIL import Image
-    q = io.BytesIO(); Image.open(f).convert('RGB').reduce(2).save(q, 'webp', quality=70, method=4); return q.getvalue()
+    # température : moins compressée (1/1/2027 : ses carrés faisaient des blocs de pluie dans la neige, la carte en tire pluie ou neige)
+    q = io.BytesIO(); Image.open(f).convert('RGB').reduce(2).save(q, 'webp', quality=88 if '/temp/' in f else 70, method=4); return q.getvalue()
 try:
     from concurrent.futures import ProcessPoolExecutor
     F_ = [(k, int(f[-7:-5]), f) for k in ('pluie', 'nuages', 'temp') for f in sorted(glob.glob(f'sortie/{k}/*.webp'))]
