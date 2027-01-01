@@ -423,9 +423,8 @@ const NATIF = (() => {
     return true; };
   /* ----- promo du grand widget (1/1/2027, Raph) : pour les habitués (appli ouverte au moins 3 jours sur les 7 derniers) qui n'ont pas le grand ; autre
      texte pour ceux qui ont déjà un widget. Une fois, puis une seule autre fois 14 jours après « Plus tard » ou la croix ; jamais dans les 14 jours
-     qui suivent un refus de la fenêtre du petit, ni aux moments déjà écartés par wCalme. GPOP.actif = false : ÉTEINTE, à allumer quelques jours après
-     la sortie des nouveaux widgets, avec l'accord de Raph. Compté : g_vue, g_clic, g_tard, g_croix. */
-  const GPOP = { actif: false, jours: 3, sur: 7, retour: 14 * 864e5, max: 2 };
+     qui suivent un refus de la fenêtre du petit, ni aux moments déjà écartés par wCalme. Seules les versions de l'appli qui ont le grand widget la montrent. ALLUMÉE le 1/1/2027 (accord de Raph) ; GPOP.actif = false : plus de fenêtre. Compté : g_vue, g_clic, g_tard, g_croix. */
+  const GPOP = { actif: true, jours: 3, sur: 7, retour: 14 * 864e5, max: 2 };
   const gTente = () => { if (!GPOP.actif || !sortes.includes('g') || wVue || wNb == null || wG > 0) return false;
     const t = Date.now(), v = lit('widget-gpop', {}), p = lit('widget-pop', {});
     if (v.fin || (v.n || 0) >= GPOP.max || (v.n && t - v.t < GPOP.retour) || (p.n && !p.fin && t - p.t < GPOP.retour)) return false;
