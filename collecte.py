@@ -64,13 +64,20 @@ def existe(p):
     return False
 def dernier_run():
     """Le run le plus récent qui couvre encore au moins 30 heures à partir de maintenant, sans trou."""
-    now = dt.datetime.now(dt.timezone.utc); t = now.replace(hour=now.hour // 3 * 3, minute=0, second=0, microsecond=0)
+    now = dt.datetime.now(dt.timezone.utc); partiel = None; t = now.replace(hour=now.hour // 3 * 3, minute=0, second=0, microsecond=0)
     with ThreadPoolExecutor(16) as ex:
         for i in range(12):
             d = t - dt.timedelta(hours=3 * i); run = d.strftime('%Y-%m-%dT%H:00:00Z')
             ok = list(ex.map(lambda h: all(existe(chemin(run, '001', p, f'{h:02d}H')) for p in ('SP1', 'SP2', 'SP3')), range(1, 52))); nh = ok.index(False) if False in ok else 51
             print('run', run, nh, 'heures', flush=True)
-            if d + dt.timedelta(hours=nh) >= now + dt.timedelta(hours=30): return run, nh
+            if d + dt.timedelta(hours=nh) < now + dt.timedelta(hours=30): continue
+            # run encore en cours de publication (moins de 42 h) : on garde le précédent s'il va plus loin, le temps d'un passage (1/1/2027, Raph : l'heure par heure
+            # s'arrêtait le lendemain à 21 h au lieu du surlendemain matin, run de 9 h pris à sa 36e heure alors que celui de 6 h en avait 51)
+            if nh < 42 and partiel is None: partiel = (run, nh, d + dt.timedelta(hours=nh)); continue
+            if partiel and d + dt.timedelta(hours=nh) <= partiel[2]: break
+            if partiel: print('run', partiel[0], 'incomplet :', run, 'gardé en attendant', flush=True)
+            return run, nh
+    if partiel: return partiel[:2]
     sys.exit('Aucun run assez complet trouvé')
 def telecharge(p):
     f = f'{TMP}/{os.path.basename(p)}'
