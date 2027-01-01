@@ -25,7 +25,7 @@ var RAW='https://raw.githubusercontent.com/raphaelrezvanpour/meteo/',BASE=new UR
 PAGES=window.EMB_PAGES||'https://raphaelrezvanpour.github.io/meteo/',
 R2=(function(){var m=document.querySelector('meta[name="emb-donnees"]'),u=window.EMB_DONNEES||(m&&m.getAttribute('content'))||'';try{return u?new URL(u,location.href).href.replace(/\/?$/,'/'):''}catch(e){return''}})(),
 SUR=!!R2&&BASE.indexOf(R2)===0,R2KO=0,DER={},   // SUR : page servie depuis R2 ; R2KO : heure de la dernière panne de R2 ; DER : dernière donnée rapide servie
-RAPIDE=/^d\/(radar\.json|pluie1h\.json|obs\.json|skiradar\.json|sat\.json|sat\.webp|bra\.json|pearome\.json|pi\.json|(?:sat|satn|pi)\/.+)$/,
+RAPIDE=/^d\/(radar\.json|radar_i\.json|pluie1h\.json|obs\.json|skiradar\.json|sat\.json|sat\.webp|bra\.json|pearome\.json|pi\.json|(?:sat|satn|pi)\/.+)$/,
 BR='aurores|banquise|crues|cyclones|feux|neige|oceans|planete|pollens|sable|seismes|vagues|marees|ciel',
 TY={json:'application/json',js:'text/javascript',css:'text/css',html:'text/html',webp:'image/webp',png:'image/png',svg:'image/svg+xml',csv:'text/csv'},
 pause=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
