@@ -6,7 +6,8 @@ Créneau = [début, fin] ; le tableau d'un lieu range la rafale à l'heure de D�
 Les créneaux déjà passés, que la nouvelle prévision ne contient plus, sont repris de la publication précédente (precedent/evt/etat.npz).
 
 Sorties : jour.json (créneaux, départements, régions, villes, lieux les plus exposés, grille), g.webp (une carte par créneau, empilées : rafale en km/h
-dans le rouge), v.json (par département, dans l'ordre des lignes de c/<dép>.webp : modèle le plus faible et le plus fort), etat.npz (pour le passage suivant,
+dans le rouge), v.json (par département, dans l'ordre des lignes de c/<dép>.webp : modèle le plus faible et le plus fort), mod.json (même ordre : la rafale
+la plus forte du jour selon chaque modèle, fenêtre « Les scénarios » ; 255 = pas de valeur), h/<dép>.bin (même ordre : rafale à chaque créneau), etat.npz (pour le passage suivant,
 jamais copié sur le site). Fourchette : la rafale la plus forte de la journée selon chaque modèle (AROME, ARPEGE, ICON, IFS, GFS), sans réglage."""
 import base64, datetime as dt, json, math, os
 import numpy as np
@@ -118,9 +119,10 @@ def calcule(sortie='sortie', site='site', prec='precedent', now=None):
     if not T or not vu.any(): print('épisode : pas encore dans la prévision', flush=True); return None
     la, lo = np.array([c[3] for c in CO], 'f8'), np.array([c[4] for c in CO], 'f8')
     ty = [TP.type_lieu(c[2], c[3], c[4], c[6] if len(c) > 6 else None, LIT) for c in CO]; S = np.array([TP.SEUIL[t] for t in ty]); pop = np.array([c[5] or 0 for c in CO])
-    mx, qm = G.max(1).astype(int), G.argmax(1); lo_, hi_ = mx.copy(), mx.copy(); four = False
+    mx, qm = G.max(1).astype(int), G.argmax(1); lo_, hi_ = mx.copy(), mx.copy(); four = False; PM = {}   # PM : rafale du jour selon chaque modèle
     try:   # ce que voit chaque modèle ce jour-là (modeles.par_modele, gx)
         import modeles as MO; X = (MO.PARMOD or {}).get('gx') or {}; nV = len(P['villes']); L = [np.asarray(v, 'f8')[nV:nV + n] for (jr, k), v in X.items() if jr == E['jour']]
+        PM = {k: np.where(np.isfinite(v), np.clip(np.round(np.nan_to_num(v)), 0, 254), 255).astype('u1') for (jr, k), v in ((c, np.asarray(x, 'f8')[nV:nV + n]) for c, x in X.items() if c[0] == E['jour']) if len(v) == n}
         if len(L) >= 2 and all(len(x) == n for x in L):
             A = np.array(L)
             with np.errstate(all='ignore'):
@@ -130,6 +132,10 @@ def calcule(sortie='sortie', site='site', prec='precedent', now=None):
     if not four:   # sinon celle de la publication précédente (jour entamé), élargie à la prévision du moment
         try: lo_, hi_ = np.minimum(Z['lo'], mx), np.maximum(Z['hi'], mx); four = bool(Z['four'])
         except Exception: pass
+    try:   # jour entamé : un modèle que le nouveau calcul ne donne plus garde sa dernière valeur
+        for k in [str(x) for x in Z['pmk']] if str(Z['id']) == E['id'] else []: PM.setdefault(k, Z['pm_' + k])
+    except Exception: pass
+    PM = {k: PM[k] for k in ('aro', 'arp', 'icon', 'ifs', 'gfs') if k in PM and len(PM[k]) == n}
     lieu = lambda i: [CO[i][0], CO[i][1], CO[i][2], round(la[i], 3), round(lo[i], 3), ty[i], int(mx[i]), int(qm[i]), int(lo_[i]), int(hi_[i])]
     deps, FO = {}, {}
     for d, ix in par.items():
@@ -144,19 +150,33 @@ def calcule(sortie='sortie', site='site', prec='precedent', now=None):
     for r_ in set(x['r'] for x in deps.values()):
         L = [FO[d] for d, x in deps.items() if x['r'] == r_ and x['n'] >= .3 * x['tot']]
         if L: regs[r_] = plage(np.mean(L, 0))
+    # publications précédentes (au moins 3 h d'écart) : heures et rafale de chaque région, pour dire ce qui a changé depuis (page de la tempête, « Le point »)
+    bref = lambda o: dict(maj=o['maj'], conc=o['conc'], max=max(o['fr']['max']), r={r_: [o['t'][a][0], o['t'][b][1], max(x['max'] for x in o['deps'].values() if x['r'] == r_)] for r_, (a, b) in o['regs'].items()})
+    hist = []
+    try:
+        av = json.load(open(f'{prec}/evt/jour.json'))
+        if av.get('id') == E['id']:
+            hist = av.get('hist') or []
+            if not hist or D(av['maj']) - D(hist[-1]['maj']) >= dt.timedelta(hours=3): hist.append(bref(av))
+            hist = hist[-8:]
+    except FileNotFoundError: pass
+    except Exception as e: print('épisode : publications précédentes illisibles :', repr(e)[:120], flush=True)
     conc = np.where((mx >= S) & vu)[0]; tri = conc[np.argsort(-mx[conc], kind='stable')][:40]
     gv = [i for i in np.argsort(-pop, kind='stable')[:160] if vu[i]]
     ev = f'{sortie}/evt'; os.makedirs(ev, exist_ok=True)
     Image.fromarray(np.repeat(grille(la[vu], lo[vu], G[vu])[..., None], 3, 2)).save(f'{ev}/g.webp', 'WEBP', lossless=True, quality=100, method=5)
     Image.fromarray(np.dstack([DV.reshape(-1, GL // PD, 2), np.full((len(DV) * (GH // PD), GL // PD, 1), 128, 'u1')])).save(f'{ev}/d.webp', 'WEBP', lossless=True, quality=100, method=5)
-    o = dict(id=E['id'], nom=E['nom'], jour=E['jour'], maj=iso(now), run=P['run'], jrun=(P.get('jours') or {}).get('run'), collecte=P.get('collecte'), four=four,
+    o = dict(id=E['id'], nom=E['nom'], jour=E['jour'], maj=iso(now), run=P['run'], jrun=(P.get('jours') or {}).get('run'), collecte=P.get('collecte'), four=four, mods=list(PM), hist=hist,
              t=[[iso(a), iso(b)] for a, b in T], grille=dict(f='g.webp', w=GL, h=GH, lon=LON, lat=LAT, df='d.webp', dw=GL // PD, dh=GH // PD), seuils=TP.SEUIL, communes=int(vu.sum()), conc=int(len(conc)),
              fr=dict(p2=plage(((G >= S[:, None]) & vu[:, None]).sum(0), .6), n=[int(((G[:, k] >= S) & vu).sum()) for k in range(len(T))], max=[int(x) for x in G.max(0)]), deps=deps, regs=regs, lieux=[lieu(i) for i in tri], villes=[lieu(i) + [int(pop[i])] for i in gv])
     json.dump(o, open(f'{ev}/jour.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     # bandeau du site : départements touchés (au moins une commune sur dix en vent fort, les mêmes que la liste de la page), rafale maximale et heures les plus fortes
     json.dump(dict(id=E['id'], maj=iso(now), d={d: [x['max'], iso(T[x['p2'][0]][0]), iso(T[x['p2'][1]][1])] for d, x in deps.items() if x['n'] >= .1 * x['tot']}), open(f'{ev}/bandeau.json', 'w'), separators=(',', ':'))
     json.dump({d: [b64(mx[ix]), b64(qm[ix]), b64(lo_[ix]), b64(hi_[ix])] for d, ix in par.items()}, open(f'{ev}/v.json', 'w'), separators=(',', ':'))
-    np.savez_compressed(f'{ev}/etat.npz', id=E['id'], G=G, a=[iso(a) for a, _ in T], b=[iso(b) for _, b in T], lo=lo_, hi=hi_, four=four, DV=DV)
+    json.dump(dict(id=E['id'], maj=iso(now), jour=E['jour'], mods=list(PM), d={d: [b64(PM[k][ix]) for k in PM] for d, ix in par.items()}), open(f'{ev}/mod.json', 'w'), separators=(',', ':'))
+    os.makedirs(f'{ev}/h', exist_ok=True)   # rafale de chaque commune à chaque créneau (octets : communes du département x créneaux) : graphique du lieu, heures déjà passées comprises
+    for d, ix in par.items(): open(f'{ev}/h/{d}.bin', 'wb').write(np.ascontiguousarray(G[np.array(ix)]).astype('u1').tobytes())
+    np.savez_compressed(f'{ev}/etat.npz', pmk=np.array(list(PM), 'U8'), **{'pm_' + k: v for k, v in PM.items()}, id=E['id'], G=G, a=[iso(a) for a, _ in T], b=[iso(b) for _, b in T], lo=lo_, hi=hi_, four=four, DV=DV)
     print(f"épisode {E['id']} : {len(T)} créneaux, {len(conc)} communes au seuil, {sum(x['n'] >= .3 * x['tot'] for x in deps.values())} départements touchés, max {mx.max()} km/h" + ('' if four else ', sans fourchette'), flush=True)
     return o
 

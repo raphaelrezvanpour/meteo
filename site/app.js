@@ -3676,11 +3676,17 @@ const tempeteIci = c => { if (TEMPETE_F === '0' || !c || c.la == null) return nu
   const kp = k0 + R.k, q = kp <= k0 ? 'en ce moment' : MOM(kp, k0), raf = `rafales jusqu’à ${R.m}${NB}km/h ${R.vg && R.niv ? q + ' ' : ''}à ${c.n}`;
   return { ...R, ty, kp, q, c, titre: R.vg ? `Vigilance ${COUL[R.vg]} vent` : `${TP_MOT[R.niv]} ${q}`, sous: raf, col: R.vg ? VCOL[R.vg] : TP_COL[R.niv] }; };
 /* ---------- épisode suivi : tempête Eric (demande de Raph, 30/12) : page #tempete-eric (site/pages/tempete-evt.js), bandeau dans les lieux touchés ----------
-   TEV : même épisode que site/evenement.json (changer les deux ensemble). deb, fin : heures prises en compte ; bd : dernier moment du bandeau ; vig : première carte de
+   TEV : même épisode que site/evenement.json (outils/nouvel_episode.py change les deux ensemble). deb, fin : heures prises en compte ; bd : dernier moment du bandeau ; vig : première carte de
    vigilance qui couvre le jour ; off : nom officialisé par Météo-France. Le bandeau s'affiche là où la rafale la plus forte de l'épisode atteint le seuil de vent
    fort du lieu (TP_SEUIL) ou si son département est en vigilance vent orange ou rouge ; il remplace alors le bandeau « vent fort » des 48 h. ?evt=0 le coupe (essais). */
-const TEV = { id: 'tempete-eric', nom: 'Eric', off: false, jour: '2027-01-01', deb: Date.parse('2026-12-31T22:00+01:00'), midi: Date.parse('2027-01-01T12:00+01:00'), fin: Date.parse('2027-01-02T04:00+01:00'), bd: Date.parse('2027-01-02T00:00+01:00'), vig: Date.parse('2026-12-31T06:00+01:00') };
-TEV.jourK = paris(TEV.midi).k; const evtOn = () => Date.now() < TEV.bd && !/[?&]evt=0\b/.test(location.search), evtFr = c => /^(\d\d|2[AB])$/.test(DEP(c) || '');
+/* EVTS:debut (écrit par outils/nouvel_episode.py, ne pas changer à la main sans changer site/evenement.json) */
+const EVTS = [
+  { id: 'tempete-eric', nom: 'Eric', off: false, jour: '2027-01-01', debut: '2026-12-31T22:00+01:00', fin: '2027-01-02T04:00+01:00', bd: '2027-01-02T00:00+01:00', vig: '2026-12-31T06:00+01:00' },
+].map(o => ({ ...o, deb: Date.parse(o.debut), midi: Date.parse(`${o.jour}T12:00${o.debut.slice(-6)}`), fin: Date.parse(o.fin), bd: Date.parse(o.bd), vig: Date.parse(o.vig) }));
+/* EVTS:fin */
+// épisode suivi : le premier ; les autres sont des archives (page et adresse gardées, données figées dans site/episodes/<id>/ par outils/evenement_archive.py)
+const TEV = EVTS[0]; for (const e of EVTS) e.jourK = paris(e.midi).k; window.EMB_EVTS = EVTS.map(e => e.id);
+const evtOn = () => Date.now() < TEV.bd && !/[?&]evt=0\b/.test(location.search), evtFr = c => /^(\d\d|2[AB])$/.test(DEP(c) || '');
 // rafale la plus forte du lieu pendant l'épisode (séries de son tableau) : { m km/h, t début du créneau (ms), d sa durée (h), s seuil, serie } ; null si la prévision n'y va pas encore
 const evtIci = c => { try { if (!c || c.la == null) return null; const S = serie(c), L = [], fh = ms(S.g.length); S.g.forEach((g, k) => { const t = ms(k); if (g != null && t >= TEV.deb && t < TEV.fin) L.push([t, 1, Math.round(g)]); });   // heure par heure d'abord (tableau du haut), puis les pas de 3 h des 10 jours
   for (const d of S.week) if (d && d.v && d.v.ts) d.v.ts.forEach((t, i) => { if (t >= Math.max(TEV.deb, fh) && t < TEV.fin && d.v.g[i] != null) L.push([t, d.v.dt && d.v.dt[i] || 1, Math.round(d.v.g[i])]); });
@@ -3700,7 +3706,7 @@ const evtBandeau = (c, gen) => { if (!evtOn()) return null; if (gen) return { ti
   const qd = evtQuand(x.p0, (x.p1 - x.p0) / 36e5);
   return { titre: `Tempête ${TEV.nom}, ${qd[0]}`, sous: `De ${qd[1]}${NB}: ${x.m}${NB}km/h ${('à ' + c.n).replace(/^à Les /, 'aux ').replace(/^à Le /, 'au ')}`, col: vg ? VCOL[v[1]] : TP_COL[Math.max(1, tpNiv(x.m, x.s))] }; };
 // ligne du lieu dans d/evt/v.json (même rang que dans c/<dép>.webp), avec sa série
-const evtLieu = async id => { const v = V.find(x => x.id === id); if (!v) return {}; if (!LITT) await LITTP; const i = evtIci(v), o = { i, seuil: i && i.s }; if (v.com && v.com.k === 's') return o;
+const evtLieu = async id => { const v = V.find(x => x.id === id); if (!v) return {}; if (!LITT) await LITTP; const i = evtIci(v), o = { i, seuil: i ? i.s : TP_SEUIL[tpTypeLieu(v) || tpType(DEP(v), zde(v), false)] }; if (v.com && v.com.k === 's') return o;
   if (v.com) { const f = await cherche(v.com.id, v.com.dep, v.com.n); return { ...o, dep: f ? f.dep : v.com.dep, row: f ? f.row : null }; }
   await connu(v); const q = fic(v) || (CI || []).find(x => x.k === 'c' && x.s === slug(v.n) && x.dep === DEP(v)); return q ? { ...o, dep: q.dep, row: q.row } : o; };
 const EvtBd = ({ c, gen }) => { const B = evtBandeau(c, gen); return B && html`<a class="tp-bd evt-bd" href=${'#' + TEV.id}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9h10a2.500 2.500 0 1 0-2.500-2.500M4 13h14a2.500 2.500 0 1 1-2.500 2.500M4 17h6"/></svg><span><b>${B.titre}</b> ${B.sous}</span><em>Suivre ›</em></a>`; };
@@ -6656,7 +6662,7 @@ const SUIVIS = [['Risques et alertes', '#D9472B', [...(evtOn() ? [['tempete', 'T
   ['Ciel et air', '#7B3FA0', [['aurore', 'Aurores', 'aurores'], ['lune', 'Ciel de nuit', 'ciel'], ['pollen', 'Pollens', 'pollens'], ['sable', 'Sable du Sahara', 'sable']]],
   ['Climat', '#C4561F', [['planete', 'Température de la planète', 'planete']]]];
 const SUIVI_IDS = SUIVIS.flatMap(g => g[2].map(i => i[2]));
-const SUIVI_DE = h => SUIVI_IDS.includes(h) || /^marees-[a-z0-9-]+$/.test(h);   // page de suivi, y compris la page d'un port (/marees/<port>)
+const SUIVI_DE = h => SUIVI_IDS.includes(h) || EVTS.some(e => e.id === h) || /^marees-[a-z0-9-]+$/.test(h);   // page de suivi, y compris la page d'un port (/marees/<port>)
 const CHEV = html`<svg class="nd-ch" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const SvItem = ({ k, t, h, c, onClick }) => html`<a class="nd-it" href=${h} onClick=${onClick} aria-current=${'#' + ANCR() === h ? 'page' : undefined}><span class="nd-ic" style=${`background:${c}17;color:${c}`}>${SVG_I(k, 18, c)}</span><span>${t}</span></a>`;
 // menu ordinateur (même logique que la barre du bas mobile, choix de Raph 16/12) : Prévisions · En direct · Modèles · Montagne · Suivis ▾, cloche « Alertes » à droite près de la recherche.
@@ -7130,7 +7136,7 @@ const EMB = { artListe, friseM, BtNoms, usePnx, PnxX, PnxO, pnxOuvre, html, useS
   // nuages vus par satellite au point, image de moins de 60 min (même échelle que satCorr) : { t, c (0-1) } ou null (page Ciel de nuit, heure en cours)
   nuagesObs: (la, lo) => { const S = SATG, ag = S ? Date.now() - S.t : -1e9; if (!S || !(ag < 36e5 && ag > -6e5)) return null; const o = satAt(la, lo); if (!o) return null; const bas = S.gok ? Math.min(o.b, o.r) : null; return { t: S.t, c: bas == null ? cl(.85 * o.r, 0, 1) : cl(bas + .8 * (Math.max(o.r, bas) - bas), 0, 1) }; },
   img: (nom, f) => (window.DATA_BASE || '') + 'd/' + nom + '/' + f,
-  evt: TEV, evtLieu, vigi: () => VIGI, VCOL, COUL, DEPN,   // page de la tempête suivie (site/pages/tempete-evt.js)
+  evt: TEV, evts: EVTS, evtLieu, vigi: () => VIGI, VCOL, COUL, DEPN,   // page de la tempête suivie (site/pages/tempete-evt.js)
   // marées : le port choisi devient l'adresse de la page (/marees/<port>), sans nouvel élément d'historique ni retour en haut de page
   // page Explorer : résumés des suivis déjà en mémoire (pas de relecture), barre du bas, outils, bandeau de l'épisode suivi pour la ville
   suivi: chargeJS, ancre: ANCR, XIc, ouvreOutil, barre: { lit: barreLit, pose: barrePose, ok: barreOk, DEF: BARRE_DEF, CHOIX: BARRE_CHOIX, NOMS: BARRE_NOMS }, dkm,
@@ -7156,8 +7162,8 @@ const EMB = { artListe, friseM, BtNoms, usePnx, PnxX, PnxO, pnxOuvre, html, useS
   alerteNoel, alerteNoelEmail, arretNoelEmail, alrCanal0, mesure: (nom, p) => MESURE.ev(nom, p), alrEmail: () => mem('alertes-email', null),
   SOUT, useSout, NATIF, go: goSx, mem, keep, QS, SX_AVANT, SX_COEUR, SX_SCENE, SX_IC, fermeSoutien: () => { if (!SXM.p) return false; SXM.ferme(); return true; } };
 // fichiers chargés à la demande (index.html, window.EMB_JS) : 'ch' pendant le chargement (page d'attente), 'ok', ou 'ko' (repli comme avant : page ville, MontAccueil)
-const PAGES_FICHIER = { soutenir: 'soutien', 'soutien-paiement': 'soutien', compte: 'soutien', 'mon-soutien': 'soutien', 'soutien-merci': 'soutien', 'conditions-soutien': 'soutien', [TEV.id]: 'tempete-evt' };
-const PAGES_JS = [...(SOUT.on ? ['soutenir', 'soutien-paiement', 'compte', 'mon-soutien', 'soutien-merci', 'conditions-soutien'] : []), 'articles', 'aurores', 'banquise', 'ciel', 'crues', 'cyclones', 'explorer', 'feux', 'marees', 'modeles', 'montagne', 'neige', 'noel', 'oceans', 'planete', 'pollens', 'sable', 'seismes', 'vagues', 'volcans', TEV.id], PJS = {};
+const PAGES_FICHIER = { soutenir: 'soutien', 'soutien-paiement': 'soutien', compte: 'soutien', 'mon-soutien': 'soutien', 'soutien-merci': 'soutien', 'conditions-soutien': 'soutien', ...Object.fromEntries(EVTS.map(e => [e.id, 'tempete-evt'])) };
+const PAGES_JS = [...(SOUT.on ? ['soutenir', 'soutien-paiement', 'compte', 'mon-soutien', 'soutien-merci', 'conditions-soutien'] : []), 'articles', 'aurores', 'banquise', 'ciel', 'crues', 'cyclones', 'explorer', 'feux', 'marees', 'modeles', 'montagne', 'neige', 'noel', 'oceans', 'planete', 'pollens', 'sable', 'seismes', 'vagues', 'volcans', ...EVTS.map(e => e.id)], PJS = {};
 const pageJS = h => { if (!PAGES_JS.includes(h) || typeof (window.EMB_PAGES || {})[h] === 'function') return 'ok'; if (!window.EMB_JS) return 'ko';
   if (!PJS[h]) { PJS[h] = 'ch'; window.EMB_JS('pages/' + (PAGES_FICHIER[h] || h) + '.js').then(ok => { PJS[h] = ok && typeof (window.EMB_PAGES || {})[h] === 'function' ? 'ok' : 'ko'; dispatchEvent(new Event('emb-page')); }); } return PJS[h]; };
 const PageAtt = () => html`<main class="pg-att" aria-busy="true" style="min-height:calc(100vh - 60px)"/>`;
