@@ -276,7 +276,16 @@ class Boucle:
             t = time.time(); n, w = self.R.fine(b)
             self.s3.put_object(Bucket=self.B, Key='d/' + n, Body=w, ContentType='image/webp', CacheControl='public, max-age=10')
             log(f'image fine {hm(T)} : {n}, {len(w) // 1000} ko, sur R2 en {time.time() - t:.1f} s')
-        except Exception as e: log('image fine : pas envoyée', repr(e)[:150])
+        except Exception as e: log('image fine : pas envoyée', repr(e)[:150]); return
+        # carte de pluie des widgets Android (outils/widget_carte.py, branche essai) : les tuiles d'abord, l'index en dernier (le téléphone lit l'index)
+        try:
+            import widget_carte
+            t = time.time(); F, I = widget_carte.tuiles(w, T)
+            for n, x in F.items(): self.s3.put_object(Bucket=self.B, Key='d/' + n, Body=x, ContentType='image/webp', CacheControl='public, max-age=10')
+            self.s3.put_object(Bucket=self.B, Key='d/w/radar.json', Body=json.dumps(I, separators=(',', ':')).encode(), ContentType='application/json', CacheControl='public, max-age=10')
+            log(f'carte des widgets {hm(T)} : {len(F)} tuiles, {sum(map(len, F.values())) // 1000} ko, en {time.time() - t:.1f} s')
+        except ImportError: pass
+        except Exception as e: log('carte des widgets : pas envoyée', repr(e)[:150])
 
     def instantane(self):
         S = self.D.rstrip('/') + '_branche'; T = S + '.tmp'; shutil.rmtree(T, ignore_errors=True); os.makedirs(T)
