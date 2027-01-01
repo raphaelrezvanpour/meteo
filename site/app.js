@@ -4348,7 +4348,10 @@ const merPres = (L, c, max) => { let b = null, m = max; for (const x of L || [])
 const merMom = t => { const a = paris(t), n = paris(Date.now()), j = Math.round((minuitP(t) - minuitP(Date.now())) / 864e5), h = +HMN.format(t).split(':')[0];
   const m = h < 6 ? 'nuit' : h < 12 ? 'matin' : h < 18 ? 'après-midi' : 'soir';
   return j <= 0 ? (m === 'nuit' ? 'cette nuit' : m === 'après-midi' ? 'cet après-midi' : 'ce ' + m) : j === 1 ? (m === 'nuit' ? 'la nuit prochaine' : 'demain ' + m) : ''; };
-function Mer({ c, ord }) { const [J, setJ] = useState(null), mer = surMer(c);
+// littoral.json est une grille de 0,04° : une ville posée au bord d'une case (Ajaccio) regarde aussi la case voisine
+const merLa = c => [[0, 0], [.01, 0], [-.01, 0], [0, .01], [0, -.01]].some(([a, o]) => surMer({ la: c.la + a, lo: c.lo + o }));
+function Mer({ c, ord }) { const [J, setJ] = useState(null), [, pret] = useState(0), mer = merLa(c);
+  useEffect(() => { let vif = true; if (!LITT) LITTP.then(() => vif && pret(1)); return () => { vif = false; }; }, []);   // liste du littoral pas encore lue au premier affichage
   useEffect(() => { let vif = true; setJ(null); if (mer) Promise.all(['vagues', 'oceans', 'marees'].map(chargeJS)).then(([v, o, m]) => vif && setJ({ v, o, m })); return () => { vif = false; }; }, [c.id, mer]);
   if (!mer) return null; if (!J) return html`<section class="mer-v mer-att" aria-hidden="true"/>`;   // place gardée pendant la lecture : la carte du dessous ne saute pas
   const now = Date.now(), un = x => (Math.round(x * 10) / 10).toFixed(1).replace('.', ',').replace(',0', '');
