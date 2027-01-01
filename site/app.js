@@ -3533,6 +3533,19 @@ const DEPN = Object.fromEntries('01Ain,02Aisne,03Allier,04Alpes-de-Haute-Provenc
 // mots de montagne, sur la recherche normalisée : col, pic, piz, mont, dent, aiguille, pointe… suivis d'un autre mot (« col », « mont » seuls sont aussi
 // le début de Colmar, de Montpellier) ; Matterhorn, Urirotstock, Hohspitz, Oberaarjoch : en fin de mot
 const MOT_MONT = /(?:^|-)(?:col|colle|passo|pass|pic|piz|pizzo|mont|monte|dent|dents|aiguille|aiguilles|pointe|tete|cret|cime|cima|sommet|signal|glacier)-|(?:horn|stock|spitz|spitze|joch|grat|gipfel)(?:-|$)/;
+/* NOMDEP:debut */
+// commune suivie du nom de son département (Raph, 01/01/2027 : « saint gratien val d'oise » ne donnait rien, seul « Saint-Gratien 95 » marchait) -> [nom, départements].
+// Seulement si aucun lieu ne répond à ce qui est tapé tel quel. Nom complet du département d'abord (« charente » n'est pas « charente-maritime ») ; en cours de
+// frappe, son début suffit si ce qui précède est le nom exact d'une commune de ce département. Essai : outils/recherche_departement_test.js
+const DEPSL = Object.entries(DEPN).map(([k, v]) => [k, slug(v)]), AVD = new Map();
+const avecDep = (sq, ci) => { if (!ci || !/^[a-z-]+$/.test(sq) || !sq.includes('-')) return null; const k = sq + '|' + ci.length; if (AVD.has(k)) return AVD.get(k);
+  const sh = sq.replace(/^(?:le|la|les|l)-/, ''), dit = y => y.startsWith(sq) || y.includes('-' + sq), dep = x => depBase(x.h ? x.hd : x.dep).toUpperCase(); let r = null;
+  if (!ci.some(x => !x.cache && (dit(x.s) || (x.h && x.hk.startsWith(sh)) || (x.sa && x.sa.some(dit))))) for (let i = sq.indexOf('-'); i > 0 && !r; i = sq.indexOf('-', i + 1)) {
+    const a = sq.slice(0, i), b = sq.slice(i + 1), E = new Set(b === 'corse' ? ['2A', '2B'] : DEPSL.filter(d => d[1] === b).map(d => d[0])), P = new Set(DEPSL.filter(d => d[1].startsWith(b)).map(d => d[0]));
+    if (E.size && ci.some(x => !x.cache && E.has(dep(x)) && (x.s.startsWith(a) || x.s.includes('-' + a)))) r = [a, E];
+    else if (P.size && ci.some(x => !x.cache && x.k === 'c' && !x.h && x.s === a && P.has(dep(x)))) r = [a, P]; }
+  if (AVD.size > 50) AVD.clear(); AVD.set(k, r); return r; };
+/* NOMDEP:fin */
 const FLOU = new Map();   // résultats « à une faute près » déjà calculés (la liste se redessine souvent pendant la frappe)
 // distance d'édition bornée (lettre manquante, en trop, fausse, ou deux lettres voisines inversées) ; renvoie max + 1 dès qu'on la dépasse
 const flou = (a, b, max) => { const n = a.length, m = b.length; if (Math.abs(n - m) > max) return max + 1;
@@ -3549,9 +3562,9 @@ const CPO = {}, CPP = {}, cpCharge = k => CPP[k] || (CPP[k] = fetch(`complements
 function Find({ pick, cls = 'find', rid = 'res', ph = 'Ville, col ou sommet', lab = 'Ville, code postal ou station', zone, sansSt, fixe }) { const [q, setQ] = useState(''), [i, setI] = useState(0), [open, setOpen] = useState(false), [, up] = useState(0), [att, setAtt] = useState(false), [hAtt, setHAtt] = useState(''), [valide, setValide] = useState(false), sq = slug(q.trim()).replace(/^-|-$/g, ''),
     // département ou code postal collé au nom (Raph, 21/12) : « annecy74 », « Annecy 74 », « Annecy (74) », « annecy 74000 » -> nom « annecy », département 74
     // seulement si aucun lieu ne commence par ce qui est tapé tel quel (« Paris 15 » reste l'arrondissement)
-    mD = /(\d|2[ab])$/.test(sq) && !(CI ? CI.some(x => !x.cache && x.s.startsWith(sq)) : false) && !V.some(v => slug(v.n).startsWith(sq)) ? /^([a-z][a-z0-9-]*?)-?(\d{5}|2a|2b|9[78]\d|\d{2})$/.exec(sq) : null, s = mD ? mD[1].replace(/-+$/, '') : sq,
+    mD = /(\d|2[ab])$/.test(sq) && !(CI ? CI.some(x => !x.cache && x.s.startsWith(sq)) : false) && !V.some(v => slug(v.n).startsWith(sq)) ? /^([a-z][a-z0-9-]*?)-?(\d{5}|2a|2b|9[78]\d|\d{2})$/.exec(sq) : null, mN = mD ? null : avecDep(sq, CI), s = mD ? mD[1].replace(/-+$/, '') : mN ? mN[0] : sq,
     dq = mD ? (mD[2].length === 5 ? mD[2].slice(0, mD[2].startsWith('97') ? 3 : 2) : mD[2]).toUpperCase() : null,
-    depOk = x => { if (!dq) return true; const d = String((x.h ? x.hd : x.dep) || '').toUpperCase(); return d === dq || depBase(d) === dq || (dq === '20' && (d === '2A' || d === '2B')); };
+    depOk = x => { if (!dq && !mN) return true; const d = String((x.h ? x.hd : x.dep) || '').toUpperCase(); if (mN) return mN[1].has(depBase(d)); return d === dq || depBase(d) === dq || (dq === '20' && (d === '2A' || d === '2B')); };
   // communes déjà là (démarrage) : sommets, cols et stations ajoutés à la première ouverture ; communes et localités de Belgique, de Suisse et du
   // Luxembourg lues en arrière-plan (résultats complétés dès qu'ils arrivent)
   useEffect(() => { if (open) { index().then(() => up(x => x + 1)).catch(console.warn); tousPays().then(() => up(x => x + 1)).catch(console.warn); hIndex(); } }, [open]);
