@@ -1,0 +1,12 @@
+name: Infoclimat (essai de lecture)
+# Essai temporaire : combien de stations la clé donne, quels champs, quel retard. Rien n'est publié ni utilisé par le site.
+on: { push: { branches: [infoclimat-test] } }
+permissions: { contents: read }
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 essai.py
+        env: { CLE: "${{ secrets.INFOCLIMAT_CLE }}" }
