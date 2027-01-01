@@ -4350,7 +4350,8 @@ const merMom = t => { const a = paris(t), n = paris(Date.now()), j = Math.round(
   return j <= 0 ? (m === 'nuit' ? 'cette nuit' : m === 'après-midi' ? 'cet après-midi' : 'ce ' + m) : j === 1 ? (m === 'nuit' ? 'la nuit prochaine' : 'demain ' + m) : ''; };
 function Mer({ c, ord }) { const [J, setJ] = useState(null), mer = surMer(c);
   useEffect(() => { let vif = true; setJ(null); if (mer) Promise.all(['vagues', 'oceans', 'marees'].map(chargeJS)).then(([v, o, m]) => vif && setJ({ v, o, m })); return () => { vif = false; }; }, [c.id, mer]);
-  if (!mer || !J) return null; const now = Date.now(), un = x => (Math.round(x * 10) / 10).toFixed(1).replace('.', ',').replace(',0', '');
+  if (!mer) return null; if (!J) return html`<section class="mer-v mer-att" aria-hidden="true"/>`;   // place gardée pendant la lecture : la carte du dessous ne saute pas
+  const now = Date.now(), un = x => (Math.round(x * 10) / 10).toFixed(1).replace('.', ',').replace(',0', '');
   const sp = merPres(J.v && J.v.spots, c, 45), w = sp && sp.maintenant && Math.abs(now - Date.parse(sp.maintenant.t)) < 8 * 36e5 && sp.maintenant.h != null ? sp.maintenant : null;
   const pl = J.o && now - Date.parse(J.o.date) < 5 * 864e5 ? merPres(J.o.plages, c, 45) : null, po = merPres(J.m && J.m.ports, c, 50);
   const ev = po && po.coef ? [...po.pm.map(x => ({ ...x, t: Date.parse(x.h), pm: 1 })), ...po.bm.map(x => ({ ...x, t: Date.parse(x.h) }))].filter(x => x.t > now).sort((a, b) => a.t - b.t) : [], e0 = ev[0], e1 = ev[1], cf = ev.find(x => x.pm && x.coef);
