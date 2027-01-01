@@ -107,6 +107,37 @@ def plus(x):
     while v and v[-1] is None: v.pop()
     return v
 
+def horaires(der, S, C, now, out):
+    """Ajoute à out le dernier relevé horaire (moins de 2 h) des stations absentes du paquet 6 min -> nombre de stations ajoutées."""
+    h0 = now.replace(minute=0, second=0, microsecond=0); L = []
+    for k in (0, 1):
+        d = get('paquet/stations/horaire', {'date': (h0 - dt.timedelta(hours=k)).strftime('%Y-%m-%dT%H:%M:00Z')})
+        if isinstance(d, list): L += d
+        elif k == 0 and not any('stations/horaire 200' in x for x in LOG) and not any('stations/horaire 404' in x for x in LOG): break      # route refusée : pas de deuxième essai
+    if not L:
+        ids = [k for k, (n, a) in S.items() if k not in der and a is not None and a >= 800]; deps = {}
+        for k in ids: deps[k[:2]] = deps.get(k[:2], 0) + 1
+        for dep in sorted((x for x in deps if x in DEPS), key=lambda x: -deps[x])[:12]:
+            d = get('paquet/horaire', {'id-departement': dep})
+            if isinstance(d, list): L += d
+            time.sleep(.7)
+    H = {}
+    for x in L:
+        if x.get('t') is None or x.get('lat') is None or not x.get('validity_time'): continue
+        k = str(x.get('geo_id_insee'))
+        if k in der: continue
+        if k not in H or x['validity_time'] > H[k]['validity_time']: H[k] = x
+    n = 0
+    for k, x in H.items():
+        v = dt.datetime.fromisoformat(x['validity_time'].replace('Z', '+00:00'))
+        if not -600 < (now - v).total_seconds() <= 2 * 3600: continue
+        brut, alt = S.get(k, (None, None))
+        if nomsta.exclue(brut): continue
+        nom = nomsta.nom_station(brut, k, C) if brut else nomsta.commune_de(k, C)
+        if not nom: continue
+        out.append([nom, round(float(x['lat']), 4), round(float(x['lon']), 4), None if alt is None else round(alt), round(float(x['t']) - 273.15, 1), v.strftime('%Y-%m-%dT%H:%MZ')] + plus(x)); n += 1
+    return n
+
 def main():
     if not K: print('relevés frais : pas de clé'); return
     now = dt.datetime.now(dt.timezone.utc); t0 = time.time()
@@ -132,6 +163,12 @@ def main():
         if not nom: continue
         out.append([nom, round(float(x['lat']), 4), round(float(x['lon']), 4), None if alt is None else round(alt), round(float(x['t']) - 273.15, 1), v.strftime('%Y-%m-%dT%H:%MZ')] + plus(x))   # 7e à 9e valeurs : visibilité (m), humidité (%), vent moyen (m/s), si la station les mesure (brouillard)
         tmax = max(tmax or v, v)
+    # relevés de l'heure ronde (1/1/2027, Raph, Col de Porte : le relevé de 10 h n'était pas là à 10 h 26) : les stations horaires n'arrivaient qu'avec la collecte (toutes les 1 à 3 h) ;
+    # maintenant demandés à chaque passage. Une requête ; si la route nationale ne répond pas, les départements de ces stations en montagne (12 au plus)
+    try:
+        nf = horaires(der, S, C, now, out)
+        print('relevés frais : +', nf, 'relevés de l’heure ronde')
+    except Exception as e: print('relevés frais : heure ronde non lue', repr(e)[:120])
     # stations qui ne donnent qu'un relevé par heure (stations de neige « Nivose » comme le Col de Porte…) : absentes du paquet 6 min, reprises du dernier export horaire
     try:
         vus = {(round(s[1], 2), round(s[2], 2)) for s in out}; nh = 0
