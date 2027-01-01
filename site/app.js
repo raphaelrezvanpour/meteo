@@ -384,7 +384,8 @@ const NATIF = (() => {
   let widgetOk = false, sortes = '';   // sortes : widgets de cette version de l'appli (1/1/2027 : « mcg », météo, carte de pluie, grand ; vide avant : météo seule)
   const wEv = (etape, cible, genre) => { try { MESURE.ev('widget', { etape, cible: cible || '', os: OS, ...(genre ? { genre } : {}) }); } catch (e) {} };
   let wDe = null, wNb = null, wG = 0, wVue = 0;   // d'où vient la demande d'ajout en cours ; widgets posés (null : pas encore su) ; fenêtre montrée à ce lancement
-  const wCompte = r => { const n = r && r.nombre; if (typeof n !== 'number') return; wNb = n; wG = r.g || 0; const a = lit('widget-nb', 0), ag = lit('widget-nbg', {}); if (n === a) return; garde('widget-nb', n);
+  const wCompte = r => { const n = r && r.nombre; if (typeof n !== 'number') return; wNb = n; wG = r.g || 0; const jr = new Date().toDateString(); if (sortes && lit('widget-etat', '') !== jr) { garde('widget-etat', jr); wEv('etat', '', ['m', 'c', 'g'].filter(x => r[x] > 0).join('') || '0'); }   /* une fois par jour : quels widgets sont posés (1/1/2027, Raph : combien ont mis le grand ?) */
+    const a = lit('widget-nb', 0), ag = lit('widget-nbg', {}); if (n === a) return; garde('widget-nb', n);
     const k = sortes ? [...sortes].find(x => n > a ? (r[x] || 0) > (ag[x] || 0) : (r[x] || 0) < (ag[x] || 0)) : ''; if (sortes) garde('widget-nbg', { m: r.m || 0, c: r.c || 0, g: r.g || 0 });
     if (n > a) { wEv('installe', wDe && Date.now() - wDe.t < 120e3 ? wDe.de : '', k); wDe = null; dispatchEvent(new Event('emb-widget-pose')); } else wEv('retire', '', k); };
   const W_IMG = 'img/widget/exemple.webp?v=3', wImg = '<img class="w" src="' + W_IMG + '" alt="Le widget Embellie : la météo de ta ville, la pluie à venir, demain, et des boutons Heure par heure, 10 jours et Carte" width="887" height="332">';
