@@ -29,6 +29,10 @@ on:
         description: 'Version en brouillon (obligatoire tant que l’appli n’a jamais été validée par Google)'
         type: boolean
         default: true
+      promouvoir:
+        description: 'Code d’une version déjà en test interne (ex. 27010102) : la publier telle quelle sur la piste « production », sans rien refabriquer'
+        type: string
+        default: ''
   push:
     tags: ['app-android-v*']
     # modification de ce fichier sur la branche app : une version de test interne part toute seule (accord de Raph, 20/12)
@@ -40,7 +44,20 @@ concurrency:
   group: app-android-play
   cancel-in-progress: false
 jobs:
+  promotion:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.promouvoir != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: app/outils }
+      - run: pip install -q google-auth requests
+      - run: python app/outils/play_promotion.py "$CODE"
+        env:
+          CODE: ${{ inputs.promouvoir }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
   play:
+    if: ${{ github.event_name == 'push' || inputs.promouvoir == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
