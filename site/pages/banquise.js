@@ -100,7 +100,7 @@
 .bqx-ep{display:inline-grid;gap:2px}.bqx-leg .bqx-ep{margin-top:10px}.bqx-ep>span{display:flex}.bqx-ep>span:first-child{border-radius:3px;overflow:hidden}.bqx-ep b{display:block;width:23px;height:8px}.bqx-ep em{width:23px;font-style:normal;font-size:10.5px;text-align:left;transform:translateX(-3px)}
 .bqx-temps{margin-top:5px;padding-inline:10px;flex-wrap:nowrap;white-space:nowrap}
 .bqx .bqx-temps .bqx-lire{display:grid;place-items:center;background:#ffcb60;width:35px;height:35px;color:#09213e;padding:0;flex:none}
-.bqx-temps input[type=range]{accent-color:#ffc85a;width:250px;max-width:50%;min-width:60px;flex:0 1 250px;margin:0;height:28px}.bqx-temps span{flex:none}.bqx-temps b{min-width:50px;text-align:left}
+.bqx-temps input[type=range]{accent-color:#ffc85a;width:250px;max-width:50%;min-width:60px;flex:0 1 250px;margin:0;height:28px}.bqx-temps span{flex:none}.bqx-temps b,.bqx .bqx-vit,.bqx-temps select{flex:none}.bqx-temps b{min-width:50px;text-align:left}
 .bqx .bqx-temps .bqx-vit{padding:7px 8px;font-size:12px;color:#d2e7fa;min-width:34px}
 .bqx .bqx-temps select{color:#fff;background:#143657;padding:7px 10px;font-size:13px}.bqx .bqx-temps select option{background:#143657}
 .bqx-tete{display:none}
@@ -172,7 +172,7 @@ dialog.bqx-dl.bqx::backdrop{background:#031630bb}body:has(.bqx-dl[open]){overflo
 @media(max-width:800px) and (max-height:790px){.bqx h1{font-size:30px}.bqx-num{font-size:32px}.bqx-ciel:not(.bqx-full) .bqx-place{margin-block:6px}.bqx-badge{margin-top:3px}.bqx-stats{margin:5px 0}.bqx-ciel .bqx-date{font-size:9px}}
 /* plein écran d'un téléphone couché : la carte prend toute la hauteur, le reste passe à droite */
 @media(max-height:520px) and (min-aspect-ratio:1/1){.bqx-full .bqx-atlas{display:grid;grid-template-columns:minmax(0,1fr) 276px;grid-template-rows:1fr auto auto auto auto 1fr;gap:8px 10px;padding:0 max(6px,env(safe-area-inset-right)) 0 env(safe-area-inset-left)}
-.bqx-full .bqx-place{grid-area:1/1/7/2;margin:0;height:100dvh}.bqx-full .bqx-disc{height:100%}.bqx-full .bqx-modes{grid-row:2;margin:0 auto}.bqx-full .bqx-tete{grid-row:3;margin:0;padding:0}.bqx-full .bqx-leg{grid-row:4}.bqx-full .bqx-temps{grid-row:5;padding:0;flex-wrap:wrap}
+.bqx-full .bqx-place{grid-area:1/1/7/2;margin:0;height:100dvh}.bqx-full .bqx-disc{height:100%}.bqx-full .bqx-modes{grid-row:2;margin:0 auto}.bqx-full .bqx-tete{grid-row:3;margin:0;padding:0}.bqx-full .bqx-leg{grid-row:4;min-height:72px;align-content:center}.bqx-full .bqx-temps{grid-row:5;padding:0;gap:6px;font-size:11px}.bqx-full .bqx-temps b{min-width:0}.bqx-full .bqx-temps .bqx-vit{padding:7px 2px;min-width:26px}
 .bqx-full .bqx-outils{position:absolute;right:8px;bottom:8px;width:auto;margin:0;padding:0;flex-direction:column;align-items:flex-end}.bqx-full .bqx-zoom{display:grid}}
 @media(max-width:350px){.bqx-outils{padding-inline:4px}.bqx-zoom{gap:2px}.bqx-ciel .bqx-modes button{padding:7px 11px}.bqx-stats b{font-size:14px}}
 @media(prefers-reduced-motion:no-preference){.bqx-barres i{transition:background .12s}}`;
