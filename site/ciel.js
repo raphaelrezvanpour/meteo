@@ -559,7 +559,7 @@
   function grain(ps) { return '<g fill="#fff">' + ps.map(function (q) { return '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="1.25"/>'; }).join('') + '</g>'; }
   function picto(kind, lum, ic) {
     if (kind === 'pluie' && ic === 'gresil') return svg24(50, NUAGE + grain([[7.8, 18], [12.2, 18], [16.6, 18], [10, 21.4], [14.4, 21.4]]));
-    if (ic === 'gresiln' && (kind === 'pluie' || kind === 'mele')) return svg24(50, NUAGE + floc([7.4]) + grain([[12.6, 18], [17.2, 18], [14.9, 21.4]]));
+    if (ic === 'gresiln' && (kind === 'pluie' || kind === 'mele' || kind === 'neige')) return svg24(50, NUAGE + floc([7.4]) + grain([[12.6, 18], [17.2, 18], [14.9, 21.4]]));
     if (kind === 'pluie' && ic === 'gresilp') return svg24(50, NUAGE + '<path d="M8.4 17.6l-1.2 3" stroke="#9CC8FF" stroke-width="1.9" stroke-linecap="round"/>' + grain([[12.4, 18], [17, 18], [14.7, 21.4]]));
     kind = okKind(kind); lum = okLum(lum);
     var astre = lum === 'nuit' ? 'lune' : 'soleil';
@@ -694,7 +694,8 @@
       case 'averse': case 'nuitpluie': return 'averses';
       case 'neige1': case 'neige': case 'neige3': return 'neige';
       case 'averseneige': case 'nuitneige': return 'averses_neige';
-      case 'mele': case 'gresiln': return 'mele';
+      case 'mele': return 'mele';
+      case 'gresiln': return 'neige';   // surtout de la neige : des flocons dans le ciel, pas de gouttes (1/1/2027)
       case 'orage': case 'grele': return 'orage';
       case 'brouillard': case 'brouillardg': return 'brouillard';
       default: return 'couvert';
