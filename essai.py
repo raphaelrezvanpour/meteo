@@ -42,3 +42,18 @@ if R:
     for x in sorted(D, key=lambda x: x[0])[:12]: print(x)
     P = sorted((d(X[k]['geometry']['coordinates'][1], X[k]['geometry']['coordinates'][0], 45.34, 5.81), k) for k in R if k in X)[:10]
     for r, k in P: print(round(r), 'km', X[k]['properties']['name'], X[k]['properties'].get('elevation'), R[k][-1] if R[k] else '-')
+if R:
+    import gzip, base64
+    Z = []; t24 = now - dt.timedelta(hours=26)
+    for k, v in R.items():
+        f = X.get(k)
+        if not f: continue
+        x, y = f['geometry']['coordinates'][:2]; S = []
+        for r in v:
+            if not r.get('dh_utc'): continue
+            q = dt.datetime.fromisoformat(r['dh_utc'].replace(' ', 'T')).replace(tzinfo=dt.timezone.utc)
+            if q < t24: continue
+            S.append([int(q.timestamp() // 60)] + [n(r.get(c)) for c in ('temperature', 'humidite', 'vent_moyen', 'vent_direction', 'vent_rafales_10min', 'pluie_cumul_0h', 'pluie_intensite', 'pression', 'temps_omm')] + [r.get('source')])
+        Z.append([k, f['properties']['name'], y, x, f['properties'].get('elevation'), f['properties']['license']['code'], S])
+    b = base64.b64encode(gzip.compress(json.dumps(Z, ensure_ascii=False, separators=(',', ':')).encode(), 9)).decode(); print('TAILLE', len(b))
+    for i in range(0, len(b), 30000): print('ZZ' + b[i:i + 30000])
