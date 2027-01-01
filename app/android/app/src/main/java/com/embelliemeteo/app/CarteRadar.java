@@ -243,7 +243,8 @@ final class CarteRadar {
                 }
                 int i = Integer.parseInt(n.substring(0, n.indexOf('_'))), j = Integer.parseInt(n.substring(n.indexOf('_') + 1));
                 float x0 = (float) (w * i / C) / w, x1 = (float) (w * (i + 1) / C) / w, y0 = (float) (ht * j / L) / ht, y1 = (float) (ht * (j + 1) / L) / ht;
-                k.drawBitmap(u, null, new RectF((x0 - v.left) / v.width() * W, (y0 - v.top) / v.height() * H, (x1 - v.left) / v.width() * W, (y1 - v.top) / v.height() * H), p);
+                // bords au pixel entier : pas de fine ligne entre deux tuiles voisines
+                k.drawBitmap(u, null, new Rect(Math.round((x0 - v.left) / v.width() * W), Math.round((y0 - v.top) / v.height() * H), Math.round((x1 - v.left) / v.width() * W), Math.round((y1 - v.top) / v.height() * H)), p);
                 // ce qui tombe vraiment dans la vue, pour le titre : la neige est rose (plus de rouge que de vert, et plus de bleu que de vert)
                 for (int a = 0; a < 48; a++) for (int m = 0; m < 32; m++) {
                     float fx = (v.left + v.width() * (a + .5f) / 48 - x0) / (x1 - x0), fy = (v.top + v.height() * (m + .5f) / 32 - y0) / (y1 - y0);
