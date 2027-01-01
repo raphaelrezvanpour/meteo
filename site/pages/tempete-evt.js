@@ -224,7 +224,7 @@ body:has(>#app>.tm){background:#FCFAF6}
         const kk = S.current.k == null ? nq : Math.round(S.current.k), F = G.F[kk], B3 = [[], [], []];
         for (const p of P) { const lo = LO0 + (p.x - T.x) / T.w * (LO1 - LO0), my = Y1 - (p.y - T.y) / T.h * (Y1 - Y0), u = (lo - g.lon[0]) / (g.lon[1] - g.lon[0]), v = (my1 - my) / (my1 - my0), i = Math.max(0, Math.min(DV.w - 1, Math.floor(u * DV.w))), j = Math.max(0, Math.min(DV.h - 1, Math.floor(v * DV.h))), o = ((kk * DV.h + j) * DV.w + i) * 4;
           const gu = u >= 0 && u < 1 && v >= 0 && v < 1 ? F[Math.floor(v * g.h) * g.w + Math.floor(u * g.w)] : 0, r = gu || 62, vx = (DV.d[o] - 128) / 127, vy = -(DV.d[o + 1] - 128) / 127, sp = (10 + r * 1.75) * (mob ? .8 : 1.15) * Math.min(1.8, Math.sqrt(T.w / T0.w)) * dt / 1000, X = p.x, Y = p.y; p.x += vx * sp; p.y += vy * sp; p.a += dt / 16;
-          if (p.a > p.m || p.x < -8 || p.x > W + 8 || p.y < -8 || p.y > Ht + 8) { ne(p); p.a = 0; continue; } B3[r >= 95 ? 2 : r >= 65 ? 1 : 0].push(X, Y, p.x, p.y); }
+          if (p.a > p.m || mob && (v < -.05 || v > 1.05) || p.x < -8 || p.x > W + 8 || p.y < -8 || p.y > Ht + 8) { ne(p); p.a = 0; continue; } B3[r >= 95 ? 2 : r >= 65 ? 1 : 0].push(X, Y, p.x, p.y); }
         B3.forEach((L, q) => { if (!L.length) return; x.beginPath(); for (let i = 0; i < L.length; i += 4) { x.moveTo(L[i], L[i + 1]); x.lineTo(L[i + 2], L[i + 3]); } x.lineWidth = [.9, 1.25, 1.7][q]; x.strokeStyle = ['rgba(190,212,245,.34)', 'rgba(255,255,255,.5)', 'rgba(255,255,255,.82)'][q]; x.stroke(); }); };
       id = requestAnimationFrame(f); return () => cancelAnimationFrame(id); }, [T0, DV, G, J, mob]);
     // étiquettes : les villes et leur rafale à l'heure affichée
