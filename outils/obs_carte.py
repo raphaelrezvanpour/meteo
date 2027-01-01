@@ -40,7 +40,7 @@ GAMMA = -.0065                          # °C par mètre (atmosphère standard)
 # de la carte (Grisons, jusqu'à 10,6° E) ne sont pas dessinées mais servent encore aux valeurs estimées près du bord
 EMPRISE = lambda la, lo: 41 < la < 51.6 and -5.6 < lo < 10.6
 # stations des services étrangers (outils/obs_voisins.py) : préfixe de leur identifiant -> nom du service (fiche station, légende, attribution)
-SOURCES = {'ch': 'MétéoSuisse', 'be': 'IRM', 'lu': 'MeteoLux'}
+SOURCES = {'ch': 'MétéoSuisse', 'be': 'IRM', 'lu': 'MeteoLux', 'ic': 'Infoclimat'}
 ST = dict(sh=18., sz=120., plein=25., zero=50.)   # température : portée horizontale (km), verticale (m), part mesurée pleine jusqu'à 25 km, nulle à 50 km
 SV = dict(sh=15., sz=150., plein=20., zero=40.)   # vent : plus local
 
@@ -284,7 +284,7 @@ def releves(o, fobs, fst):
         r = jour_voisin(EV.get(k), a, b, hier)
         tn[i], tx[i], rj[i] = r.get('tn'), r.get('tx'), r.get('rj')
         if r.get('fx') is not None and (fx[i] is None or r['fx'] > fx[i]): fx[i], dx[i] = r['fx'], None
-    prio = [1 if (k in six and len(six[k]) > 6) else 0 for k in K]   # station principale (mesure aussi l'humidité, le vent…), montrée d'abord à faible zoom
+    prio = [1 if (k in six and len(six[k]) > 6 and not k.startswith('ic:')) else 0 for k in K]   # station principale (mesure aussi l'humidité, le vent…), montrée d'abord à faible zoom
     fin = iso(b if hier or not avec6 else t6) if HJ or avec6 else None
     raf6 = avec6 and any(v6(k, 10) is not None for k in K)   # rafale du paquet 6 min lue : la journée des rafales va jusqu'à lui, sinon jusqu'au dernier relevé horaire
     jr = {'debut': iso(a), 'fin': fin, 'fin_raf': fin if raf6 or hier else (iso(min(b, tH)) if tH else None), 'hier': hier, 'heures': len(HJ), 'avec6': avec6, 'dernier_horaire': HS[-1] if HS else None}

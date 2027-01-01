@@ -66,7 +66,7 @@ def lire_etat(f):
     E = json.load(gzip.open(f, 'rt', encoding='utf-8'))
     M, S = {}, {}
     for k, st in (E.get('st') or {}).items():
-        if ':' not in k or st.get('la') is None or st.get('lo') is None or st.get('z') is None: continue
+        if ':' not in k or st.get('la') is None or st.get('lo') is None or st.get('z') is None or st.get('ecarte'): continue   # « ecarte » : station Infoclimat en panne en ce moment
         H = horaires(st.get('v') or {}, st.get('r'))
         M[k] = [st.get('n') or k, round(float(st['la']), 4), round(float(st['lo']), 4), int(round(float(st['z'])))]
         if H: S[k] = H

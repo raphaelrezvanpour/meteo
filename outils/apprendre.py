@@ -86,7 +86,7 @@ def stations_voisines():
     f = os.path.join(CACHE, '_stations_voisins.json')
     try:
         L = (json.load(open('obs/voisins_stations.json', encoding='utf-8')) or {}).get('st') or {}
-        S = sorted((k, float(x[0]), float(x[1]), float(x[2])) for k, x in L.items() if ':' in k and len(x) >= 3 and None not in x[:3] and 41 < x[0] < 52 and -5.5 < x[1] < 11)
+        S = sorted((k, float(x[0]), float(x[1]), float(x[2])) for k, x in L.items() if ':' in k and not k.startswith('ic:') and len(x) >= 3 and None not in x[:3] and 41 < x[0] < 52 and -5.5 < x[1] < 11)
         if not S: raise ValueError('liste vide')
     except Exception as e:
         if os.path.exists(f): log('stations voisines : liste reprise du cache :', repr(e)[:100]); return [tuple(s) for s in json.load(open(f))]

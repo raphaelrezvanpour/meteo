@@ -15,11 +15,16 @@
     https://data.public.lu/fr/datasets/r/a44e6901-d184-4314-a3c8-ecdd73cc285c (valeurs entières, toutes les 30 min environ).
     Le réseau agrométéo de l'ASTA (CC0, horaire, format INSPIRE GML) n'est pas encore lu : son format est seulement relevé dans le diagnostic (« asta »),
     une fois toutes les 6 h, pour pouvoir l'ajouter ensuite sans rien deviner.
-Aucune clé n'est nécessaire. Ne fait jamais échouer le passage du radar : délais courts, budget de temps total, ancien fichier gardé en cas de souci.
+  - France, réseau Infoclimat (1/1/2027, Raph) : environ 410 stations de passionnés et de collectivités sous licence réutilisable commercialement (Licence ouverte, CC BY),
+    TEMPÉRATURE et HUMIDITÉ seulement (le vent, mesuré dans des jardins, vaut la moitié de celui des stations voisines). Clé INFOCLIMAT_CLE, acceptée d'une seule adresse : on passe par
+    le relais https://releves.embelliemeteo.com (dépôt relais-releves). Une lecture toutes les 15 min au plus. Identifiant « ic:00042 », 14e valeur « ic » dans obs.json.
+    Être différente de ses voisines n'écarte PAS une station (bord de mer, fond de vallée : voir la mesure du 1/1) ; seulement les pannes : valeur bloquée 6 h, saut de
+    plus de 8 °C d'un relevé à l'autre, capteur chauffé par le soleil (ic_tri). Sans clé ou relais en panne : ces stations manquent, le reste ne change pas.
+Aucune clé n'est nécessaire pour les autres. Ne fait jamais échouer le passage du radar : délais courts, budget de temps total, ancien fichier gardé en cas de souci.
 
 Sorties (dans RADAR_DIR) :
   - obs.json : les stations étrangères sont ajoutées EN FIN de liste « s », au même format que celles de Météo-France
-    [nom, lat, lon, alt, t °C, iso, visibilité m, humidité %, vent moyen m/s, direction °, rafale m/s, pluie de la période mm, pression au niveau de la mer hPa]
+    [nom, lat, lon, alt, t °C, iso, visibilité m, humidité %, vent moyen m/s, direction °, rafale m/s, pluie de la période mm, pression au niveau de la mer hPa, (« ic »)]
     (valeurs facultatives en fin de liste, null au milieu si une précédente manque) ; les lecteurs existants (site, obs_carte.py) lisent des indices fixes
     et ne voient donc que des stations de plus. La clé « voisins » dit lesquelles : {"i0": indice de la première, "id": ["ch:GVE", "be:6447", "lu:06590", …]}
     (préfixe = pays : ch MétéoSuisse, be IRM, lu MeteoLux). Le champ « t » (relevé Météo-France le plus récent) n'est pas changé.
@@ -392,11 +397,106 @@ def asta(E, dg):
             dg['balises'] = {t: s.count('<' + t) for t in sorted(set(re.findall(r'<([A-Za-z0-9_]+:[A-Za-z0-9_]+)', s)))[:60]}
     except Exception as e: dg['erreur'] = repr(e)[:150]
 
+# ------------------------------------------------------------------ Infoclimat (France)
+IC_LISTE = 'https://www.data.gouv.fr/api/1/datasets/r/8a9e6a12-03f8-4056-861f-70b84136313e'   # liste publique des stations du réseau (GeoJSON : id, nom, altitude, licence)
+IC_RELAIS = os.environ.get('INFOCLIMAT_RELAIS', 'https://releves.embelliemeteo.com/')
+IC_PAS = 14 * 60                # secondes entre deux lectures
+
+def ic_liste(E, dg):
+    M = E['meta'].get('ic') or {}
+    if not M.get('s') or time.time() - M.get('lu', 0) > 86400:
+        c, b, _ = lit(IC_LISTE, 'ic_liste', timeout=30, maxo=20_000_000); dg['liste_http'] = c
+        S = {}
+        try: F = json.loads(b)['features'] if c == 200 and b else []
+        except (ValueError, KeyError, TypeError): F = []
+        act = [f['properties'].get('last_activity') or '' for f in F if isinstance(f.get('properties'), dict)]; der = max(act, default='')
+        for f in F:
+            try:
+                q = f['properties']; lo, la = (float(x) for x in f['geometry']['coordinates'][:2]); z = num(q.get('elevation')); k = str(q['id'])
+                if q.get('country') != 'FR' or q['license']['code'] not in (0, 1) or z is None or not (41 < la < 51.5 and -5.5 < lo < 10) or not re.fullmatch(r'[A-Za-z0-9_-]{2,20}', k): continue
+                if (DI(der) - DI(q['last_activity'])).total_seconds() > 30 * 86400: continue
+                S[k] = [re.sub(r'\s+', ' ', re.sub(r'^\[[^\]]*\][\s–-]*', '', str(q.get('name') or k))).strip(), round(la, 4), round(lo, 4), round(z)]
+            except (KeyError, TypeError, ValueError): continue
+        if len(S) >= 100: E['meta']['ic'] = M = {'s': S, 'lu': time.time()}
+        else: dg['erreurs'].append(f'liste des stations illisible ({len(S)})')
+    return M.get('s') or {}
+
+def haut_soleil(la, lo, d):
+    """Hauteur du soleil (degrés), à 1° près."""
+    n = d.timetuple().tm_yday; h = d.hour + d.minute / 60 + lo / 15; de = math.radians(-23.44 * math.cos(2 * math.pi * (n + 10) / 365)); a = math.radians(la)
+    return math.degrees(math.asin(math.sin(a) * math.sin(de) + math.cos(a) * math.cos(de) * math.cos(math.radians(15 * (h - 12)))))
+
+def ic_tri(E, now, mf):
+    """Pannes seulement. mf : relevés Météo-France du moment (obs.json). Écart aux stations voisines (3 au moins, 30 km, 300 m, 6,5 °C par km) :
+    la nuit, il est mémorisé (moyenne mobile : l'effet du lieu) ; le jour, soleil à plus de 8°, un écart supérieur de 3 °C à celui de la nuit (5 °C si la nuit n'est pas encore connue) = abri chauffé."""
+    F = [x for x in mf if x and len(x) > 5 and x[3] is not None and x[4] is not None and abs((now - DI(x[5])).total_seconds()) < 5400]; out = {}
+    for k, st in E['st'].items():
+        if not k.startswith('ic:'): continue
+        st.pop('ecarte', None); V = {q: x for q, x in (st.get('v') or {}).items() if x and x[0] is not None}
+        if not V: continue
+        Q = sorted(V); q = Q[-1]; t = V[q][0]; d0 = DI(q)
+        if (now - d0).total_seconds() > AGE_MAX: continue
+        R = [x for x in Q if (d0 - DI(x)).total_seconds() <= 6 * 3600]
+        if len(R) >= 8 and (d0 - DI(R[0])).total_seconds() >= 5.5 * 3600 and len({V[x][0] for x in R}) == 1: st['ecarte'] = 'bloquée'
+        L = []
+        for x in F:
+            if abs(x[1] - st['la']) > .28 or abs(x[3] - st['z']) > 300: continue
+            r = math.hypot((x[1] - st['la']) * 111.2, (x[2] - st['lo']) * 111.2 * math.cos(math.radians(st['la'])))
+            if r < 30: L.append((1 / (3 + r + abs(x[3] - st['z']) / 20) ** 2, x[4] + .0065 * (x[3] - st['z']), x[7] if len(x) > 7 else None))
+        if len(L) >= 3:
+            e = t - sum(w * v for w, v, _ in L) / sum(w for w, _, _ in L); h = haut_soleil(st['la'], st['lo'], d0); n = st.get('en') or [0., 0]
+            if h < -3: st['en'] = [round(n[0] + (e - n[0]) / min(n[1] + 1, 60), 2), n[1] + 1]
+            elif h > 8 and e > (max(n[0], 0) + 3 if n[1] >= 6 else 5): st['ecarte'] = 'chauffée par le soleil'
+            U = [u for _, _, u in L if u is not None]
+            if len(U) >= 2 and V[q][1] is not None and min(abs(V[q][1] - u) for u in U) > 20 and abs(V[q][1] - sum(U) / len(U)) > 25: st['v'][q][1] = None   # hygromètre en panne (60 % quand toutes les voisines sont à 90)
+        if st.get('ecarte'): out[st['n']] = st['ecarte']
+    return out
+
+def infoclimat(E, now, dg):
+    cle = os.environ.get('INFOCLIMAT_CLE', '').strip()
+    if not cle and not EX:
+        dg['note'] = 'pas de clé'; return
+    if time.time() - E['lu'].get('ic', 0) >= IC_PAS or EX:
+        S = ic_liste(E, dg)
+        if not S: return
+        for k in [k for k in E['st'] if k.startswith('ic:') and k[3:] not in S]: del E['st'][k]
+        for k, m in S.items(): E['st'].setdefault('ic:' + k, {}).update(n=m[0], la=m[1], lo=m[2], z=m[3], r=15)
+        der = E['lu'].get('ic_ok', 0); dep = int(min(GARDE_H * 60, max(40, (time.time() - der) / 60 + 40))); ids = sorted(S); n = 0; dg['saut'] = 0
+        a = (now - dt.timedelta(minutes=dep)); a = max(a, (now - dt.timedelta(days=1)).replace(hour=0, minute=0)); E['lu']['ic'] = time.time(); bon = 0
+        import requests
+        for i in range(0, len(ids), 50):
+            if reste() < 20: dg['erreurs'].append('temps écoulé'); break
+            try:
+                if EX: c, j = 200, json.load(open(os.path.join(EX, 'ic.json')))
+                else:
+                    r = requests.post(IC_RELAIS, data={'cle': cle, 'stations': ','.join(ids[i:i + 50]), 'debut': f'{a:%Y-%m-%d}', 'fin': f'{now:%Y-%m-%d}', 'depuis': dep}, headers=UA, timeout=(8, 40)); c = r.status_code; j = r.json()
+            except Exception as e: dg['erreurs'].append(type(e).__name__); c, j = 0, None    # jamais le texte de l'erreur : il pourrait contenir la demande
+            if c != 200 or not isinstance((j or {}).get('h'), (dict, list)):
+                dg['erreurs'].append(f'relais HTTP {c} ' + str((j or {}).get('erreur', ''))[:20])
+                if len(dg['erreurs']) > 3: break
+                continue
+            bon += 1
+            for k, L in (j['h'] if isinstance(j['h'], dict) else {}).items():
+                st = E['st'].get('ic:' + k)
+                if not st: continue
+                for q in sorted(L):
+                    try: d = dt.datetime.strptime(q[0][:16], '%Y-%m-%d %H:%M').replace(tzinfo=dt.timezone.utc)
+                    except ValueError: continue
+                    V = st.get('v') or {}; p = [x for x in sorted(V)[-3:] if V[x][0] is not None and 0 < (d - DI(x)).total_seconds() <= 1800]
+                    if q[1] is not None and p and abs(q[1] - V[p[-1]][0]) > 8: dg['saut'] += 1; continue
+                    n += ajoute(E, 'ic:' + k, d, dict(t=q[1], u=q[2]), now)
+            if not EX: time.sleep(.5)
+        if bon: E['lu']['ic_ok'] = time.time()
+        dg['ajoutes'] = n; dg['demandes'] = bon
+    try: mf = json.load(open(OUT, encoding='utf-8')); vo = mf.get('voisins') or {}; mf = (mf.get('s') or [])[:vo.get('i0')]
+    except Exception: mf = []
+    dg['ecartees'] = ic_tri(E, now, mf)
+
 # ------------------------------------------------------------------ assemblage
 def releve_obs(k, st, now):
     """Dernier relevé d'une station au format de obs.json, s'il a moins de AGE_MAX."""
     V = st.get('v') or {}
-    if not V or st.get('z') is None or st.get('la') is None: return None
+    if not V or st.get('z') is None or st.get('la') is None or st.get('ecarte'): return None
     Q = [x for x in V if V[x] and V[x][0] is not None]
     if not Q: return None
     q = max(Q); d = DI(q)
@@ -407,6 +507,7 @@ def releve_obs(k, st, now):
     r1 = lambda x: None if x is None else round(x, 1)
     x = [st['n'], st['la'], st['lo'], int(st['z']), round(t, 1), q, vis, None if u is None else int(round(u)), r1(ff),
          None if dd is None else int(round(dd)) % 360, r1(g), r1(rr), r1(p)]
+    if k.startswith('ic:'): return x + ['ic']    # réseau Infoclimat : le site ne reprend sa température telle quelle qu'à altitude très proche
     while x[-1] is None: x.pop()
     return x
 
@@ -415,8 +516,8 @@ def main():
     try: E = json.load(gzip.open(ETAT, 'rt', encoding='utf-8'))
     except Exception: E = {}
     for c in ('st', 'meta', 'etag', 'lu'): E.setdefault(c, {})
-    dg = {'t': iso(now), 'exemples': bool(EX), 'ch': {'erreurs': []}, 'be': {}, 'lu': {'erreurs': []}, 'asta': {}}
-    for nom, f in (('ch', lambda: suisse(E, now, dg['ch'])), ('be', lambda: belgique(E, now, dg['be'])), ('lu', lambda: luxembourg(E, now, dg['lu'])), ('asta', lambda: asta(E, dg['asta']))):
+    dg = {'t': iso(now), 'exemples': bool(EX), 'ch': {'erreurs': []}, 'be': {}, 'lu': {'erreurs': []}, 'ic': {'erreurs': []}, 'asta': {}}
+    for nom, f in (('ch', lambda: suisse(E, now, dg['ch'])), ('be', lambda: belgique(E, now, dg['be'])), ('lu', lambda: luxembourg(E, now, dg['lu'])), ('ic', lambda: infoclimat(E, now, dg['ic'])), ('asta', lambda: asta(E, dg['asta']))):
         try: f()
         except Exception as e: dg[nom].setdefault('erreurs', []).append('erreur : ' + repr(e)[:200])
     # ménage : séries de plus de GARDE_H heures, stations muettes depuis 3 jours
@@ -435,7 +536,7 @@ def main():
     par = {}
     for k in ids: par[k[:2]] = par.get(k[:2], 0) + 1
     dg['stations'] = par
-    for p_ in ('ch', 'be', 'lu'):
+    for p_ in ('ch', 'be', 'lu', 'ic'):
         der = [max(E['st'][k]['v']) for k in E['st'] if k.startswith(p_ + ':') and E['st'][k].get('v')]
         if der: dg[p_]['dernier'] = max(der); dg[p_]['age_min'] = round((now - DI(max(der))).total_seconds() / 60)
     try:
@@ -455,8 +556,8 @@ def main():
     os.replace(ETAT + '.tmp', ETAT)
     dg['duree_s'] = round(time.time() - T0, 1)
     json.dump(dg, open(DIAG, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'), default=str)
-    err = {p_: (dg[p_].get('erreurs') or []) + (dg[p_].get('aws', {}).get('erreurs') or []) + (dg[p_].get('synop', {}).get('erreurs') or []) for p_ in ('ch', 'be', 'lu')}
-    print('stations voisines :', par or 'aucune', '|', dg['obs_json'], '|', {p_: dg[p_].get('age_min') for p_ in ('ch', 'be', 'lu')}, 'min',
+    err = {p_: (dg[p_].get('erreurs') or []) + (dg[p_].get('aws', {}).get('erreurs') or []) + (dg[p_].get('synop', {}).get('erreurs') or []) for p_ in ('ch', 'be', 'lu', 'ic')}
+    print('stations voisines :', par or 'aucune', '|', dg['obs_json'], '|', {p_: dg[p_].get('age_min') for p_ in ('ch', 'be', 'lu', 'ic')}, 'min',
           '| erreurs :', {p_: e[:2] for p_, e in err.items() if e} or 'aucune', '|', dg['duree_s'], 's')
 
 if __name__ == '__main__':
