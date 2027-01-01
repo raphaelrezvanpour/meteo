@@ -627,7 +627,7 @@ const SUIVI_FAB = (W, o = {}) => {
     carte_vue: ['surface', 'mode', 'couche'], carte_utilisee: ['surface', 'action', 'mode', 'couche'], nouveautes: ['action', 'diapo'], scenarios: ['action', 'jour', 'fiabilite', 'endroit'],
     appli_vue: ['source'], appli_fermee: ['source'], appli_clic: ['source'], appli_installee: ['source', 'os', 'jour'],
     soutien: ['etape', 'canal', 'moyen', 'formule', 'montant', 'mois', 'compte'], pub: ['type', 'etape', 'os'], widget: ['etape', 'cible', 'os', 'genre'], sondage: ['id', 'etape', 'choix'],
-    alerte_ouverte: ['canal', 'genre'], tombe: ['etape', 'choix', 'lieu', 'dit', 'modele', 'temp', 'alt', 'limite'] };   // alerte touchée : notification (appli, navigateur) ou lien d'un e-mail (31/12, Raph)
+    alerte_ouverte: ['canal', 'genre'], tombe: ['etape', 'sujet', 'choix', 'lieu', 'dit', 'modele', 'temp', 'alt', 'limite'] };   // alerte touchée : notification (appli, navigateur) ou lien d'un e-mail (31/12, Raph)
   // soutien et pubs de l'appli (sections Soutien et Pubs de /visiteurs, 22/12)   // appli : bulle, clics pour l'installer (bloc Appli de /visiteurs, 20/12)   // cartes (MESURE.carteVue / carteUtil) : liste blanche aussi côté serveur (/api/suivi)
   const act = (nom, p) => { if (!(nom in ACT) || E.length > 200) return; const x = {}; for (const k of ACT[nom]) if (p && p[k] != null && p[k] !== '') x[k] = String(p[k]).slice(0, 60);
     E.push({ i: P ? P.i : Math.max(0, s.i - 1), t: now(), n: nom, x }); if (nom === 'alerte_creee') s.al += 1; mod = true; };
@@ -2406,6 +2406,7 @@ const satCorr = (c, s) => { const S = SATG; if (!S) return null; const now = Dat
   // nébulosité observée, dans la même échelle que la prévision (les voiles d'altitude y comptent moins) : bas + 80 % des autres nuages
   // nuages bas inconnus (canal G vide) : 85 % des nuages vus, et on ne touche pas aux nuages bas de la prévision
   let bas = S.gok ? Math.min(o.b, o.r) : null, co = bas == null ? cl(.85 * o.r, 0, 1) : cl(bas + .8 * (Math.max(o.r, bas) - bas), 0, 1), h0 = cl(Math.floor((now - ms(0)) / 36e5), 0, N - 1);   // dès l'heure en cours (picto de « Maint. »)
+  const m0 = s.c[h0];   // nébulosité prévue, avant l'image (voir doute)
   // vu : part du ciel où le satellite peut voir les nuages bas. Sous des nuages plus hauts, « pas de nuage bas » veut dire « caché », pas « dégagé » : on ne retire
   // alors rien à la prévision (23/12, Raph, Saint-Pierre-de-Chartreuse : presque du brouillard sous un voile, affiché « Soleil voilé » parce que les nuages bas étaient effacés)
   let vu = bas == null ? 1 : 1 - cl(o.r - bas, 0, 1);
@@ -2423,7 +2424,7 @@ const satCorr = (c, s) => { const S = SATG; if (!S) return null; const now = Dat
   // nuages bas cachés, mais une station voisine (10 km, 150 m de dénivelé) à 95 % d'humidité ou plus, de jour et au sec : gris (relevés du 9 au 23/12, 8 h-15 h UTC,
   // stations qui mesurent les nuages : ciel couvert 87 % des fois à 95 % d'humidité ou plus, 45 % entre 60 et 80 % ; il l'est encore 94 % des fois 1 h après, 90 % 2 h après)
   if (bas != null && vu <= .3 && jour(c, now)) { const h = humPres(c); if (h && h.u >= 95) { s.gris = h; for (let k = h0; k <= Math.min(N - 1, h0 + 2); k++) if (!((s.r[k] || 0) >= .1) && jour(c, ms(k)) && (k === h0 || (s.h[k] || 0) >= 85)) { s.cl[k] = Math.max(s.cl[k] || 0, 95); s.c[k] = Math.max(s.c[k], .97); } } }
-  return { t: S.t, c: co, b: bas }; };
+  return { t: S.t, c: co, b: bas, m: m0 }; };
 // humidité de la station la plus proche qui la mesure : moins de 10 km, dénivelé de moins de 150 m, relevé de moins de 90 min ; { n, u, d } ou null
 const humPres = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t, 6e5); let b = null, bd = 10;
   for (const s of OBS.s) { if (!s || s[1] == null || s[7] == null) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d >= bd || (z != null && s[3] != null && Math.abs(s[3] - z) >= 150)) continue;
@@ -3864,16 +3865,35 @@ const limiteSN = (c, S, k0) => { const t = S.tt[k0], h = S.h[k0], r = S.r[k0] ||
   const B = z != null ? lpnB(c, S, ms(k0), isoT(c, S, ms(k0)), t, z, { r, h }) : null; return B ? z >= B.lo - 100 && z <= B.hi + 100 : tw >= .3 && tw <= 1.5; };
 // « Vrai chez toi ? » : la réponse de quelqu'un sur place, seulement à la limite pluie-neige ; 3 h de silence après une réponse. Comptée par le traceur (« tombe ») : lieu affiché, ce que le
 // site montrait (dit), ce que les modèles seuls donnaient (modele), température, limite pluie-neige ; jamais la position du téléphone. Ne change rien à l'affichage pour l'instant
-const TB_C = [['pluie', 'Pluie'], ['mele', 'Mêlé'], ['neige', 'Neige'], ['gresil', 'Grésil'], ['rien', 'Rien']], TB_T = ['pluie', 'mele', 'neige'];
+const TB_C = [['pluie', 'Pluie'], ['mele', 'Mêlé'], ['neige', 'Neige'], ['gresil', 'Grésil'], ['rien', 'Rien']], TB_T = ['pluie', 'mele', 'neige'], TB_S = [['bleu', 'Bleu'], ['nuageux', 'Nuageux'], ['gris', 'Gris']];
 const tbT = k => { try { return Date.now() - (+localStorage.getItem('embellie-' + k) || 0) < 108e5; } catch (e) { return true; } }, tbE = k => { try { localStorage.setItem('embellie-' + k, Date.now()); } catch (e) {} };
-const Vrai = ({ c, S, k0 }) => { const [e, setE] = useState(() => tbT('tombe') ? 3 : 0), ty = typH(S, k0), a = TB_T[ty], g = /^gresil/.test(S.i[k0] || '');
-  const ev = (etape, choix) => { const z = zde(c), B = z != null ? lpnB(c, S, ms(k0), isoT(c, S, ms(k0)), S.tt[k0], z, { r: S.r[k0], h: S.h[k0] }) : null;
-    SUIVI.act('tombe', { etape, choix, lieu: `${c.n}${DEP(c) ? ` (${DEP(c)})` : ''}`, dit: a + (g ? '-gresil' : ''), modele: S.tyP && S.tyP[k0] != null ? TB_T[S.tyP[k0]] : '', temp: S.tt[k0].toFixed(1), alt: z ?? '', limite: B ? Math.round(B.hi) : '' }); };
-  useEffect(() => { if (e === 0 && !tbT('tombe-vu')) { tbE('tombe-vu'); ev('vue'); } }, []);
+/* autres doutes (1/1/2027, Raph) : une seule question à la fois, 3 h de silence après une réponse. { s : sujet, q : question, oui : réponse notée pour « Oui », non : idem pour « Non » (ou L : choix proposés),
+   dit : ce qui est affiché, m : ce que dit l'autre source }.
+   - dans l'encart de pluie (il tombe quelque chose au radar) : limite pluie-neige ; radar contre stations (toutes celles à moins de 8 km et 300 m à 0,0 mm, air sous 80 % : la pluie peut s'évaporer avant le sol). « Ça tient au sol ? » essayé, pas gardé (Raph) ;
+   - sinon, sur la ligne du relevé : risque de brouillard déduit de l'humidité (juste 6 fois sur 10), ou brouillard vu par une station à plus de 5 km ; affiché sec alors qu'une station proche mesure de la pluie ;
+     ciel : satellite et prévision franchement en désaccord, de jour */
+const tbPr = (c, d, ok) => { const z = zde(c), now = MAINT(OBS && OBS.t, 6e5); return ((OBS && OBS.s) || []).filter(s => s && s[1] != null && s[3] != null && ok(s) && Math.abs(s[1] - c.la) < .1 && dkm(c.la, c.lo, s[1], s[2]) < d && (z == null || Math.abs(s[3] - z) < 300) && now - Date.parse(s[5]) < 27e5); };
+const cat3 = v => v < .35 ? 'bleu' : v < .95 ? 'nuageux' : 'gris';
+const doute = (c, S, k0, enc) => { if (enc) { const ty = typH(S, k0), a = TB_T[ty], g = /^gresil/.test(S.i[k0] || '');
+    // neige affichée au-dessus de 0 °C : toujours limite, on demande d'abord s'il neige vraiment (Raph, 1/1/2027)
+    if (limiteSN(c, S, k0) || (ty === 2 && S.tt[k0] > 0 && S.tt[k0] < 4)) return { s: '', q: 'Vrai chez toi\u00a0?', oui: a, L: TB_C.filter(x => x[0] !== a), dit: a + (g ? '-gresil' : ''), m: S.tyP && S.tyP[k0] != null ? TB_T[S.tyP[k0]] : '' };
+    const V = tbPr(c, 8, s => s[11] != null), H = V.length ? tbPr(c, 8, s => s[7] != null) : [];
+    if (V.length && H.length && V.every(s => s[11] === 0) && H.every(s => s[7] < 80)) return { s: 'radar', q: 'Vrai chez toi\u00a0?', oui: 'oui', L: [['peu', 'Quelques gouttes'], ['non', 'Rien']], dit: a, m: Math.round(Math.max(...H.map(s => s[7]))) + ' %' };
+    return null; }
+  if (/pluie|averse|bruine|neige|mele|gouttes|gresil|orage|verglas/.test(S.i[k0] || '') && (S.r[k0] || 0) >= .1) return null;
+  const b = S.brR && S.brR.k === k0 ? 'risque' : S.bro && S.bro.d > 5 && /brouillard/.test(S.i[k0] || '') ? 'brouillard' : null;
+  if (b) return { s: 'brouillard', q: b === 'risque' ? 'Et chez toi\u00a0?' : 'Vrai chez toi\u00a0?', oui: 'oui', non: 'non', dit: b };
+  const P = tbPr(c, 8, s => s[11] >= .2 && s[5].slice(14, 16) !== '00'); if (P.length) return { s: 'sec', q: 'Il pleut\u00a0?', oui: 'oui', non: 'non', dit: 'sec', m: lieuSt(joli(P[0][0])).slice(0, 30) };
+  const t = S.sat; if (t && t.m != null && jour(c, Date.now())) { const a = cat3(S.c[k0]), x = cat3(t.c), y = cat3(t.m); if (x !== y && Math.abs(t.c - t.m) >= .45) return { s: 'ciel', q: 'Vrai chez toi\u00a0?', oui: a, L: TB_S.filter(q => q[0] !== a), dit: a, m: a === x ? y : x }; }
+  return null; };
+const Vrai = ({ c, S, k0, enc }) => { const [e, setE] = useState(() => tbT('tombe') ? 3 : 0), d0 = e === 3 ? null : doute(c, S, k0, enc), fq = useRef(null); if (d0 && e === 0) fq.current = d0; const d = fq.current || d0;
+  const ev = (etape, choix) => { const z = zde(c), B = z != null && enc ? lpnB(c, S, ms(k0), isoT(c, S, ms(k0)), S.tt[k0], z, { r: S.r[k0], h: S.h[k0] }) : null;
+    SUIVI.act('tombe', { etape, sujet: d.s, choix, lieu: `${c.n}${DEP(c) ? ` (${DEP(c)})` : ''}`, dit: d.dit, modele: d.m || '', temp: S.tt[k0].toFixed(1), alt: z ?? '', limite: B ? Math.round(B.hi) : '' }); };
+  const la = !!d0; useEffect(() => { if (la && e === 0 && !tbT('tombe-vu')) { tbE('tombe-vu'); ev('vue'); } }, [la]);
   useEffect(() => { if (e !== 2) return; const t = setTimeout(() => setE(3), 7e3); return () => clearTimeout(t); }, [e]);
-  const rep = v => { tbE('tombe'); ev('reponse', v); setE(2); }; if (e === 3) return null;
-  return html`<span class=${'tb' + (e ? ' tb-l' : '')} role="group" aria-label="Est-ce vrai chez toi ?" aria-live="polite">${e === 2 ? html`<em>Merci${NB}! Ta réponse aide à ajuster les prévisions.</em>` : e === 1 ? TB_C.filter(x => x[0] !== a).map(x => html`<button type="button" onClick=${() => rep(x[0])}>${x[1]}</button>`)
-    : html`<em>Vrai chez toi${NB}?</em><button type="button" onClick=${() => rep(a)}>Oui</button><button type="button" onClick=${() => setE(1)}>Non</button>`}</span>`; };
+  const rep = v => { tbE('tombe'); ev('reponse', v); setE(2); }; if (e === 3 || !d || (e === 0 && !d0)) return null;
+  return html`<span class=${'tb' + (e ? ' tb-l' : '')} role="group" aria-label="Est-ce vrai chez toi ?" aria-live="polite">${e === 2 ? html`<em>Merci${NB}! Ta réponse aide à ajuster les prévisions.</em>` : e === 1 ? d.L.map(x => html`<button type="button" onClick=${() => rep(x[0])}>${x[1]}</button>`)
+    : html`<em>${d.q}</em><button type="button" onClick=${() => rep(d.oui)}>Oui</button><button type="button" onClick=${() => d.L ? setE(1) : rep(d.non)}>Non</button>`}</span>`; };
 const PHM = ({ c, S, k0, kind }) => { const p = DBG.ph ? fauxPH(DBG.ph === 'neige') : pluie1h(c, S, k0); if (!p || p.sec) return null;
   const fort = Math.max(...p.v) >= 4, col = kind === 'mele' || p.me ? '#D6DCFF' : p.ne ? '#E2D8FF' : fort ? '#FFD27A' : '#C7DEFF', L = p.v.length * p.pas / 6e4;
   // texte (p.q) et barre (seuil P1S) : ceux de pluie1h, les mêmes que la phrase du haut ; rien de montré dans la barre que le texte compte sec
@@ -3881,7 +3901,7 @@ const PHM = ({ c, S, k0, kind }) => { const p = DBG.ph ? fauxPH(DBG.ph === 'neig
   // Pluie en cours : la phrase dit déjà l'accalmie, l'encart précise seulement un arrêt court ou des pauses. Court arrêt vu au radar mais le modèle continue (rep) : pas de « pendant 20 min »
   const quand = p.a > 0 ? (p.rep ? p.q.replace(/, pendant .*$/, '') : p.q) : p.rep || p.it_ ? p.q : '';
   const fin = L >= 60 && L % 60 === 0 ? `+ ${L / 60}${NB}h` : `+ ${L}${NB}min`;
-  return html`<div class="vm-phm"><p><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3.5 4.6 6 8 6 11a6 6 0 0 1-12 0c0-3 2.5-6.4 6-11z" fill=${col}/></svg><b>${p.tx}</b>${quand && html` <i>${quand}</i>`}${p.a === 0 && limiteSN(c, S, k0) ? html`<${Vrai} c=${c} S=${S} k0=${k0}/>` : ''}</p>
+  return html`<div class="vm-phm"><p><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3.5 4.6 6 8 6 11a6 6 0 0 1-12 0c0-3 2.5-6.4 6-11z" fill=${col}/></svg><b>${p.tx}</b>${quand && html` <i>${quand}</i>`}${p.a === 0 ? html`<${Vrai} key=${'e' + c.id} c=${c} S=${S} k0=${k0} enc/>` : ''}</p>
     <div class="vm-phb" style=${`grid-template-columns:repeat(${p.v.length},minmax(0,1fr))`} role="img" aria-label=${`Intensité ${p.ne ? 'de la neige' : p.me ? 'de la pluie et de la neige mêlées' : 'de la pluie'} par tranches de ${p.pas / 6e4} minutes sur ${L} minutes`}>${p.v.map(x => { const k = x >= P1S ? Math.min(1, Math.log(1 + x) / Math.log(11)) : 0; return html`<span style=${`height:${k ? Math.max(4, Math.round(4 + k * 18)) : 2}px;background:${col};opacity:${k ? 1 : .35}`}/>`; })}</div>
     <div class="vm-phl"><span>Maintenant</span><span>+ ${Math.round(L / 10) * 5}${NB}min</span><span>${fin}</span></div></div>`; };
 // communes du littoral (à moins de 5 km de la mer et sous 200 m) : cases de 0,04°, calculées une fois pour toutes
@@ -4279,7 +4299,7 @@ function CielM({ c, S: S0, k0, fav, setFavs, favs, setCity, large, children }) {
     <div class=${large ? 'vd-in' : ''}><div class="vm-in">
       <div class="vm-lieu"><${Lieu} c=${c} favs=${favs} setFavs=${setFavs} setCity=${setCity} suivie=${fav} h1/></div>
       <div class="vm-now"><p class="vm-t">${temp}<span class="vm-dg">°C</span></p><div class="vm-c">${!pret ? html`<span class="vm-pic vm-att"/>` : window.CIELV && html`<${Brut} s=${CIELV.picto(kind, lum, ic)} cls="vm-pic"/>`}<div class="vm-ct"><p class=${'vm-cl' + (lp && pret ? ' vm-cll' : '')}>${!pret ? html`<b class="att vm-attl" aria-label="Chargement"><i/></b>` : html`<span>${dk ? kind : ic === 'gresiln' ? 'Neige, grésil possible' : ic === 'gresilp' ? 'Pluie, grésil possible' : CIEL[ic]}${S.g[k0] >= VF ? ', vent fort' : ''}</span>${lp ? html`<span class="vm-lpi">${LI(P_NEI)}<span class="lpl">${lp.replace(/^Neige/, 'neige')}</span><span class="lpc">${lp.replace(/^Neige\s*/, '')}</span></span>` : ''}`}</p>${Math.abs(S.f[k0] - S.tt[k0]) >= 1 && html`<p class="vm-res">Ressenti ${fr(S.f[k0])}${NB}°C</p>`}${pret && S.brR && S.brR.k === k0 && !/brouillard/.test(ic) && html`<p class="vm-res vm-brr"><b>Risque de brouillard${S.brR.g ? ' givrant' : ''}</b> par endroits</p>`}</div></div></div>
-      <div class="vm-rl"><${ObsL} o=${o} cls="vm-obs"/></div>
+      <div class="vm-rl"><${ObsL} o=${o} cls="vm-obs"/>${pret && !(p1 && !p1.sec && p1.a === 0) && html`<${Vrai} key=${'l' + c.id} c=${c} S=${S} k0=${k0}/>`}</div>
       <p class="vm-h1 vm-h2l">${pret ? (([a, b]) => html`<span>${a}</span> <span class="vm-em">${b}</span>`)(resume(S, c, k0)) : html`<span class="vm-skp" aria-label="Chargement"><i/><i/></span>`}</p>
       <${PHM} c=${c} S=${S} k0=${k0} kind=${kind}/>
       ${large && html`<${Reperes} S=${S} c=${c} k0=${k0} large/>`}
