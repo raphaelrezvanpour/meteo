@@ -358,7 +358,7 @@ def hypso(dest):
 def neige_obs(o):
     """Neige vue par les stations (19/12, demande de Raph : ce soir-là, neige à Saint-Pierre-de-Chartreuse (891 m) et au Col de Porte, alors qu'AROME-PI,
     et donc la carte radar, ne donnait que de la pluie). Même règle prudente que la page prévision (site/app.js, s.neObs) :
-    - station « humide » seulement (humidité >= 90 %, ou pluie de la période sans humidité mesurée) et relevé de moins de 75 min (100 min pour un relevé horaire) ;
+    - station humide (>= 90 %) ou qui reçoit quelque chose (pluie de la période > 0, humidité >= 60 % ; 1/1/2027, Raph : il neigeait par 1,8 °C et 82 %) et relevé de moins de 75 min (100 min pour un relevé horaire) ;
     - neige à la station si son thermomètre mouillé <= 0,3 °C, ou <= 0,7 °C avec une station 150 à 700 m plus haut (15 km) au thermomètre mouillé <= 0,3 °C ;
     - pluie à la station si son thermomètre mouillé >= 1,4 °C.
     Carte (1500 x 938, grille de obsc_t.webp) : autour des stations en neige (poids gaussien de 6 km, jusqu'à 15 km), limite = altitude de la plus basse − 100 m (choix de Raph, 19/12 : 150 m mordait sur la zone mêlée) ;
@@ -376,10 +376,14 @@ def neige_obs(o):
         except ValueError: continue
         if not -600 < age < (6000 if str(x[5])[14:16] == '00' else 4500): continue   # relevé horaire : le suivant n'arrive que vers la 30e minute (31/12)
         h = x[7] if len(x) > 7 else None; rr = x[11] if len(x) > 11 else None
-        if not ((h is not None and h >= 90) or (h is None and rr is not None and rr > 0)): continue
-        S.append([x[1], x[2], float(x[3]), tw(x[4], 100. if h is None else h)])
+        if not ((h is not None and h >= 90) or (rr is not None and rr > 0 and (h is None or h >= 60))): continue
+        S.append([x[1], x[2], float(x[3]), tw(x[4], 100. if h is None else h), float(x[4]), float('nan') if h is None else float(h)])
     if not S: return None, 0
-    A = np.array(S); K = km(A[:, 0], A[:, 1])
+    A = np.array(S); K = km(A[:, 0], A[:, 1]); su = ~np.isnan(A[:, 5])
+    for i in np.nonzero(~su)[0]:   # humidité non mesurée : celle de la station la plus proche où il tombe aussi quelque chose (15 km, 300 m de dénivelé) si l'air y est sec (moins de 90 %), sinon 100 %
+        d = np.where(su & (np.abs(A[:, 2] - A[i, 2]) <= 300), np.hypot(*(K - K[i]).T), 99.)
+        j = int(np.argmin(d))
+        if d[j] < 15 and A[j, 5] < 90: A[i, 3] = tw(A[i, 4], A[j, 5])
     froid = A[:, 3] <= .3; neige = froid.copy()
     for i in np.nonzero(~froid & (A[:, 3] <= .7))[0]:
         dz = A[:, 2] - A[i, 2]; d = np.hypot(*(K - K[i]).T); neige[i] = bool(np.any(froid & (dz >= 150) & (dz <= 700) & (d < 15)))

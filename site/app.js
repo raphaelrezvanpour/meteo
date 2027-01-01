@@ -2433,7 +2433,8 @@ const humPres = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.
 const DEMO = !(window.DATA_BASE || /github\.io$/.test(location.hostname)), MAINT = (src, d) => DEMO && src ? Date.parse(src) + d : Date.now();
 const dkm = (a1, o1, a2, o2) => Math.hypot((o2 - o1) * Math.cos((a1 + a2) * Math.PI / 360), a2 - a1) * 111.2;
 // neige vue par les stations au point (la, lo, altitude z) : le même calcul que la carte radar (outils/obs_carte.py, neige_obs ; garder les deux pareils).
-// Stations humides (>= 90 %, ou pluie sans humidité mesurée), relevé de moins de 75 min (100 min pour un relevé horaire : le suivant n'arrive que vers la 30e minute ;
+// Stations humides (>= 90 %) ou qui reçoivent quelque chose (pluie ou neige fondue mesurée, 60 % d'humidité au moins ; 1/1/2027, Raph, Saint-Pierre-de-Chartreuse : il neige par 1,8 °C et
+// 82 %, thermomètre mouillé 0,2 °C, et la station, trop sèche pour la règle d'avant, ne comptait plus : « la pluie continue »), relevé de moins de 75 min (100 min pour un relevé horaire : le suivant n'arrive que vers la 30e minute ;
 // 31/12, Raph : le Col de Porte sortait du calcul un moment à chaque heure et la phrase passait de « neige » à « pluie et neige », puis revenait) ; neige à la station : thermomètre mouillé <= 0,3 °C, ou <= 0,7 °C
 // avec une station 150 à 700 m plus haut (15 km) <= 0,3 °C ; pluie : >= 1,4 °C. Limite = plus basse station en neige à moins de 15 km − 100 m, jamais sous
 // l'altitude + 100 à 600 m (150 m par degré au-delà de 0,7 °C) d'une station sous la pluie à moins de 4 km (puis 300 m plus bas par km) ; poids gaussiens de 6 km, les stations en pluie situées au niveau
@@ -2441,7 +2442,9 @@ const dkm = (a1, o1, a2, o2) => Math.hypot((o2 - o1) * Math.cos((a1 + a2) * Math
 const neObsPt = (la, lo, z) => { if (!OBS || !OBS.s || z == null) return null; const t0 = Date.parse(OBS.t), S = [];
   for (const x of OBS.s) { if (!x || x[1] == null || x[3] == null || x[4] == null || !x[5]) continue; const d = dkm(la, lo, x[1], x[2]); if (d >= 30) continue;
     const ag = t0 - Date.parse(x[5]); if (!(ag > -6e5 && ag < (x[5].slice(14, 16) === '00' ? 6e6 : 45e5))) continue; const h = x[7], rr = x[11];
-    if (!((h != null && h >= 90) || (h == null && rr != null && rr > 0))) continue; S.push({ la: x[1], lo: x[2], z: x[3], tw: twb(x[4], h ?? 100), d }); }
+    if (!((h != null && h >= 90) || (rr != null && rr > 0 && (h == null || h >= 60)))) continue; S.push({ la: x[1], lo: x[2], z: x[3], t: x[4], h, tw: twb(x[4], h ?? 100), d }); }
+  // humidité non mesurée : celle de la station la plus proche où il tombe aussi quelque chose (15 km, 300 m de dénivelé) si l'air y est sec (moins de 90 %), sinon 100 % comme avant (1/1/2027)
+  for (const q of S) if (q.h == null) { let b = null, bd = 15; for (const a of S) { if (a.h == null || Math.abs(a.z - q.z) > 300) continue; const e = dkm(a.la, a.lo, q.la, q.lo); if (e < bd) { bd = e; b = a; } } if (b && b.h < 90) q.tw = twb(q.t, b.h); }
   const fro = S.filter(q => q.tw <= .3); for (const q of S) q.ne = q.tw <= .3 || (q.tw <= .7 && fro.some(a => a.z - q.z >= 150 && a.z - q.z <= 700 && dkm(a.la, a.lo, q.la, q.lo) < 15));
   const N = S.filter(q => q.ne && q.d < 15); if (!N.length) return null; const g = d => Math.exp(-((d / 6) ** 2));
   let L = Math.min(...N.map(q => q.z - 100)); const Ws = N.reduce((a, q) => a + g(q.d), 0), P = S.filter(q => q.tw >= 1.4 && q.d < 15);
