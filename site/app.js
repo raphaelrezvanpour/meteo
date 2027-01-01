@@ -7286,19 +7286,21 @@ const CK_TXT = 'Embellie est gratuit. Si tu acceptes, des cookies de Meta et de 
    après 4 s ; 422 { refus: 'moderation' } -> message sous le champ, panneau ouvert ; 429 -> trop d'envois ; autre -> envoi impossible.
    Mesure : SUIVI.act('avis', { note }) et l'événement Google avis_envoye { note }. Le lien du pied de page ouvre le panneau (événement emb-avis). */
 const AVIS_NOTES = [['orage', 'Orage'], ['pluie2', 'Pluie'], ['nuages', 'Mitigé'], ['eclaircies', 'Éclaircies'], ['soleil', 'Soleil']];
-const AVIS_ERR = { moderation: 'Ton message n’a pas pu être envoyé : reformule-le sans propos choquants.', trop: 'Trop d’envois, réessaie plus tard.', autre: 'Envoi impossible pour l’instant, réessaie dans un moment.' };
+const AVIS_ERR = { moderation: 'Ton message n’a pas pu être envoyé : reformule-le sans propos choquants.', email: 'Vérifie ton adresse e-mail, ou laisse la case vide.', mail: 'Envoi impossible avec ton e-mail pour l’instant : réessaie, ou envoie sans.', trop: 'Trop d’envois, réessaie plus tard.', autre: 'Envoi impossible pour l’instant, réessaie dans un moment.' };
 const AVIS_ICO = html`<span class="avis-i" aria-hidden="true"><img src="img/favicon.svg" alt="" width="30" height="30"/></span>`;
 const AVIS_CAD = html`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
 // espaces en trop retirés (début, fin, suites d'espaces, lignes vides en série), 500 caractères au plus
 const avisTexte = t => String(t || '').replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 500);
-const avisEnvoie = async (note, texte) => {
+const avisMail = m => /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(m);
+const avisEnvoie = async (note, texte, email) => {
   const ids = typeof SUIVI.ids === 'function' ? SUIVI.ids() : {}, sc = window.screen || {};
-  const corps = { v: 1, note: note || null, texte: avisTexte(texte), page: location.pathname, vid: ids.vid || null, sid: ids.sid || null,
+  const corps = { v: 1, note: note || null, texte: avisTexte(texte), ...(email ? { email } : {}), page: location.pathname, vid: ids.vid || null, sid: ids.sid || null,
     ecran: `${Math.round(sc.width) || 0}x${Math.round(sc.height) || 0}`, appareil: SUIVI_APPAREIL(window) };
   let r; try { r = await fetch(location.origin + '/api/avis', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corps) }); } catch (e) { return 'autre'; }
   let j = null; try { j = await r.json(); } catch (e) {}
   if (r.status === 200) return j && j.ok === false ? 'autre' : 'ok';
   if (r.status === 422 && j && j.refus === 'moderation') return 'moderation';
+  if (j && j.refus === 'email') return 'email'; if (j && j.refus === 'email-envoi') return 'mail';
   return r.status === 429 ? 'trop' : 'autre'; };
 const AvisPied = () => html`<button type="button" class="pd-avis" onClick=${() => dispatchEvent(new Event('emb-avis'))}>Donner mon avis<b>nouveau</b></button>`;
 /* ---------- « Quoi de neuf » : les nouveautés de décembre 2026, une fois, pour les visiteurs déjà venus avant ----------
@@ -7384,7 +7386,7 @@ function Nouveautes({ acc, hash }) {
     </div></div>`;
 }
 function Avis() {
-  const mob = useMob(), [, maj] = useState(0), [pan, setPan] = useState(null), [note, setNote] = useState(0), [txt, setTxt] = useState(''), [err, setErr] = useState(''), [env, setEnv] = useState(false);
+  const mob = useMob(), [, maj] = useState(0), [pan, setPan] = useState(null), [note, setNote] = useState(0), [txt, setTxt] = useState(''), [mel, setMel] = useState(''), [rep, setRep] = useState(false), [err, setErr] = useState(''), [env, setEnv] = useState(false);
   const r = useRef(null), retour = useRef(null);
   useEffect(() => AVIS.abonne(() => maj(x => x + 1)), []);
   const ouvre = depuis => { retour.current = document.activeElement; AVIS.ouvre(depuis); setErr(''); setPan('ouvert'); };
@@ -7396,7 +7398,7 @@ function Avis() {
   // focus dans le panneau à l'ouverture (la note choisie, sinon la première), sur « Fermer » au merci ; Échap ferme ; sur téléphone, Tab reste dans la feuille
   useEffect(() => { const p = r.current; if (!p) return; const c = pan === 'merci' ? p.querySelector('.avis-f') : p.querySelector('[role=radio][tabindex="0"]'); if (c) c.focus(); }, [pan]);
   useEffect(() => { if (!pan) return; const k = e => { if (e.key === 'Escape') { e.preventDefault(); ferme(); return; }
-      const p = r.current; if (e.key !== 'Tab' || !mob || pan !== 'ouvert' || !p) return; const f = [...p.querySelectorAll('button:not([disabled]),textarea')].filter(n => n.tabIndex >= 0);
+      const p = r.current; if (e.key !== 'Tab' || !mob || pan !== 'ouvert' || !p) return; const f = [...p.querySelectorAll('button:not([disabled]),textarea,input')].filter(n => n.tabIndex >= 0);
       if (!f.length) return; const a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } };
     document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k); }, [pan, mob]);
   useEffect(() => { if (pan !== 'merci') return; const t = setTimeout(ferme, 4000); return () => clearTimeout(t); }, [pan]);
@@ -7405,23 +7407,25 @@ function Avis() {
     let k = e.key === 'Home' ? 1 : e.key === 'End' ? 5 : (note || 1) + d; k = k < 1 ? 5 : k > 5 ? 1 : k; choisit(k);
     const b = e.currentTarget.querySelectorAll('[role=radio]')[k - 1]; if (b) b.focus(); };
   const pret = (note > 0 || avisTexte(txt).length > 0) && !env;
-  const envoie = async () => { if (!pret) return; setEnv(true); setErr(''); const n = note || null, rep = await avisEnvoie(n, txt); setEnv(false);
-    if (rep !== 'ok') { setErr(rep); return; }
-    const p = n ? { note: n } : {}; SUIVI.act('avis', p); MESURE.ga('event', 'avis_envoye', p); AVIS.envoye(); setNote(0); setTxt(''); setPan('merci'); };
+  const envoie = async () => { if (!pret) return; setEnv(true); const m = mel.trim(); if (m && !avisMail(m)) { setEnv(false); setErr('email'); return; } setErr(''); const n = note || null, re = await avisEnvoie(n, txt, m); setEnv(false);
+    if (re !== 'ok') { setErr(re); return; }
+    const p = n ? { note: n } : {}; SUIVI.act('avis', p); MESURE.ga('event', 'avis_envoye', p); AVIS.envoye(); setRep(!!m); setNote(0); setTxt(''); setMel(''); setPan('merci'); };
   const X = (f, lab = 'Fermer') => html`<button type="button" class="avis-x" aria-label=${lab} onClick=${f}>✕</button>`;
   if (pan === 'merci') return html`<section class="avis avis-m" ref=${r} role="status" aria-labelledby="avis-mt">${X(ferme)}
     <div class="avis-h"><span class="avis-i" aria-hidden="true"><img src="img/soleil.svg" alt="" width="30" height="30"/></span><div class="avis-t"><h2 id="avis-mt">Merci${NB}!</h2></div></div>
-    <p>Ton avis est bien arrivé. On lit tout, et ça nous aide à faire grandir Embellie.</p>
+    <p>${rep ? 'Ton avis est bien arrivé. On lit tout, et on te répond par e-mail si besoin.' : 'Ton avis est bien arrivé. On lit tout, et ça nous aide à faire grandir Embellie.'}</p>
     <button type="button" class="avis-f" onClick=${ferme}>Fermer</button></section>`;
   if (pan === 'ouvert') return html`${mob && html`<div class="avis-v" onClick=${ferme}/>`}<section class=${'avis avis-o' + (mob ? ' avis-fb' : '')} ref=${r} role="dialog" aria-modal=${mob ? 'true' : undefined} aria-labelledby="avis-t" aria-describedby="avis-d">${X(ferme)}
-    <div class="avis-h">${AVIS_ICO}<div class="avis-t"><h2 id="avis-t">Ton avis sur Embellie</h2><span id="avis-d">On lit tous les messages. C’est anonyme${NB}: pas besoin d’adresse e-mail.</span></div></div>
+    <div class="avis-h">${AVIS_ICO}<div class="avis-t"><h2 id="avis-t">Ton avis sur Embellie</h2><span id="avis-d">On lit tous les messages.</span></div></div>
     <p class="avis-l"><span id="avis-nl">Ta note</span><small>de l’orage au grand soleil</small></p>
     <div class=${'avis-n' + (note ? ' avis-choisi' : '')} role="radiogroup" aria-label="Ta note, de l’orage au grand soleil" onKeyDown=${fleches}>${AVIS_NOTES.map(([f, t], i) => html`<button type="button" role="radio" aria-checked=${note === i + 1 ? 'true' : 'false'} aria-label=${`${t}, ${i + 1} sur 5`} tabindex=${(note ? note === i + 1 : i === 0) ? 0 : -1} onClick=${() => choisit(i + 1)}><img src=${'img/' + f + '.svg'} alt="" width="38" height="38"/>${t}</button>`)}</div>
     <p class="avis-l"><label for="avis-c">Une idée, une suggestion${NB}?</label><small>facultatif</small></p>
     <div class="avis-c"><textarea id="avis-c" maxlength="500" placeholder="Ce qui te plaît, ce qui manque, ce qui cloche…" value=${txt} aria-describedby=${err ? 'avis-err' : undefined} aria-invalid=${err === 'moderation' ? 'true' : undefined} onInput=${e => { setTxt(e.currentTarget.value); if (err) setErr(''); }}/><small aria-hidden="true">${txt.length} / 500</small></div>
+    <p class="avis-l"><label for="avis-e">Ton e-mail, si tu veux une réponse</label><small>facultatif</small></p>
+    <input id="avis-e" class="avis-e" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254" placeholder="prenom@exemple.fr" value=${mel} aria-describedby=${err ? 'avis-err' : undefined} aria-invalid=${err === 'email' ? 'true' : undefined} onInput=${e => { setMel(e.currentTarget.value); if (err) setErr(''); }}/>
     ${err && html`<p class="avis-err" id="avis-err" role="alert">${AVIS_ERR[err]}</p>`}
     <button type="button" class="avis-s" disabled=${!pret} onClick=${envoie}>${env ? 'Envoi…' : 'Envoyer'}</button>
-    <p class="avis-a">${AVIS_CAD}Anonyme · ni e-mail ni compte</p></section>`;
+    <p class="avis-a">${AVIS_CAD}${mel.trim() ? 'Ton e-mail sert seulement à te répondre' : 'Anonyme si tu ne mets pas ton e-mail'}</p></section>`;
   if (!AVIS.montre()) return null;
   return html`<aside class="avis avis-r" ref=${r} aria-label="Ton avis sur Embellie">${X(() => AVIS.ferme(), 'Fermer, ne plus proposer')}
     <div class="avis-h">${AVIS_ICO}<div class="avis-t"><strong>Embellie vient d’être lancé</strong><span>Une idée, une suggestion${NB}? <span class="nw">Dis-nous</span> ce que tu en penses.</span></div></div>
@@ -7703,7 +7707,7 @@ const JUR = {
       ['•', html`<b>Identifiant</b> : un numéro tiré au hasard, gardé dans la mémoire de ton navigateur (stockage local, pas un cookie), seulement pour savoir si tu reviens sur le même appareil. Il est renouvelé au plus tard après 13 mois et ne permet de te reconnaître ni sur un autre appareil ni sur un autre site.`],
       ['•', html`<b>Sans consentement</b> : cette mesure respecte les conditions de la CNIL pour les mesures d’audience dispensées de consentement (finalité limitée à l’audience, données anonymes, ni recoupement ni transfert, conservation limitée).`],
       ['•', html`<b>Conservation</b> : 13 mois au plus, puis effacement automatique.`],
-      ['•', html`<b>Tes avis</b> : si tu donnes ton avis sur Embellie (« Donner mon avis »), nous enregistrons ta note, ton texte, la page d’où tu l’envoies et le type d’appareil (avec la taille de l’écran et l’identifiant anonyme décrit ci-dessus). Ces avis sont anonymes, ton adresse IP n’est pas enregistrée, et ils sont gardés 13 mois.`],
+      ['•', html`<b>Tes avis</b> : si tu donnes ton avis sur Embellie (« Donner mon avis »), nous enregistrons ta note, ton texte, la page d’où tu l’envoies et le type d’appareil (avec la taille de l’écran et l’identifiant anonyme décrit ci-dessus). Ces avis sont anonymes, ton adresse IP n’est pas enregistrée, et ils sont gardés 13 mois. Si tu ajoutes ton e-mail (facultatif), il nous est envoyé avec ton avis, dans notre messagerie, uniquement pour te répondre : il n’est pas enregistré avec les avis.`],
       ['•', html`<b>Pour t’y opposer</b> : <${SuiviChoix}/> Un bloqueur de traceurs ou la navigation privée l’empêchent aussi. Ça ne change rien au site.`]]],
     ['Ce qui reste sur ton appareil', ['Le site enregistre dans la mémoire de ton navigateur (stockage local) : la dernière ville choisie ou consultée (c’est elle qui s’ouvre à ta visite suivante), les villes suivies, la couche de carte, les réglages des alertes et des cartes des modèles, les dernières communes consultées et, sur embelliemeteo.com, ton choix pour les cookies de Meta et de Google Analytics, l’identifiant anonyme de la mesure d’audience d’Embellie, ton éventuel refus de cette mesure et le fait d’avoir déjà donné ou refusé ton avis (pour ne pas te le redemander). Ces informations ne sont pas envoyées à Embellie (sauf pour les alertes, si tu les actives : voir ci-dessous). Elles servent seulement à retrouver tes réglages ; tu peux les effacer en supprimant les données du site dans ton navigateur.',
       'Pour s’afficher plus vite et hors connexion, le site garde aussi une copie de ses fichiers dans le navigateur.']],

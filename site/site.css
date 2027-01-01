@@ -1863,6 +1863,8 @@ body.accb .top .find{visibility:hidden}   /* la recherche est dans le choix de l
 .avis-c textarea:focus{outline:none;border-color:var(--bl);box-shadow:0 0 0 3px rgba(11,92,240,.18)}
 .avis-c textarea[aria-invalid=true]{border-color:#C2410C}
 .avis-c small{position:absolute;right:11px;bottom:6px;font-size:11.5px;color:#8A97A5;font-variant-numeric:tabular-nums}
+.avis-e{display:block;width:100%;height:44px;padding:0 12px;border:1px solid #8A97A5;border-radius:12px;background:#fff;font:inherit;font-size:15px;color:var(--k)}.avis-e::placeholder{color:var(--mu)}
+.avis-e:focus{outline:none;border-color:var(--bl);box-shadow:0 0 0 3px rgba(11,92,240,.18)}.avis-e[aria-invalid=true]{border-color:#C2410C}
 .avis-err{margin-top:8px;color:#B42318;font-size:13px;line-height:1.4}
 .avis-s{display:block;width:100%;height:44px;margin-top:14px;border:0;border-radius:999px;background:var(--bl);color:#fff;font-weight:600;font-size:15px}
 .avis-s:disabled{background:#C9D3DD;color:#fff}
@@ -1884,7 +1886,7 @@ body.accb .top .find{visibility:hidden}   /* la recherche est dans le choix de l
   .pd-avis{padding:8px 0}
   .avis-o,.avis-m{padding:16px 16px 14px}
   .avis-n img{width:34px;height:34px}
-  .avis-c textarea{height:84px;font-size:16px}
+  .avis-c textarea{height:84px;font-size:16px}.avis-e{font-size:16px}
 }
 /* feuille du bas (téléphone) : même voile et même feuille que les détails Air / Fête du jour (.dt-f, .dt-p) */
 .avis-v{position:fixed;inset:0;z-index:59;background:rgba(15,25,45,.42)}
