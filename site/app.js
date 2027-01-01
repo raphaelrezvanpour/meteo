@@ -973,6 +973,14 @@ function serie(c) {
     // aussi l'heure en cours quand le relevé est rangé à l'heure suivante (17 h 39 : relevé à 18 h, l'heure de 17 h décalée du même écart) : la température
     // du moment de « Maint. » (interpolée entre 17 h et 18 h, vueMaint) part alors du relevé, comme l'en-tête
     s.tt = s.tt.map((v, k) => k < kn ? v : v + d * Math.exp(-Math.max(0, k - h0) / 5)); s.t = s.tt.map(Math.round); } }
+  // vent et rafales recalés sur une station toute proche (ventMes ; 1/1/2027, Raph, Saint-Pierre-de-Chartreuse : 57 km/h affichés, 4 à 17 mesurés) : l'heure en cours, puis de moins en moins sur les
+  // 3 heures suivantes (70, 45, 20 %). Essai sur la tempête Eric, 588 stations, 12 h : erreur à 1 h 6,8 -> 5,0 km/h, à 3 h 6,7 -> 6,3 ; là où il souffle deux fois moins que prévu : 21 -> 7 km/h à 1 h ;
+  // rafales de 60 km/h et plus : moins de ratées et moins de fausses. Au-delà, la prévision reste : le vent peut arriver d'un coup (Villard-de-Lans ce matin-là : 17 puis 45 km/h en 1 h).
+  // Prudence : une rafale prévue de 70 km/h ou plus n'est jamais ramenée sous 60 % de sa valeur. s.g0 : prévision brute, seule lue par le bandeau et la page Tempête.
+  // × 1,2 : le relevé donne la rafale des 6 à 10 dernières minutes, la prévision celle de l'heure (rapport moyen de ce jour-là)
+  s.g0 = s.g; { const v = typeof ventMes === 'function' ? ventMes(c) : null, h = v ? cl(Math.floor((v.t - ms(0)) / 36e5), 0, N - 1) : 0;
+    if (v && s.g[h] != null && isFinite(s.g[h])) { const rg = cl((v.g * 1.2 + 8) / (s.g[h] + 8), .3, 1.6), rw = cl((v.w + 4) / ((s.w[h] || 0) + 4), .3, 1.6), PW = [1, .7, .45, .2], f = (x, r, p) => x == null ? x : Math.max(0, Math.round(x * Math.pow(r, p)));
+      s.g = s.g.map((x, k) => { const p = PW[k - h]; return k < h || !p ? x : Math.max(k > h && x >= 70 ? Math.round(.6 * x) : 0, k === h ? v.g : f(x, rg, p)); }); s.w = s.w.map((x, k) => { const p = PW[k - h]; return k < h || !p ? x : k === h ? v.w : Math.min(f(x, rw, p), s.g[k]); }); } }
   // risque d'averse : AROME est sec à ±2 h, mais au moins 2 modèles sur 3 voient de la pluie
   s.r0 = s.r.slice(); s.t0 = w(q.t);   // pluie et température du modèle seul (avant radar et relevés) : voir s.vg
   s.ra = s.r.map((_, k) => (s.pq[k] || 0) >= 60 && s.r.slice(Math.max(0, k - 2), k + 3).every(v => v < .1));
@@ -2530,7 +2538,7 @@ const releve = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t
 // moins de 150 m d'écart d'altitude, relevé de moins de 45 min avec vent et rafale ; sinon null et la case garde la prévision
 const ventMes = c => { if (!OBS || !OBS.s) return null; const z = zde(c), now = MAINT(OBS.t, 6e5); let b = null, bd = 4; if (z == null) return null;
   for (const s of OBS.s) { if (!s || s[1] == null || s[3] == null || s[8] == null || s[10] == null) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d >= bd || Math.abs(s[3] - z) >= 150) continue; const ag = now - Date.parse(s[5]); if (!(ag > -6e5 && ag < 27e5)) continue; b = s; bd = d; }
-  return b && { w: Math.round(b[8] * 3.6), g: Math.round(Math.max(b[8], b[10]) * 3.6), n: lieuSt(joli(b[0])) }; };
+  return b && { w: Math.round(b[8] * 3.6), g: Math.round(Math.max(b[8], b[10]) * 3.6), t: now, n: lieuSt(joli(b[0])) }; };
 const ecart = c => { if (!OBS || !SM) return null; const z = zde(c), now = MAINT(OBS.t, 6e5), t0 = Date.parse(SM.t0); let b = null, bd = 7;
   for (const s of OBS.s) { if (!s || s[4] == null || s[1] == null) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d >= bd) continue; if (z != null && s[3] != null && Math.abs(s[3] - z) >= 600) continue; const ag = now - Date.parse(s[5]); if (!(ag > -6e5 && ag < 54e5)) continue;
     const h = (Date.parse(s[5]) - t0) / 36e5; let m = null, md = .5; for (const x of SM.s) { const e = dkm(s[1], s[2], x[0], x[1]); if (e < md) { md = e; m = x; } } if (!m) continue;
@@ -2548,7 +2556,7 @@ const smDe = s => { if (!SM) return null; if (!SM._ix) { SM._ix = new Map(); for
 // température « maintenant » d'une série recalée : entre les deux heures qui encadrent l'instant (l'écart aux stations est mesuré à l'heure du relevé, pas à l'heure pleine)
 // température « maintenant » d'un lieu, écrite comme l'en-tête de sa page (20/12, Raph : « Mes villes » donnait 2° pour Saint-Pierre-de-Chartreuse, l'en-tête
 // 1,2 °C) : au dixième quand un relevé de station de moins de 45 min la donne, sinon la prévision de l'heure en cours arrondie
-const tMaintTxt = c => { const S = serie(c), k0 = KN(); if (S.rec && S.rec.o.m <= 45) { const v = Math.round((S.rec.o.tr ? tNow(S) : S.rec.o.t) * 10) / 10; return (v < 0 ? '−' : '') + fr(Math.abs(v).toFixed(1)); } const t = vueMaint(S, k0).t[k0]; return (t < 0 ? '−' : '') + fr(Math.abs(t)); };
+const tMaintTxt = c => { const S = serie(c), k0 = KN(); const v = Math.round((S.rec && S.rec.o.m <= 45 && !S.rec.o.tr ? S.rec.o.t : tNow(S)) * 10) / 10; return (v < 0 ? '−' : '') + fr(Math.abs(v).toFixed(1)); };   // dixièmes toujours (1/1/2027, Raph)
 const tNow = S => { const x = (Date.now() - ms(0)) / 36e5, k = cl(Math.floor(x), 0, N - 2), f = cl(x - k, 0, 1); return S.tt[k] + (S.tt[k + 1] - S.tt[k]) * f; };
 // ---------- « Maint. » : l'heure EN COURS (18/12, proposition validée par Raph) ----------
 // Convention des données (collecte.py, serie) : S.r, S.n, S.g, S.or (pluie, neige, rafale, orage) de l'heure k = ce qui tombe ou souffle de ms(k) à ms(k) + 1 h ;
@@ -3320,7 +3328,7 @@ const tpResume = J => { const run = Date.parse(J.run), NH = J.heures, i0 = cl(Ma
   const vgm = Math.max(0, ...vgx.flatMap(([, Lv]) => Lv.map(x => x[1]))), niv = Math.max(0, ...conc.map(x => x.niv)), gmL = top.find(x => x.m === gm && x.i === igm) || top.find(x => x.m === gm) || null;
   return { i0, i1, t, L, conc, top, deps, nC, fn, pk, ipk, gm, igm, gmL, deb, fin, regs, vgx, vgm, niv, on: nC >= (J.villes ? 1 : TP_EPI) || vgm >= 3, villes: !!J.villes, n: J.n }; };
 // le lieu choisi, même hors épisode (la page montre toujours sa valeur)
-const tpIci = c => { if (!c || c.la == null) return null; try { const ty = tpTypeLieu(c) || tpType(DEP(c), zde(c), false), S = serie(c), k0 = KN(), vx = tpVigi(DEP(c)), R = tpRegle(S.g.slice(k0, k0 + TP_FEN), ty, vx ? vx[1] : 0);
+const tpIci = c => { if (!c || c.la == null) return null; try { const ty = tpTypeLieu(c) || tpType(DEP(c), zde(c), false), S = serie(c), k0 = KN(), vx = tpVigi(DEP(c)), R = tpRegle((S.g0 || S.g).slice(k0, k0 + TP_FEN), ty, vx ? vx[1] : 0);
   return { ...R, ty, kp: k0 + R.k, vx, vl: vigi(c) }; } catch (e) { return null; } };
 const tpLien = x => html`<button type="button" class="st-lk tp-lk" onClick=${() => EMB.ouvreCommune({ n: x.n, id: x.id, dep: x.dep })}>${x.n}</button>`;
 // heure par heure en France : nombre de lieux où les rafales atteignent le seuil, une barre par heure
@@ -3716,7 +3724,7 @@ const tpTypeLieu = c => LITT ? tpType(DEP(c), zde(c), surMer(c)) : null;
 // le lieu choisi est-il concerné ? null sinon ; sinon { titre, sous, niv, m (km/h), k (créneau du pic), s (seuil), type, vg }
 const tempeteIci = c => { if (TEMPETE_F === '0' || !c || c.la == null) return null; let S, k0, ty;
   try { ty = tpTypeLieu(c); if (!ty) return null; S = serie(c); k0 = KN(); } catch (e) { return null; }
-  const vx = tpVigi(DEP(c)), R = tpRegle(S.g.slice(k0, k0 + TP_FEN), ty, vx ? vx[1] : 0); if (!R.on && TEMPETE_F !== '1') return null;
+  const vx = tpVigi(DEP(c)), R = tpRegle((S.g0 || S.g).slice(k0, k0 + TP_FEN), ty, vx ? vx[1] : 0); if (!R.on && TEMPETE_F !== '1') return null;
   const kp = k0 + R.k, q = kp <= k0 ? 'en ce moment' : MOM(kp, k0), raf = `rafales jusqu’à ${R.m}${NB}km/h ${R.vg && R.niv ? q + ' ' : ''}à ${c.n}`;
   return { ...R, ty, kp, q, c, titre: R.vg ? `Vigilance ${COUL[R.vg]} vent` : `${TP_MOT[R.niv]} ${q}`, sous: raf, col: R.vg ? VCOL[R.vg] : TP_COL[R.niv] }; };
 /* ---------- épisode suivi : tempête Eric (demande de Raph, 30/12) : page #tempete-eric (site/pages/tempete-evt.js), bandeau dans les lieux touchés ----------
@@ -4235,7 +4243,7 @@ function CielM({ c, S: S0, k0, fav, setFavs, favs, setCity, large, children }) {
   const fq = useRef({}); if (fq.current.s !== fond) fq.current = { s: fond, f: !document.documentElement.classList.contains('anim-ok') };
   const o = S.rec ? S.rec.o : releve(c), lp = attend ? null : lpn(c, S, k0);
   // S0 et non S : vueMaint a déjà ramené l'heure en cours à l'instant, tNow(S) interpolait donc deux fois (26/12 : 5,2° en haut, 4,7° dans « Mes villes »)
-  const temp = !VIVE ? html`<b class="att" aria-label="Chargement"><i/></b>` : S.rec && S.rec.o.m <= 45 ? (v => html`${v < 0 ? html`<span class="vm-moins">−</span>` : ''}${Math.abs(Math.trunc(v))}<small class="vm-dec">,${Math.abs(Math.round(v * 10)) % 10}</small>`)(Math.round((S.rec.o.tr ? tNow(S0) : S.rec.o.t) * 10) / 10) : fr(S.t[k0]);
+  const temp = !VIVE ? html`<b class="att" aria-label="Chargement"><i/></b>` : (v => html`${v < 0 ? html`<span class="vm-moins">−</span>` : ''}${Math.abs(Math.trunc(v))}<small class="vm-dec">,${Math.abs(Math.round(v * 10)) % 10}</small>`)(Math.round((S.rec && S.rec.o.m <= 45 && !S.rec.o.tr ? S.rec.o.t : tNow(S0)) * 10) / 10);   // dixièmes toujours affichés (1/1/2027, Raph, Col de Porte : −2,5° estimé montré « −2° », −3° mesuré) ; avant, arrondi au degré sans relevé de moins de 45 min
   return html`<div class=${'vm-ciel vm-' + kind + (large ? ' vd-ciel' : '') + (na ? ' ciel-an' : '')} data-nosnippet><div class=${'vm-fond' + (fq.current.f ? ' vm-fige' : '')} dangerouslySetInnerHTML=${{ __html: fond }}/>${pret && noelCiel() && html`<div class="tn-c" dangerouslySetInnerHTML=${{ __html: CIELV.traineau(lum) }}/>`}${na && html`<${Feux} nuit=${lum === 'nuit'}/>`}
     <div class=${large ? 'vd-in' : ''}><div class="vm-in">
       <div class="vm-lieu"><${Lieu} c=${c} favs=${favs} setFavs=${setFavs} setCity=${setCity} suivie=${fav} h1/></div>
