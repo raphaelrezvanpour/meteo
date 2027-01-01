@@ -164,6 +164,24 @@ class Boucle:
                 log(f'::warning::R2 : {p} : {repr(x)[:200]} (essai {k + 1}/3)'); time.sleep(1 + k)
         return False, time.time(), None
 
+    def separees(self):
+        """radar image par image (1/1/2027, demande de Raph : le radar en 4G faible) : les images des 2 dernières heures une par une (d/radar_i_HMM.webp),
+        le mouvement (d/radar_fl_HMM.webp), puis l'index d/radar_i.json, écrit en dernier (le site lit l'index). H = heure UTC modulo 4 : 48 noms, réécrits
+        toutes les 4 h. Seulement ce qui n'est pas déjà en ligne. Sur R2 seulement ; absent ou en retard, le site reprend radar.json."""
+        try:
+            t0 = time.time(); import base64
+            o = json.load(open(f'{self.D}/radar.json')); n = min(len(o['t']), o.get('obs', len(o['t']))); a = max(0, n - 25); T = o['t'][a:n]; k = 0
+            nom = lambda t: f'{int(t[11:13]) % 4}{t[14:16]}'; fait = self.__dict__.setdefault('_sep', {})
+            if not T: return
+            def met(c, b): self.s3.put_object(Bucket=self.B, Key=c, Body=b, ContentType='image/webp', CacheControl='public, max-age=10')
+            for t, i in reversed(list(zip(T, o['i'][a:n]))):
+                if fait.get(nom(t)) != t: met(f'd/radar_i_{nom(t)}.webp', base64.b64decode(i)); fait[nom(t)] = t; k += 1
+            if o.get('fl'): met(f'd/radar_fl_{nom(T[-1])}.webp', base64.b64decode(o['fl']))
+            I = dict(emp=o.get('emp'), t=T, obs=len(T), dec=a)
+            self.s3.put_object(Bucket=self.B, Key='d/radar_i.json', Body=json.dumps(I, separators=(',', ':')).encode(), ContentType='application/json', CacheControl='public, max-age=0, s-maxage=10, must-revalidate')
+            log(f'images séparées : {k} envoyée(s), index {T[-1]}, en {time.time() - t0:.1f} s')
+        except Exception as e: log('::warning::images séparées : pas envoyées', repr(e)[:150])
+
     # -- Météo-France --
     def interroge(self):
         """dernière lame d'eau : -> (octets, heure, taille) ; 'meme' si Météo-France n'a rien de neuf (304) ; None en cas d'erreur.
@@ -245,11 +263,11 @@ class Boucle:
     def _traite(self, b, T, taille, td, avant, manquent):
         self.ajoute(b); L = self.construit(); tj = time.time()
         res = {}
-        th = threading.Thread(target=lambda: res.__setitem__('radar', self.envoie('d/radar.json', f'{self.D}/radar.json'))); th.start()
+        th = threading.Thread(target=lambda: res.__setitem__('radar', self.envoie('d/radar.json', f'{self.D}/radar.json'))); th.start(); ts = threading.Thread(target=self.separees, daemon=True); ts.start()
         try:
             if L: self._pluie1h(L)
         except Exception as e: log('pluie dans l’heure : échec', repr(e)[:200])
-        tp = time.time(); th.join()
+        tp = time.time(); th.join(); ts.join(20)
         e1, t1, tl = res.get('radar', (False, time.time(), None))
         e2, t2, _ = self.envoie('d/pluie1h.json', f'{self.D}/pluie1h.json') if os.path.exists(f'{self.D}/pluie1h.json') else (False, time.time(), None)
         sortie_min, sortie_max = max(self.essai_sans, T), td
@@ -371,6 +389,7 @@ class Boucle:
         if L: self._pluie1h(L)
         for p, f in (('d/radar.json', 'radar.json'), ('d/pluie1h.json', 'pluie1h.json')):
             if os.path.exists(f'{self.D}/{f}'): e, t, tl = self.envoie(p, f'{self.D}/{f}'); log(f'démarrage : {p}', 'envoyé' if e else f'pas envoyé (en ligne {tl})')
+        self.separees()
         self.branche_flag.set()
         self.essai_sans = time.time()
 
