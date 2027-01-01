@@ -14,6 +14,7 @@ import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.SpannableString;
 import android.text.Spanned;
+import android.text.style.RelativeSizeSpan;
 import android.text.style.StyleSpan;
 import android.util.TypedValue;
 import android.view.View;
@@ -274,7 +275,7 @@ public class WidgetMeteo extends AppWidgetProvider {
         HttpURLConnection h = null;
         try {
             p.edit().putLong("e:" + lieu, t).apply();
-            h = (HttpURLConnection) new URL(ADRESSE + URLEncoder.encode(lieu, "UTF-8")).openConnection();
+            h = (HttpURLConnection) new URL(ADRESSE + URLEncoder.encode(lieu, "UTF-8") + "&v=3").openConnection();
             h.setConnectTimeout(5000);
             h.setReadTimeout(6000);
             h.setUseCaches(false);
@@ -368,6 +369,19 @@ public class WidgetMeteo extends AppWidgetProvider {
     private static String degres(double v) {
         long r = Math.round(v);
         return (r == 0 ? "0" : String.valueOf(r)) + "°";
+    }
+
+    /** température du moment au dixième, comme sur le site (1/1/2027, Raph) : « 1,1° », les dixièmes en plus petit */
+    private static String dixieme(double v) {
+        long r = Math.round(v * 10);
+        return (r < 0 ? "-" : "") + Math.abs(r) / 10 + "," + Math.abs(r) % 10 + "°";
+    }
+
+    private static final float PETIT = 0.6f;
+
+    private static float largeTemp(Context c, String t, float sp) {
+        int i = t.indexOf(',');
+        return large(c, t.substring(0, i), sp) + large(c, t.substring(i), sp * PETIT);
     }
 
     /** place donnée par l'écran d'accueil, en dp : { largeur, hauteur } */
@@ -590,8 +604,10 @@ public class WidgetMeteo extends AppWidgetProvider {
                 v.setTextColor(R.id.w_pluie, bleu);
             }
         }
-        String temp = degres(d.optDouble("t", 0));
-        v.setTextViewText(R.id.w_temp, temp);
+        String temp = dixieme(d.optDouble("t", 0));
+        SpannableString tempS = new SpannableString(temp);
+        tempS.setSpan(new RelativeSizeSpan(PETIT), temp.indexOf(','), temp.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        v.setTextViewText(R.id.w_temp, tempS);
         int icone = image(c, d.optString("im", ""), jour);
         v.setImageViewResource(R.id.w_icone, icone != 0 ? icone : jour ? R.drawable.wj_nuages : R.drawable.w_nuages);
         v.setTextViewText(R.id.w_ciel, ciel);
@@ -614,7 +630,7 @@ public class WidgetMeteo extends AppWidgetProvider {
             JSONObject x = soir ? b : a;
             boolean mm = x != null && !x.isNull("lo") && !x.isNull("hi");
             String y = mm ? degres(x.optDouble("lo", 0)) + " / " + degres(x.optDouble("hi", 0)) : "", z = c.getString(soir ? R.string.widget_demain : R.string.widget_aujourdhui);
-            float libre = largeur - (32 + 58) - large(c, temp, 40) - 3, boite = mm ? 8 + Math.max(large(c, y, 14), large(c, z, 11.5f)) : 0, corps = 15;
+            float libre = largeur - (32 + 58) - largeTemp(c, temp, 40) - 3, boite = mm ? 8 + Math.max(large(c, y, 14), large(c, z, 11.5f)) : 0, corps = 15;
             while (corps > 13 && large(c, ciel, corps) > libre - boite) corps -= 0.5f;
             if (large(c, ciel, corps) > libre - boite && large(c, ciel, 13) <= libre) mm = false; // le temps du moment passe avant
             v.setTextViewTextSize(R.id.w_ciel, TypedValue.COMPLEX_UNIT_SP, mm ? corps : 15);
@@ -641,7 +657,7 @@ public class WidgetMeteo extends AppWidgetProvider {
         // puis « Demain » perd son icône, puis le temps passe sur deux lignes (hauteur normale), puis « Demain » disparaît.
         JSONObject dj = cinq ? null : d.optJSONObject("dj");
         String mm = dj == null || dj.isNull("lo") || dj.isNull("hi") ? "" : degres(dj.optDouble("lo", 0)) + " / " + degres(dj.optDouble("hi", 0));
-        float place = largeur - (basse ? 26 + 52 : 32 + 58) - large(c, temp, basse ? 32 : 40) - 3;
+        float place = largeur - (basse ? 26 + 52 : 32 + 58) - largeTemp(c, temp, basse ? 32 : 40) - 3;
         float caseD = mm.isEmpty() ? 0 : 26 + Math.max(large(c, mm, 12.5f), large(c, c.getString(R.string.widget_demain), 11.5f));
         int imD = mm.isEmpty() ? 0 : image(c, dj.optString("im", ""), jour);
         boolean deux = !basse && ciel.indexOf(' ') > 0 && hauteur - etire >= (lignePluie ? 76 + 81 * police : 72 + 65 * police);
