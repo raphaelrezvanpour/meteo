@@ -6776,20 +6776,23 @@ const SUIVI_DE = h => SUIVI_IDS.includes(h) || EVTS.some(e => e.id === h) || /^m
 const CHEV = html`<svg class="nd-ch" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const SvItem = ({ k, t, h, c, onClick }) => html`<a class="nd-it" href=${h} onClick=${onClick} aria-current=${'#' + ANCR() === h ? 'page' : undefined}><span class="nd-ic" style=${`background:${c}17;color:${c}`}>${SVG_I(k, 18, c)}</span><span>${t}</span></a>`;
 // menu ordinateur (même logique que la barre du bas mobile, choix de Raph 16/12) : Prévisions · En direct · Modèles · Montagne · Suivis ▾, cloche « Alertes » à droite près de la recherche.
-// Suivis ▾ : pastille rouge quand une tempête est en cours ou qu'il se passe quelque chose près de la ville choisie (même calcul que mobile), bloc « Près de chez toi » et
-// « Tempête en cours » en tête, puis les suivis par thème. Ouverture au survol, au clic et au clavier (Échap referme et rend le focus au bouton).
+// Explorer ▾ (menu A, Raph, 01/01/2027) : panneau de pages/explorer.js, ouvert et refermé au clic ou au clavier, jamais au survol ; Échap referme et rend le focus au bouton.
+// Pastille rouge : il se passe quelque chose près de la ville choisie ; le détail est dans « Près de chez toi » de la page /explorer (la pastille suit sur « Tout Explorer »).
+// La vigilance météo ne l'allume plus : elle est déjà en tête de la page ville, et ni le menu ni la page Explorer ne la répètent.
 // L'ancien « Cartes ▾ » disparaît : Pluie et radar, Vent, Températures sont dans En direct (choix des couches sur la carte), Neige et ski dans Montagne,
 // Cartes des modèles dans Modèles ; Sources et Mentions légales restent dans le pied de page.
 const CLOCHE = html`<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 1h-15zM10.500 20.500h3"/></svg>`;
 const NavAl = ({ base }) => html`<a class="nd-al" href="#alertes" aria-current=${base === 'alertes' ? 'page' : undefined} title="Alertes pluie, orage, neige pour ta ville">${CLOCHE}<span>Alertes</span></a>`;
+// la ville retenue est bien la sienne (choisie, devinée ou ouverte), pas le Paris par défaut d'une première visite arrivée par une autre page
+const villeSue = () => { const id = mem('ville', ''); return !!id && (id !== 'paris' || mem('choisie', false) || mem('premiere', '') === 'ville'); };
 function NavD({ c, vh = 'ville-' + c.id, base, hash, pres = [] }) {
-  const [o, setO] = useState(null), ref = useRef(null), tm = useRef(0);
+  const [o, setO] = useState(null), ref = useRef(null);
   useEffect(() => { setO(null); }, [hash]);
-  useEffect(() => { if (!o) return; const k = e => { if (e.key === 'Escape') { setO(null); const b = ref.current && ref.current.querySelector(`[data-m="${o}"]`); b && b.focus(); } }, d = e => { if (ref.current && !ref.current.contains(e.target) && !e.target.closest('#nd-suivis')) setO(null); };
-    document.addEventListener('keydown', k); document.addEventListener('mousedown', d); return () => { document.removeEventListener('keydown', k); document.removeEventListener('mousedown', d); }; }, [o]);
-  const th = useRef(0), en = k => () => { clearTimeout(tm.current); if (o !== k) th.current = Date.now(); setO(k); }, lv = () => { clearTimeout(tm.current); tm.current = setTimeout(() => setO(null), 200); }, ferme = () => setO(null);
-  const suivi = SUIVI_DE(hash) && hash !== 'alertes', cur = v => v ? 'page' : undefined, TP = tempeteIci(c), pt = !!TP || pres.length > 0;
-  const fo = e => { const n = e.relatedTarget; if (!n || !n.closest('#nd-suivis,.nd-ws')) setO(null); };
+  useEffect(() => { const f = () => { if (MQM.matches) setO(null); }; addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);   // passage en présentation téléphone : le panneau se referme
+  useEffect(() => { if (!o) return; const k = e => { if (e.key === 'Escape') { e.stopPropagation(); setO(null); const b = ref.current && ref.current.querySelector(`[data-m="${o}"]`); b && b.focus(); } }, d = e => { if (ref.current && !ref.current.contains(e.target) && !e.target.closest('#nd-suivis')) setO(null); };
+    document.addEventListener('keydown', k, true); document.addEventListener('mousedown', d); return () => { document.removeEventListener('keydown', k, true); document.removeEventListener('mousedown', d); }; }, [o]);   // Échap : avant les panneaux des pages de suivi, qui l'écoutent aussi
+  const ferme = () => setO(null), suivi = SUIVI_DE(hash) && hash !== 'alertes', cur = v => v ? 'page' : undefined, TP = tempeteIci(c), pt = villeSue() && (!!TP || pres.some(e => e.k !== 'alerte'));
+  const fo = e => { const n = e.relatedTarget; if (n && !n.closest('#nd-suivis,.nd-ws')) setO(null); };   // le focus part ailleurs (Tab) ; un clic dans une zone vide du panneau (n absent) le laisse ouvert
   // menu Explorer (Raph, 01/01) : panneau en photos de pages/explorer.js, hors du <nav> pour ne pas hériter du style des onglets ; fichier introuvable (ko) : ancienne liste
   const ePr = o === 'suivis' ? (x => x === 'ok' && !pageExt('explorer') ? 'ko' : x)(pageJS('explorer')) : '';
   return html`<nav class="nav navd" aria-label="Rubriques" ref=${ref}>
@@ -6797,14 +6800,14 @@ function NavD({ c, vh = 'ville-' + c.id, base, hash, pres = [] }) {
     <a href="#carte" aria-current=${cur(base === 'carte')}>En direct</a>
     <a href="#modeles" aria-current=${cur(hash === 'modeles')}>Modèles</a>
     <a href="#montagne" aria-current=${cur(base === 'montagne')}>Montagne</a>
-    <div class="nd-w nd-ws" onMouseEnter=${en('suivis')} onMouseLeave=${lv} onFocusOut=${fo}>
-      <button type="button" class="nd-b" data-m="suivis" aria-expanded=${o === 'suivis'} aria-haspopup="true" aria-controls="nd-suivis" aria-current=${cur(suivi || hash === 'explorer')} onClick=${() => setO(o === 'suivis' && Date.now() - th.current > 600 ? null : 'suivis')}>Explorer${pt && html`<i class="nd-pt" aria-hidden="true"/><span class="vh">${TP ? ` (${TP.titre.toLowerCase()})` : ' (à signaler près de chez toi)'}</span>`}${CHEV}</button>
+    <div class="nd-w nd-ws" onfocusout=${fo}>
+      <button type="button" class="nd-b" data-m="suivis" aria-expanded=${o === 'suivis'} aria-controls="nd-suivis" aria-current=${cur(suivi || hash === 'explorer')} onClick=${() => setO(o === 'suivis' ? null : 'suivis')}>Explorer${pt && html`<i class="nd-pt" aria-hidden="true"/><span class="vh">${TP ? ` (${TP.titre.toLowerCase()})` : ' (à signaler près de chez toi)'}</span>`}${CHEV}</button>
       ${o === 'suivis' && ePr === 'ko' && html`<div class="nd-p nd-pm" id="nd-suivis">
         ${(pres.length > 0 || TP) && html`<div class="nd-haut">
           ${TP && html`<a class="nd-tpb" href="#tempete" onClick=${ferme}><i aria-hidden="true" style=${`background:${TP.col}`}/><span><b>${TP.titre}</b>${TP.sous}</span></a>`}
           ${pres.length > 0 && html`<div class="nd-pres"><p>Près de chez toi</p><div>${pres.map(e => html`<a href=${e.h} onClick=${ferme} target=${/^http/.test(e.h) ? '_blank' : undefined} rel=${/^http/.test(e.h) ? 'noopener' : undefined}><i style=${`background:${e.col}`} aria-hidden="true"/><span><b>${e.t}</b>${e.s}</span></a>`)}</div></div>`}</div>`}
         <div class="nd-cols">${SUIVIS.map(([g, col, its]) => html`<div class="nd-col"><p class="nd-g" style=${`color:${col}`}>${g}</p>${its.map(([k, t, id]) => html`<${SvItem} k=${k} t=${t} h=${'#' + id} c=${col} onClick=${ferme}/>`)}</div>`)}</div><${LireMenu} f=${ferme} c=${c}/></div>`}</div></nav>
-    ${o === 'suivis' && ePr !== 'ko' && html`<div class="nd-ex" id="nd-suivis" style=${`max-height:${Math.max(300, innerHeight - (ref.current ? ref.current.parentNode.getBoundingClientRect().bottom : 70) - 8)}px`} onMouseEnter=${en('suivis')} onMouseLeave=${lv} onFocusOut=${fo}>${ePr === 'ok' ? html`<${pageExt('explorer').Deroulant} ferme=${ferme} pres=${pres} TP=${TP} plus=${[['Tempêtes', 'tempete'], ...(noelSaison() ? [[noelCle() === 'noel' ? 'Neige à Noël' : 'Neige au Nouvel An', 'noel']] : [])]}/>` : html`<div style="height:520px"/>`}</div>`}`;
+    ${o === 'suivis' && ePr !== 'ko' && html`<div class="nd-ex" id="nd-suivis" style=${`max-height:${Math.max(260, innerHeight - (ref.current ? ref.current.parentNode.getBoundingClientRect().bottom : 72) - 10)}px`} onfocusout=${fo}>${ePr === 'ok' ? html`<${pageExt('explorer').Deroulant} ferme=${ferme} signe=${pt}/>` : html`<div style="height:440px"/>`}</div>`}`;
 }
 // bas de l'accueil : raccourcis des cartes, puis la nouvelle du jour de chaque page de suivi (chargée quand on approche)
 // cyclones : la une suit le monde entier (calcul) ; si le calcul a plus de 18 h, on ne la montre pas (une liste périmée pourrait dire « aucun cyclone » à tort) ; de même pour les feux (la page dit alors « mise à jour en retard »)
@@ -7253,6 +7256,21 @@ const EMB = { artListe, friseM, BtNoms, usePnx, PnxX, PnxO, pnxOuvre, html, useS
   // marées : le port choisi devient l'adresse de la page (/marees/<port>), sans nouvel élément d'historique ni retour en haut de page
   // page Explorer : résumés des suivis déjà en mémoire (pas de relecture), barre du bas, outils, bandeau de l'épisode suivi pour la ville
   suivi: chargeJS, ancre: ANCR, XIc, ouvreOutil, barre: { lit: barreLit, pose: barrePose, ok: barreOk, DEF: BARRE_DEF, CHOIX: BARRE_CHOIX, NOMS: BARRE_NOMS }, dkm,
+  // page Explorer sur ordinateur, « Près de chez toi » : ville vraiment connue (choisie, devinée ou ouverte), jamais le Paris par défaut d'une première visite, et ce que la page ville
+  // sait déjà d'elle (mêmes calculs : presChezToi, tempeteIci, prévision du lieu). J : jour.json des suivis en mémoire. La vigilance météo n'y est pas (déjà sur la page ville).
+  lieu: (J = {}) => { const id = mem('ville', ''), v = id && V.find(x => x.id === id); if (!v || v.la == null || !villeSue()) return null;
+    const R = { id: v.id, nom: v.n, dep: DEPN[depBase(DEP(v))] || '', la: v.la, lo: v.lo, pres: [] }, ess = f => { try { f(); } catch (e) { console.warn('explorer, lieu', e); } };
+    ess(() => { R.pres = presChezToi(v, J).filter(e => e.k !== 'alerte'); });
+    ess(() => { const T = tempeteIci(v); if (T) R.pres.unshift({ k: 'vent', t: T.vg ? 'Vent fort' : T.titre, s: MAJ(T.sous), h: evtLien(T) }); });
+    ess(() => { const S = serie(v), h0 = KN(), pk = paris(Date.now()).k, dm = paris(Date.now() + 864e5).k, ci = []; let mm = 0;
+      for (let k = h0; k < N; k++) { const p = P(k); if (p.k === pk || p.k === dm) mm += S.n[k] || 0; if (k - h0 < 14 && (p.h >= 20 || p.h <= 2) && S.c[k] != null) ci.push([p.h, S.c[k]]); }
+      const d = S.week.find(x => x.sn >= .5 * CM1); R.neige = mm >= .5 * CM1 ? `${cu(mm)}${NB}mm d’eau d’ici demain soir` : d ? `${MAJ(d.p.j)} · ${cu(d.sn)}${NB}mm d’eau` : null;
+      if (ci.length) { const m = ci.reduce((a, x) => a + x[1], 0) / ci.length, e = ci.find(x => x[1] < .5); R.ciel = m < .35 ? 'Ciel dégagé ce soir' : ci[0][1] >= .5 && e ? `Éclaircies vers ${e[0] === 0 ? 'minuit' : e[0] + NB + 'h'}` : m < .75 ? 'Ciel partagé ce soir' : 'Ciel couvert ce soir'; }
+      const pl = autour(v, S, {}).A.find(a => a.k === 'radar'); R.pluie = pl ? pl.f : null; });
+    ess(() => { const m = massifDe(v.la, v.lo); if (m) R.massif = m.n; if (m && m.rmax) R.aval = { n: m.rmax, s: `${MAJ(AVN[m.rmax].toLowerCase())}, ${m.rmax} sur 5 · ${m.n}` }; });
+    ess(() => { R.mer = surMer(v); }); return R; },
+  enDep, explPlus: () => [['tempete', 'Tempêtes'], ...(noelSaison() ? [['noel', noelCle() === 'noel' ? 'Neige à Noël' : 'Neige au Nouvel An']] : [])],   // suivis de l'ancien menu hors des 15 rubriques : rangés dans « Outils » de la page Explorer
+  evtMax: () => { const L = evtOn() && EVTD && EVTD.id === TEV.id ? Object.entries(EVTD.d || {}).sort((a, b) => b[1][0] - a[1][0]) : []; return L.length ? { v: L[0][1][0], ou: enDep(DEPN[L[0][0]] || '') } : null; },   // rafale prévue la plus forte de l'épisode suivi, et son département
   evtPour: () => { const id = mem('ville', ''), v = id && V.find(x => x.id === id); return !!evtBandeau(v || null, !v); },
   port: id => { NAVA.surPlace = true; go(id ? 'marees-' + id : 'marees', true); },
   tete: h => { if (ANCR() === h) TETE(h, {}); },   // balises du référencement d'une page dont les textes dépendent de ses données (port des marées)
