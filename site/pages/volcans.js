@@ -234,7 +234,7 @@ dialog.vx-dl.vx{background:#fff}.vx .vx-vl{min-height:min(62dvh,470px)}.vx .vx-v
 
   // ---------- globe (reference/earth.js de la maquette) : projection orthographique peinte point par point, rien ne tourne au repos ----------
   let TEX = null, TEXP = null;   // un octet par point (0 mer, 130 terre, 255 trait de côte), 8 Mo au lieu de 32
-  const texture = () => TEXP || (TEXP = new Promise((bon, mal) => { const i = new Image(); i.onerror = mal; i.onload = () => { try {
+  const texture = () => TEXP || (TEXP = new Promise((bon, mal) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onerror = mal; i.onload = () => { try {
     const c = document.createElement('canvas'), h = 256; c.width = 4096; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }), T = new Uint8Array(4096 * 2048);
     for (let y = 0; y < 2048; y += h) { g.clearRect(0, 0, 4096, h); g.drawImage(i, 0, -y, 4096, 2048); const d = g.getImageData(0, 0, 4096, h).data; for (let k = 0, o = y * 4096; k < d.length; k += 4) T[o++] = d[k]; }
     c.width = c.height = 1; TEX = T; bon(T); } catch (e) { mal(e); } }; i.src = 'img/volcans/terre.webp'; }).catch(e => { TEXP = null; throw e; }));
