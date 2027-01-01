@@ -632,7 +632,13 @@ def volcans():
         y, m_, d_ = _champ(p, q + 'Year'), _champ(p, q + 'Month'), _champ(p, q + 'Day')
         try: return f'{int(y):04d}-{int(m_ or 1):02d}-{int(d_ or 1):02d}' if y not in (None, '') and int(y) > 0 else None
         except Exception: return None
-    hist = {}
+    def _datep(p, q):   # avec la précision connue : « 2024-10-19 », « 2018-07 » ou « 1270 »
+        y, m_, d_ = _champ(p, q + 'Year'), _champ(p, q + 'Month'), _champ(p, q + 'Day')
+        try:
+            if y in (None, '') or int(y) <= 0: return None
+            return f'{int(y):04d}' + (f'-{int(m_):02d}' + (f'-{int(d_):02d}' if d_ not in (None, '') and int(d_) else '') if m_ not in (None, '') and int(m_) else '')
+        except Exception: return None
+    hist, histc = {}, {}   # histc : historique complet (volcans.json, page Éruptions)
     for f in feats:
         p = f.get('properties', {}); vn = str(_champ(p, 'VolcanoNumber', 'Volcano_Number'))
         vei = _champ(p, 'ExplosivityIndexMax', 'VEI', 'ExplosivityIndex')
@@ -641,6 +647,7 @@ def volcans():
         cont = str(_champ(p, 'ContinuingEruption')).strip().lower() in ('true', '1', 'yes', 'y', 'continuing')
         d0 = _date(p, 'StartDate')
         if d0: hist.setdefault(vn, []).append([d0, None if cont else _date(p, 'EndDate'), vei, 1 if cont else 0])
+        if d0: histc.setdefault(vn, []).append([_datep(p, 'StartDate'), None if cont else _datep(p, 'EndDate'), vei, 1 if cont else 0])
     for vn in hist: hist[vn] = sorted(hist[vn], key=lambda h: h[0], reverse=True)[:6]
     vals = {}
     for f in feats: c_ = str(f.get('properties', {}).get('ContinuingEruption')); vals[c_] = vals.get(c_, 0) + 1
@@ -686,7 +693,7 @@ def volcans():
     for vn, st in sem.items():
         r_ = REF.get(vn)
         if r_ and r_[0] not in erup and r_[2] is not None: erup[r_[0]] = (r_[0], r_[1], float(r_[2]), float(r_[3]), None, vn, True)
-    return {'eruptions': list(erup.values()), 'semaine': semn, 'info': INFO.get('v', {}), 'hist': hist, 'liens': liens,
+    return {'eruptions': list(erup.values()), 'semaine': semn, 'info': INFO.get('v', {}), 'hist': hist, 'histc': histc, 'ref': REF, 'liens': liens,
             'vn_nom': {v[0]: vn for vn, v in REF.items() if v[0]}}
 VOLC = essai('volcans (GVP)', volcans)
 ETAT['gvp'] = 'ok' if VOLC is not None else 'panne'
@@ -1132,7 +1139,27 @@ J = {
                'toutes les heures ; les magnitudes des premières heures peuvent encore être corrigées.',
     'avertissements': avert or None,
 }
+# source des volcans en panne : le dernier bulletin connu reste affiché (avec sa date), 15 jours au plus
+if J['volcans'] is None:
+    try:
+        pv = json.load(open(os.path.join(SORTIE, 'jour.json'), encoding='utf-8')).get('volcans') or {}
+        rp = max((v.get('rapport') or '' for v in pv.get('liste', [])), default='')
+        if rp and (NOW.date() - dt.date.fromisoformat(rp)).days <= 15: J['volcans'] = {**pv, 'repris': True}; log('volcans : bulletin du', rp, 'repris du passage précédent')
+    except Exception as e: log('volcans : rien à reprendre', e)
 json.dump(J, open(os.path.join(SORTIE, 'jour.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+# page Éruptions, à la demande (fiche, loupe) : historique complet des volcans suivis, et catalogue de l'Holocène [numéro, nom, pays, lat, lon, type, altitude]
+def volcans_plus():
+    suivis = {str(v['vn']) for v in VL + VFR if v.get('vn')}; info = VOLC.get('info', {}); cat = []
+    for vn, r in VOLC.get('ref', {}).items():
+        if not r[0] or r[2] is None or r[3] is None or 'unnamed' in r[0].lower(): continue
+        i = info.get(vn) or ['', None]; cat.append([vn, r[0], pays_fr(r[1] or '') or '', r2(float(r[2]), 3), r2(float(r[3]), 3), type_fr(i[0]) or '', i[1]])
+    h = {vn: sorted((x for x in L if x[0]), key=lambda x: x[0], reverse=True) for vn, L in VOLC.get('histc', {}).items() if vn in suivis or any(x[3] for x in L)}
+    return {'maj': J['maj'], 'hist': h, 'cat': sorted(cat, key=lambda c: c[1])}
+if VOLC:
+    try:
+        VP = volcans_plus()
+        if VP['cat'] or VP['hist']: json.dump(VP, open(os.path.join(SORTIE, 'volcans.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); log('volcans.json :', len(VP['cat']), 'volcans au catalogue,', len(VP['hist']), 'historiques,', os.path.getsize(os.path.join(SORTIE, 'volcans.json')) // 1024, 'ko')
+    except Exception as e: log('volcans.json :', e)
 # fichiers lus par la seule page « Séismes et volcans » (pas par l'accueil) : la liste de la carte et l'année ; les séismes notables d'autrefois (avec une ville choisie)
 json.dump({'maj': J['maj'], 'etat_sources': ETAT, 'ev': EV, 'annee': ANNEE6}, open(os.path.join(SORTIE, 'detail.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 if NOTABLES is not None:
