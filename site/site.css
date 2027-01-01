@@ -3154,3 +3154,9 @@ button.dx-lg,button.dx-dh{cursor:pointer}
   .vm-mb{position:relative}.vm-pt{top:6px;left:auto;right:6px}
 }
 @media(max-width:365px){html body .nav.navm{padding-left:1px;padding-right:1px}html body .nav.navm a{font-size:.707rem;letter-spacing:-.3px}}
+
+/* la mer, page d'une ville du bord de mer (app.js, Mer) */
+.mer-v{margin-top:16px}.mer-t{margin:0 0 8px;font-size:15px;font-weight:700;color:#13224A;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}.mer-t small{font-size:12px;font-weight:500;color:#5B6880}
+.mer-v .vm-trio{margin-top:0}.mer-v .vm-k{text-decoration:none}.mer-v .vm-k span{display:block;font-size:12px;line-height:1.3;color:#5B6880;margin-top:2px;white-space:normal}.mer-v .vm-kt{color:#13224A}.mer-v .vm-kt svg{color:#0E7C86}
+.mer-o .mer-t{font-size:18px}.mer-o .vm-trio{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.mer-att{height:122px}
