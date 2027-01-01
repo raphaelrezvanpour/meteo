@@ -3079,6 +3079,7 @@ button.dx-lg,button.dx-dh{cursor:pointer}
 .dx-n1{font-size:15.5px;font-weight:600;color:#56627A;letter-spacing:-.02em}.dx-n1.gel{color:#2067CC}.dx-x1{font-size:15.5px;font-weight:700;letter-spacing:-.02em}
 .dx-ba{position:relative;display:block;height:6px;border-radius:3px;background:#E7EBF1;overflow:hidden}.dx-ba i{position:absolute;top:0;bottom:0;border-radius:3px}
 .dx-sec{font-size:13.5px;color:#56627A}.dx-q{display:flex;flex-direction:column;align-items:center;gap:3px}.dx-q small{font-size:11.5px;line-height:1.1;color:#56627A;white-space:nowrap}
+@media(max-width:900px){.dx-q small.dx-2l{white-space:normal;max-width:60px;text-align:center;line-height:1.15}}
 .dx-p{display:inline-flex;align-items:center;gap:2px;min-width:38px;justify-content:center;padding:3px 5px;border-radius:7px;background:#E7F2FF;font-size:13px;font-weight:700;letter-spacing:-.02em;line-height:16px;color:#1E5FB4;white-space:nowrap}.dx-p.k{background:#D7EAFF}.dx-p.ne{background:#ECE5FF;color:#5B3FB8}.dx-p.dx2{background:linear-gradient(115deg,#CFE6FF calc(var(--d) - .5%),#E2D6FF calc(var(--d) + .5%));color:#2C4DAE}
 .dx-ra{font-size:14.5px;color:#46536C;font-variant-numeric:tabular-nums}.dx .g1{color:#C2590C;font-weight:700}.dx .g2{color:#C9372C;font-weight:700}
 .dx-ch{color:#5F6D86;transition:transform .18s}.dx-ro.on .dx-ch{transform:rotate(180deg)}
