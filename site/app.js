@@ -1207,6 +1207,9 @@ function serie(c) {
       : (im === 'nuages' ? (g.ra ? 'Gris' : 'Gris mais sec') : CIEL[im]) + (g.ra ? av : gel && im !== 'nuages' ? ', gel le matin' : '')) + (vgw >= .2 && !vgM ? ', pluie verglaçante possible' : ''), lo: Math.min(...g.t), hi: Math.max(...g.t), R, g: Math.max(...g.g), v: g, src }; };
   s.week = Array.from({ length: 7 }, jourS);
   try { s.auj = P(0).k === paris(Date.now()).k ? jourS(0, -1) : null; } catch { s.auj = null; }   // « Les 10 jours » : ce qui reste d'aujourd'hui
+  // picto du jour (1/1/2027, Raph : « demain, le picto c'est pluie, mais il y a aussi de la neige prévue ») : pluie ET neige comptent toutes les deux dans la journée, même règle que la pastille
+  // à deux couleurs des 10 jours (dxEau : 1 mm et 10 % du total au moins chacune) : pluie et neige. Orage, verglas et grésil gardent leur picto
+  for (const d of [s.auj, ...s.week, ...(s.jx || [])]) if (d && /^(pluie[123]|averse|nuitpluie|bruine|neige[13]?|averseneige|nuitneige)$/.test(d.im) && (dxEau(d.rn, d.sn, d.sm) || {}).d) d.im = 'mele';
   // 8e jour : mélange de modèles toutes les 6 h, seulement s'il couvre toute la journée (une échéance au moins le lendemain, pour la pluie du dernier créneau)
   // jours 8 à 10 : pareil, chacun seulement s'il est couvert en entier ; on s'arrête au premier qui ne l'est pas (la tendance prend le relais)
   s.jx = []; for (let n = 7; n <= 9; n++) { const pn = paris(J0() + (n + 2) * 864e5); let d = null; if (it.some(t => paris(t).k === pn.k)) { try { d = jourS(0, n); if (!(d.v.hr.length >= 4 && d.v.t.every(isFinite))) d = null; } catch { d = null; } } if (!d) break; s.jx.push(d); }
