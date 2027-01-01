@@ -134,6 +134,7 @@ dialog.vx-dl.vx::backdrop{background:#020c21aa}
 .vx #vx-map{cursor:grab}
 .vx #vx-map:active{cursor:grabbing}
 @media(min-width:481px) and (max-width:859px){.vx .vx-content,.vx #vx-modes{max-width:590px;margin-inline:auto}
+.vx #vx-modes{width:calc(100% - 28px)}
 .vx #vx-stats{max-width:480px;margin:auto}
 .vx #vx-map{width:min(90vw,50svh)}
 }
