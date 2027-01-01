@@ -50,15 +50,58 @@ def code_pts(P):   # lon/lat → entiers en écarts successifs
 def ranger(src, but='site/rivieres'):   # de la branche d'essai au dossier du site
     global OUT
     import glob, html, shutil
-    OUT = but; shutil.rmtree(but, ignore_errors=True); lit = lambda f: json.load(open(os.path.join(src, f), encoding='utf-8')); U = lambda n: html.unescape(n).replace("'", '’')
-    for f in glob.glob(src + '/fond/geo/*.json'): ecrit('geo/' + os.path.basename(f), [[c, U(n), cl, p] for c, n, cl, p in json.load(open(f))])
+    OUT = but; shutil.rmtree(but, ignore_errors=True); lit = lambda f: json.load(open(os.path.join(src, f), encoding='utf-8')); 
+    def U(n):   # « le cher » → « Le Cher », « rivière l'indre » → « L’Indre »
+        n = re.sub(r'^(rivi[eè]re|fleuve) (?=(la |le |les |l[’\']))', '', html.unescape(n).replace("'", '’').strip(), flags=re.I); m = re.match(r'^(la |le |les |l’)?(.*)$', n, re.I)
+        a, b = (m.group(1) or ''), m.group(2); return (a[:1].upper() + a[1:].lower() + b[:1].upper() + b[1:]) if b else n
+    cache_ = lambda n: re.match(r'^(aqueduc|conduite|galerie|canalisation|souterrain)', html.unescape(n), re.I)   # sous terre : pas sur la carte
+    # tronçons Vigicrues posés sur le tracé fin du même cours d'eau (le leur est grossier) : pour chaque tronçon, le ou les cours d'eau qui le suivent à moins de 600 m ;
+    # la partie concernée porte son code (5e valeur). Un tronçon mal reconnu (moins de 70 % de sa longueur) garde son propre tracé : il n'est pas dans « pose »
+    T = lit('cache/vigilance_ok.json')['T']; G = {os.path.basename(f)[:-5]: json.load(open(f)) for f in glob.glob(src + '/fond/geo/*.json')}
+    def decode(q): return np.cumsum(np.array(q, float).reshape(-1, 2), axis=0) / 1e4
+    def dist(P, L):   # distance (km) de chaque point de P à la ligne L
+        k = math.cos(math.radians(L[:, 1].mean())) * 111.2; A = L[:-1] * [k, 111.2]; B = np.diff(L * [k, 111.2], axis=0); Q = P * [k, 111.2]; L2 = (B ** 2).sum(1); L2[L2 == 0] = 1e-9
+        D2 = Q[:, None] - A[None]; t = np.clip((D2 * B[None]).sum(2) / L2, 0, 1); return np.sqrt(((D2 - t[..., None] * B[None]) ** 2).sum(2)).min(1)
+    def seme(L, pas=.4):   # points tous les 400 m
+        o = []
+        for a, b in zip(L[:-1], L[1:]): n = max(1, int(km(a, b) / pas)); o += [a + (b - a) * i / n for i in range(n)]
+        return np.array(o + [L[-1]])
+    LI = [dict(k=k, i=i, c=c, cl=cl, P=decode(q), s=[None] * (len(q) // 2)) for k, L in G.items() for i, (c, n, cl, q) in enumerate(L) if not cache_(n)]
+    for l in LI: l['bb'] = (*l['P'].min(0), *l['P'].max(0))
+    pose = []
+    for t in T:
+        V = [np.array(l, float) for l in t['lignes'] if len(l) > 1]; S_ = np.vstack([seme(l) for l in V]); bb = (*(S_.min(0) - .01), *(S_.max(0) + .01)); libre = np.ones(len(S_), bool); C = {}
+        for l in LI:
+            if l['bb'][0] < bb[2] and l['bb'][2] > bb[0] and l['bb'][1] < bb[3] and l['bb'][3] > bb[1]: C.setdefault(l['c'], []).append(l)
+        couv = {c: np.min([dist(S_, l['P']) for l in L], axis=0) < .6 for c, L in C.items()}; pris = []
+        while couv:
+            c = max(couv, key=lambda c: (couv[c] & libre).sum() * (1.15 if C[c][0]['cl'] <= 2 else 1)); n = (couv[c] & libre).sum()
+            if n < max(6, .08 * len(S_)): break
+            pris.append(c); libre &= ~couv[c]; del couv[c]
+        if libre.mean() > .3: continue
+        pose.append(t['code'])
+        for c in pris:
+            for l in C[c]:
+                d = np.min([dist(l['P'], v) for v in V], axis=0)
+                for j in np.where(d < .7)[0]: l['s'][j] = t['code']
+    for k, L in G.items():
+        o = []
+        for l in (x for x in LI if x['k'] == k):
+            c, n, cl, q = L[l['i']]; s_, P = l['s'], l['P']; a = 0
+            for j in range(1, len(P) + 1):   # morceaux de même code, un point commun
+                if j == len(P) or s_[j] != s_[a]:
+                    m = P[max(0, a - 1) if s_[a] is None or a == 0 or s_[a - 1] is None else a - 1:j]
+                    if len(m) > 1: o.append([c, U(n), cl, code_pts(m)] + ([s_[a]] if s_[a] else []))
+                    a = j
+        ecrit(f'geo/{k}.json', o)
+    print(len(pose), 'tronçons posés sur', len(T), '; non posés :', ', '.join(t['nom'] for t in T if t['code'] not in pose))
     for f in glob.glob(src + '/fond/saison/*.json'): ecrit('saison/' + os.path.basename(f), json.load(open(f)))
     R = lit('fond/reseau.json')
     for r in R['riv'].values():
         r['n'] = U(r['n'])
         if 'vn' in r: r['vn'] = U(r['vn'])
     ecrit('reseau.json', R)
-    F = lit('fond/france.json'); F['riv'] = [[c, U(n), p] for c, n, p in F['riv']]; F['tr'] = [[t['code'], t['nom'], [code_pts(dp(l, .006)) for l in t['lignes'] if len(l) > 1]] for t in lit('cache/vigilance_ok.json')['T']]
+    F = lit('fond/france.json'); long = lambda q: float(km(decode(q)[:-1], decode(q)[1:]).sum()); F['riv'] = [[c, U(n), p] for c, n, p in F['riv'] if not cache_(n) and long(p) > 130]; F['tr'] = [[t['code'], t['nom'], [code_pts(dp(l, .006)) for l in t['lignes'] if len(l) > 1]] for t in T]; F['pose'] = pose
     ecrit('france.json', F)
     I = {}
     for f in glob.glob(src + '/st/*.json'):
