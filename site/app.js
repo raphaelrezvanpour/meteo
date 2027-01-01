@@ -384,7 +384,7 @@ const NATIF = (() => {
   let widgetOk = false, sortes = '';   // sortes : widgets de cette version de l'appli (1/1/2027 : « mcg », météo, carte de pluie, grand ; vide avant : météo seule)
   const wEv = (etape, cible, genre) => { try { MESURE.ev('widget', { etape, cible: cible || '', os: OS, ...(genre ? { genre } : {}) }); } catch (e) {} };
   let wDe = null, wNb = null, wG = 0, wVue = 0;   // d'où vient la demande d'ajout en cours ; widgets posés (null : pas encore su) ; fenêtre montrée à ce lancement
-  const wCompte = r => { const n = r && r.nombre; if (typeof n !== 'number') return; wNb = n; wG = r.g || 0; const jr = new Date().toDateString(); if (sortes && lit('widget-etat', '') !== jr) { garde('widget-etat', jr); wEv('etat', '', ['m', 'c', 'g'].filter(x => r[x] > 0).join('') || '0'); }   /* une fois par jour : quels widgets sont posés (1/1/2027, Raph : combien ont mis le grand ?) */
+  const wCompte = r => { const n = r && r.nombre; if (typeof n !== 'number') return; wNb = n; wG = r.g || 0; const jr = new Date().toDateString(); if (sortes && lit('widget-etat2', '') !== jr) { garde('widget-etat2', jr); wEv('etat', '', ['m', 'c', 'g'].filter(x => r[x] > 0).join('') || '0'); }   /* une fois par jour : quels widgets sont posés (1/1/2027, Raph : combien ont mis le grand ?) */
     const a = lit('widget-nb', 0), ag = lit('widget-nbg', {}); if (n === a) return; garde('widget-nb', n);
     const k = sortes ? [...sortes].find(x => n > a ? (r[x] || 0) > (ag[x] || 0) : (r[x] || 0) < (ag[x] || 0)) : ''; if (sortes) garde('widget-nbg', { m: r.m || 0, c: r.c || 0, g: r.g || 0 });
     if (n > a) { wEv('installe', wDe && Date.now() - wDe.t < 120e3 ? wDe.de : '', k); wDe = null; dispatchEvent(new Event('emb-widget-pose')); } else wEv('retire', '', k); };
@@ -627,7 +627,7 @@ const SUIVI_FAB = (W, o = {}) => {
     ville_devinee: ['mode', 'ville', 'co', 'pr'], ville_choisie: ['depuis', 'ville', 'km', 'co', 'pr'], ville_aucune: ['res', 'co', 'pr'], avis: ['note'], plus_donnees: ['action', 'endroit'],
     carte_vue: ['surface', 'mode', 'couche'], carte_utilisee: ['surface', 'action', 'mode', 'couche'], nouveautes: ['action', 'diapo'], scenarios: ['action', 'jour', 'fiabilite', 'endroit'],
     appli_vue: ['source'], appli_fermee: ['source'], appli_clic: ['source'], appli_installee: ['source', 'os', 'jour'],
-    soutien: ['etape', 'canal', 'moyen', 'formule', 'montant', 'mois', 'compte'], pub: ['type', 'etape', 'os'], widget: ['etape', 'cible', 'os'], sondage: ['id', 'etape', 'choix'],
+    soutien: ['etape', 'canal', 'moyen', 'formule', 'montant', 'mois', 'compte'], pub: ['type', 'etape', 'os'], widget: ['etape', 'cible', 'os', 'genre'], sondage: ['id', 'etape', 'choix'],
     alerte_ouverte: ['canal', 'genre'] };   // alerte touchée : notification (appli, navigateur) ou lien d'un e-mail (31/12, Raph)
   // soutien et pubs de l'appli (sections Soutien et Pubs de /visiteurs, 22/12)   // appli : bulle, clics pour l'installer (bloc Appli de /visiteurs, 20/12)   // cartes (MESURE.carteVue / carteUtil) : liste blanche aussi côté serveur (/api/suivi)
   const act = (nom, p) => { if (!(nom in ACT) || E.length > 200) return; const x = {}; for (const k of ACT[nom]) if (p && p[k] != null && p[k] !== '') x[k] = String(p[k]).slice(0, 60);
