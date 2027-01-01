@@ -974,6 +974,7 @@ function serie(c) {
     // du moment de « Maint. » (interpolée entre 17 h et 18 h, vueMaint) part alors du relevé, comme l'en-tête
     s.tt = s.tt.map((v, k) => k < kn ? v : v + d * Math.exp(-Math.max(0, k - h0) / 5)); s.t = s.tt.map(Math.round); } }
   // risque d'averse : AROME est sec à ±2 h, mais au moins 2 modèles sur 3 voient de la pluie
+  s.r0 = s.r.slice(); s.t0 = w(q.t);   // pluie et température du modèle seul (avant radar et relevés) : voir s.vg
   s.ra = s.r.map((_, k) => (s.pq[k] || 0) >= 60 && s.r.slice(Math.max(0, k - 2), k + 3).every(v => v < .1));
   s.c = w(q.cl).map((l, k) => 1 - (1 - l / 100) * (1 - q.cm[OFF - 1 + k] / 100) * (1 - .45 * q.ch[OFF - 1 + k] / 100));
   s.f = s.tt.map((t, k) => { const v = s.w[k]; return Math.round(t <= 10 && v > 4.8 ? Math.min(t, 13.12 + .6215 * t + (.3965 * t - 11.37) * Math.pow(v, .16)) : t); });
@@ -990,7 +991,9 @@ function serie(c) {
     // que le mot de l'encart), plus forte OU plus faible que le modèle ; picto, mot sous la température et colonne « Maint. » suivent. Raph, 19/12,
     // Saint-Pierre-de-Chartreuse : à 19 h 53 « Pluie faible » sous un encart « Pluie forte » (il pleuvait fort), à 21 h 04 « Pluie forte » sous un encart « Pluie modérée »
     if (p1 && !p1.sec && p1.a === 0) { const ep = p1.v.slice(0, p1.f < 0 ? undefined : p1.f), m = r1(ep.reduce((a, x) => a + x, 0) / ep.length), r0 = s.r[hN] || 0;
-      if (m !== r0) { s.n[hN] = r0 > 0 ? (s.n[hN] || 0) * m / r0 : 0; s.r[hN] = m; s.rRadar = true; } }
+      // modèle sec à cette heure : il ne dit pas si c'est de la pluie ou de la neige (s.phI), la limite pluie-neige ou le thermomètre du lieu décide plus bas
+      // (1/1/2027, Raph, Saint-Pierre-de-Chartreuse : il neigeait à -1 °C, compté d'office en pluie, donc « pluie verglaçante »)
+      if (m !== r0) { if (!(r0 > 0)) s.phI = hN; s.n[hN] = r0 > 0 ? (s.n[hN] || 0) * m / r0 : m * (s.pf[hN] ?? 0); s.r[hN] = m; s.rRadar = true; } }
     // l'ensemble PE-AROME a plusieurs heures de retard : quand le radar ne voit rien venir dans l'heure, on ne montre pas son risque pour maintenant et l'heure suivante
     if (p1 && p1.sec && !bru) for (const k of [hN, hN + 1]) if (s.pp[k] != null) s.pp[k] = null; }
   // risque de pluie AFFICHÉ (s.pr : tableau des jours, ligne « Risque » et texte du jour) : moyenne du risque PE-AROME (s.pp, au moins 1 mm en 3 h) et de la
@@ -1003,7 +1006,15 @@ function serie(c) {
   // par air gelé au sol que s'il y a une couche douce au-dessus (la neige y fond) : c'est la signature « air doux en altitude, froid au sol ».
   // Les 6 premières heures, AROME-PI le dit aussi directement (types de précipitation 3 et 12, pi/lpn.json plan « vg ») : il suffit alors que le lieu
   // ne soit pas franchement au-dessus de 0 °C (+1 °C au plus : la case AROME-PI couvre ~10 km, pentes froides et ville plus douce mêlées).
-  s.vg = s.r.map((r, k) => { if (!(r >= .1) || (s.n[k] || 0) > .3 * r) return false; const pv = typeof piVg === 'function' ? piVg(c, ms(k)) : null; return s.tt[k] <= 0 || (pv != null && pv >= .5 && s.tt[k] <= 1); });
+  // 1/1/2027 : il faut une vraie trace de couche douce. La température affichée est recalée sur les stations : 0 °C ou moins chez elles ne suffit plus, car la
+  // pluie d'un modèle trop doux d'un degré est alors de la neige. Preuves admises : AROME-PI le dit ; ou AROME fait lui-même tomber de la pluie par air gelé ;
+  // ou la limite pluie-neige du modèle est à 300 m ou plus au-dessus du lieu (la neige a le temps de fondre). Jamais quand le lieu est au-dessus de cette
+  // limite (sauf AROME-PI), ni, pour l'heure en cours et les 2 suivantes, quand toutes les stations plus hautes du secteur gèlent (sansDoux)
+  { const z = zde(c), hN = KN(), sd = typeof sansDoux === 'function' && sansDoux(c.la, c.lo, z);
+    s.vg = s.r.map((r, k) => { if (!(r >= .1) || (s.n[k] || 0) > .3 * r) return false; const pi = typeof piVg === 'function' ? piVg(c, ms(k)) : null, pv = pi != null && pi >= .5;
+      if (!(s.tt[k] <= 0 || (pv && s.tt[k] <= 1)) || (sd && k >= hN && k <= hN + 2)) return false; if (pv) return true;
+      const L = z != null && typeof lpnR === 'function' ? lpnR(c, s, ms(k)) : null, dz = L ? L.v - z : null; if (dz != null && dz <= 0) return false;
+      return (s.t0[k] <= 0 && (s.r0[k] || 0) >= .05) || (dz != null && dz >= 300); }); }
   // grésil (19/12, Raph) : les 6 premières heures, quand AROME-PI en fait tomber sur au moins la moitié des alentours (pas de pluie verglaçante à la même heure)
   s.gs = s.r.map((r, k) => { if (!(r >= .1) || s.vg[k]) return false; const pg = typeof piGr === 'function' ? piGr(c, ms(k)) : null; return pg != null && pg >= .5; });
   // grésil d'AROME (31/12, Raph : averses de grésil à Saint-Pierre-de-Chartreuse, vues par AROME, pas par AROME-PI) : au moins 0,2 mm et 30 % de ce qui tombe, de -1 à 7 °C ; écrit « possible »
@@ -1014,8 +1025,9 @@ function serie(c) {
   s.c = s.c.map((v, k) => { const lm = 1 - (1 - cl((s.cl[k] || 0) / 100, 0, 1)) * (1 - cl((q.cm[OFF - 1 + k] || 0) / 100, 0, 1)); return lm >= .85 ? v : lm >= .35 ? Math.min(v, .94) : s.vo[k] ? Math.min(v, .35) : Math.min(v, .7); });
   // heures AROME : son propre partage (s.n, corrigé à l'altitude du village par la collecte), confronté à la limite pluie-neige du lieu (lpnK, sans la
   // correction « il gèle sur place », voir typeP) : s'ils ne disent pas la même chose, pluie et neige mêlées (sauf garde-fous de typeP et pluie verglaçante)
-  { const z = zde(c); s.ty = s.r.map((r, k) => { if (!(r >= .1)) return null; const f = (s.n[k] || 0) / r, ca = f >= .7 ? 2 : f > .3 ? 1 : 0; if (s.vg[k] || z == null) return ca;
-      const L = typeof lpnB === 'function' ? lpnB(c, s, ms(k), isoT(c, s, ms(k)), s.tt[k], z, { r, h: s.h[k] }) : null; if (L == null) return ca; const cz = typeP(s.tt[k], s.h[k], z, L), tw = twb(s.tt[k], s.h[k] ?? 90);
+  { const z = zde(c); s.ty = s.r.map((r, k) => { if (!(r >= .1)) return null; const f = (s.n[k] || 0) / r, ca = f >= .7 ? 2 : f > .3 ? 1 : 0; const inc = k === s.phI; if (s.vg[k] || (z == null && !inc)) return ca;
+      const L = typeof lpnB === 'function' ? lpnB(c, s, ms(k), isoT(c, s, ms(k)), s.tt[k], z, { r, h: s.h[k] }) : null; if (L == null && !inc) return ca; const cz = typeP(s.tt[k], s.h[k], z, L), tw = twb(s.tt[k], s.h[k] ?? 90);
+      if (inc) { s.n[k] = r * [0, .5, 1][cz]; return cz; }   // le radar seul voit tomber : la limite ou le thermomètre mouillé décide
       // garde-fou de typeP aussi contre la part d'AROME (audit de cohérence du 18/12, validé par Raph : Plateau-des-Petites-Roches, samedi 19 à 16 h,
       // « mêlée » à 7 °C sous une limite de 1 900 m, parce qu'AROME voyait 30 % de neige à 18 h) : thermomètre mouillé >= 2,5 °C, pluie (la bande dit
       // alors pluie aussi). Avant, ces deux indices d'accord perdaient contre la part d'AROME seule (« mêlée »). Côté neige, rien de changé (essayé :
@@ -2342,7 +2354,7 @@ const bandeF = (B, iso, tl, z, o) => { const u = basI(B.hi, iso, tl, z, o) - B.h
 // Elles passent après le plancher, l'air froid au sol et le plafond : en isothermie (iso 0 à 1 650 m, les modèles à 100 % de neige vers 800 m), la
 // limite descend sous le plancher iso 0 − 500 m. o : { lb, lh } (null : pas de borne).
 const bornP = (v, o) => v == null || !o ? v : Math.min(Math.max(v, o.lb ?? -Infinity), o.lh ?? Infinity);
-const lpn = (c, S, k0) => { if (!((S.r[k0] || 0) >= .1)) return null;  // seulement quand il tombe quelque chose maintenant
+const lpn = (c, S, k0) => { if (!((S.r[k0] || 0) >= .1) || (S.vg && S.vg[k0])) return null;  // seulement quand il tombe quelque chose maintenant
   if (piLim(c, ms(k0)) == null && !LPN) return lpnMG(c, S, k0); const z = zde(c), z30 = lpnK(c, S, ms(k0), S.tt[k0], z, isoT(c, S, ms(k0)), { r: S.r[k0], h: S.h[k0] });   // (nom ancien : c'est l'altitude de la neige à 70 %, voir typeP)
   if (z == null || z30 == null || Math.abs(z30 - z) > 1000) return null; const m = `${NBm(z30)}${NB}m`;   // on n'affiche que l'altitude où il tombe surtout de la neige (70 %, voir typeP)
   return z >= z30 ? (z30 <= 100 ? 'Neige jusqu’en plaine' : `Neige jusqu’à ${m}`) : `Neige dès ${m}`; };
@@ -2417,6 +2429,12 @@ const neObsPt = (la, lo, z) => { if (!OBS || !OBS.s || z == null) return null; c
   for (const q of S) if (!q.ne && q.tw > .7 && q.d < 12) L = Math.max(L, q.z + Math.min(600, Math.max(50, (q.tw - .7) * 150)) - Math.max(0, q.d - 4) * 300);   // plancher : stations en pluie ou « entre deux » (Saint-Pancrasse, 20/12)
   const Wr = P.filter(q => q.z >= L - 50).reduce((a, q) => a + g(q.d), 0), k = Math.min(1, Math.max(0, (Ws / Math.max(Ws + Wr, 1e-9) - .4) / .2)) * Math.min(1, Ws / .2);
   if (k < .5) return null; return { L, part: k * Math.min(1, Math.max(0, (z - L) / 100 + .5)) }; };
+/* pas d'air doux en altitude (1/1/2027) : toutes les stations du secteur (moins de 20 km) situées 150 à 1 500 m plus haut que le lieu sont à -0,5 °C ou moins, dont une au moins
+   300 m plus haut. Une pluie verglaçante demande une couche douce au-dessus : ici ce qui tombe est de la neige */
+const sansDoux = (la, lo, z) => { if (!OBS || !OBS.s || z == null) return false; const t0 = Date.parse(OBS.t); let h = 0;
+  for (const x of OBS.s) { if (!x || x[1] == null || x[3] == null || x[4] == null || !x[5]) continue; const d = x[3] - z; if (d < 150 || d > 1500 || dkm(la, lo, x[1], x[2]) >= 20) continue;
+    const ag = t0 - Date.parse(x[5]); if (!(ag > -6e5 && ag < 6e6)) continue; if (x[4] > -.5) return false; h = Math.max(h, d); }
+  return h >= 300; };
 // commune la plus proche (pop mini, distance maxi en km) ; CI doit être chargé
 const proche = (la, lo, pm = 0, dmax = 30, f, L = CI) => { let b = null, bd = dmax; for (const x of L || []) { if (x.k !== 'c' || x.h || (x.pop || 0) < pm || (f && !f(x))) continue; const d = dkm(la, lo, x.la, x.lo); if (d < bd) { bd = d; b = x; } } return b; };
 /* altitude des grandes villes (V) : mêmes valeurs que communes.json, connues d'emblée. Sans elles, tant que communes.json (1,8 Mo) n'était pas arrivé, le premier calcul
@@ -4160,7 +4178,9 @@ const repPluie = (S, c, k0) => { const Q = episodes(S, c, k0); if (Q.abs) return
   if (Q.cours || Q.dans) { const q = Q.cours || Q.dans, sf = q.fin == null, eR = (Q.E || []).find(x => x.e > k0 && x.a <= k0 + (Q.dans ? Math.ceil((Q.dans.at - ms(k0)) / 36e5) : 0));
     // pas de fin en vue : ce qui tombe d'ici 24 h ; averse que seul le radar voit : la quantité du radar
     const mR = sf ? S.r.slice(k0, k0 + 24).reduce((a, b) => a + (b || 0), 0) : Math.max(eR ? S.r.slice(Math.max(k0, eR.a), eR.e).reduce((a, b) => a + (b || 0), 0) : 0, Q.dans ? Q.dans.mm || 0 : 0);
-    if (mR > 0) return { m: EPTY[q.ty], v: `${cu(Math.max(.2, mR))}${NB}mm${q.ty ? ' d’eau' : ''}`, s: sf ? 'Dans les 24 h' : Q.cours || Q.dans && vientPlu(S, c, k0) ? 'Encore attendus' : 'Attendus', rad: Q.rad, a: k0 }; }
+    // pas de fin en vue : la sorte de tout ce qui tombe d'ici 24 h, pas celle du moment (1/1/2027 : il neige à 9 h, 54 mm attendus surtout en pluie : « Neige, 54 mm d'eau » était faux)
+    const nS = sf ? S.r.slice(k0, k0 + 24).reduce((a, b, j) => a + (b || 0) * [0, .5, 1][typH(S, k0 + j)], 0) / (mR || 1) : null, tyS = nS == null ? q.ty : nS >= .7 ? 2 : nS > .2 ? 1 : 0;
+    if (mR > 0) return { m: EPTY[tyS], v: `${cu(Math.max(.2, mR))}${NB}mm${tyS ? ' d’eau' : ''}`, s: sf ? 'Dans les 24 h' : Q.cours || Q.dans && vientPlu(S, c, k0) ? 'Encore attendus' : 'Attendus', rad: Q.rad, a: k0 }; }
   if (Q.cours) { const f = Q.cours.fin; return { m: 'Accalmie', v: f == null ? 'Pas en vue' : jr(0, f) + (Math.abs(f - ms(Math.round((f - ms(0)) / 36e5))) < 6e4 ? hTxt(Math.round((f - ms(0)) / 36e5)) : hmn(f)), s: it(Q.cours.ty, Q.cours.it), rad: Q.rad, a: k0 }; }
   if (Q.dans) return { m: EPTY[Q.dans.ty], v: `Dans ${Math.max(5, Math.round((Q.dans.at - Date.now()) / 3e5) * 5)}${NB}min`, s: it(Q.dans.ty, Q.dans.it), rad: true, a: k0 };
   const x = Q.L[0]; if (x) return { m: EPTY[x.ty], v: x.sur ? jr(x.a) + hTxt(x.a) : MAJ(momE(x.a, x.e, k0).replace(/^(en|dans l’|par moments jusqu’à )/, '').trim()), s: x.sur ? it(x.ty, MOTP[intP(x.mx)]) : x.ty === 2 ? 'Flocons possibles' : 'Averses possibles', a: x.a, e: x.e };
