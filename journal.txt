@@ -1,0 +1,313 @@
+01-01 10:59:48.013 I/EmbelliePub( 3776): ===== A. sans réglage
+01-01 10:59:49.570 E/ActivityManager(  546): ANR in com.google.android.apps.nexuslauncher (com.google.android.apps.nexuslauncher/.NexusLauncherActivity)
+01-01 10:59:49.689 D/ActivityManager(  546): Completed ANR of com.google.android.apps.nexuslauncher in 7334ms, latency 27ms
+01-01 10:59:51.478 I/Ads     ( 1575): Parental control value is stale. Refreshing.
+01-01 10:59:51.486 W/Ads     ( 1575): Play store is not installed or the service for parental controls is not available.
+01-01 10:59:51.487 I/Ads     ( 1575): Initialized AdMob in container 23.18.18 (190800-535401451)
+01-01 10:59:53.374 D/Capacitor( 3823): Starting BridgeActivity
+01-01 10:59:53.408 D/Capacitor( 3823): Registering plugin instance: CapacitorCookies
+01-01 10:59:53.413 D/Capacitor( 3823): Registering plugin instance: WebView
+01-01 10:59:53.414 D/Capacitor( 3823): Registering plugin instance: CapacitorHttp
+01-01 10:59:53.419 D/Capacitor( 3823): Registering plugin instance: SystemBars
+01-01 10:59:53.426 D/Capacitor( 3823): Registering plugin instance: Embellie
+01-01 10:59:53.438 D/Capacitor( 3823): Registering plugin instance: AdMob
+01-01 10:59:53.479 D/Capacitor( 3823): Registering plugin instance: InAppReview
+01-01 10:59:53.485 D/Capacitor( 3823): Registering plugin instance: App
+01-01 10:59:53.492 D/Capacitor( 3823): Registering plugin instance: Browser
+01-01 10:59:53.512 D/Capacitor( 3823): Registering plugin instance: Geolocation
+01-01 10:59:53.704 D/Capacitor( 3823): Registering plugin instance: Keyboard
+01-01 10:59:53.706 D/Capacitor( 3823): Registering plugin instance: PushNotifications
+01-01 10:59:53.711 D/Capacitor( 3823): Registering plugin instance: Share
+01-01 10:59:53.750 D/Capacitor( 3823): Registering plugin instance: SplashScreen
+01-01 10:59:53.755 D/Capacitor( 3823): Registering plugin instance: StatusBar
+01-01 10:59:53.763 D/Capacitor( 3823): Registering plugin instance: Purchases
+01-01 10:59:53.857 W/Capacitor( 3823): Unable to read file at path public/plugins
+01-01 10:59:53.866 D/Capacitor( 3823): Loading app at https://localhost
+01-01 10:59:53.908 D/EmbelliePub( 3823): pas de pub : le site ne l'a pas permise (4777 ms)
+01-01 10:59:53.922 D/Capacitor( 3823): App started
+01-01 10:59:53.949 D/Capacitor( 3823): App resumed
+01-01 10:59:53.976 D/Capacitor( 3823): Handling local request: https://localhost/
+01-01 10:59:54.025 D/Capacitor( 3823): App paused
+01-01 10:59:54.031 D/Capacitor( 3823): App stopped
+01-01 10:59:54.031 D/Capacitor( 3823): Saving instance state!
+01-01 10:59:54.070 D/Capacitor( 3823): App destroyed
+01-01 10:59:54.282 D/Capacitor( 3823): Starting BridgeActivity
+01-01 10:59:54.301 D/Capacitor( 3823): Registering plugin instance: CapacitorCookies
+01-01 10:59:54.304 D/Capacitor( 3823): Registering plugin instance: WebView
+01-01 10:59:54.306 D/Capacitor( 3823): Registering plugin instance: CapacitorHttp
+01-01 10:59:54.314 D/Capacitor( 3823): Registering plugin instance: SystemBars
+01-01 10:59:54.320 D/Capacitor( 3823): Registering plugin instance: Embellie
+01-01 10:59:54.369 D/Capacitor( 3823): Registering plugin instance: AdMob
+01-01 10:59:54.378 D/Capacitor( 3823): Registering plugin instance: InAppReview
+01-01 10:59:54.380 D/Capacitor( 3823): Registering plugin instance: App
+01-01 10:59:54.383 D/Capacitor( 3823): Registering plugin instance: Browser
+01-01 10:59:54.386 D/Capacitor( 3823): Registering plugin instance: Geolocation
+01-01 10:59:54.402 D/Capacitor( 3823): Registering plugin instance: Keyboard
+01-01 10:59:54.404 D/Capacitor( 3823): Registering plugin instance: PushNotifications
+01-01 10:59:54.408 D/Capacitor( 3823): Registering plugin instance: Share
+01-01 10:59:54.413 D/Capacitor( 3823): Registering plugin instance: SplashScreen
+01-01 10:59:54.416 D/Capacitor( 3823): Registering plugin instance: StatusBar
+01-01 10:59:54.430 D/Capacitor( 3823): Registering plugin instance: Purchases
+01-01 10:59:54.608 W/Capacitor( 3823): Unable to read file at path public/plugins
+01-01 10:59:54.612 D/Capacitor( 3823): Loading app at https://localhost
+01-01 10:59:54.628 D/EmbelliePub( 3823): pas de pub : écran recréé (0 ms)
+01-01 10:59:54.629 D/Capacitor( 3823): Handling local request: https://localhost/
+01-01 10:59:54.632 D/Capacitor( 3823): App started
+01-01 10:59:54.661 D/Capacitor( 3823): App resumed
+01-01 10:59:54.704 D/Capacitor( 3823): Handling local request: https://localhost/favicon.ico
+01-01 10:59:55.066 D/Capacitor( 3823): Handling local request: https://localhost/favicon.ico
+01-01 11:00:00.308 D/Capacitor( 4588): Starting BridgeActivity
+01-01 11:00:00.408 D/Capacitor( 4588): Registering plugin instance: CapacitorCookies
+01-01 11:00:00.413 D/Capacitor( 4588): Registering plugin instance: WebView
+01-01 11:00:00.416 D/Capacitor( 4588): Registering plugin instance: CapacitorHttp
+01-01 11:00:00.420 D/Capacitor( 4588): Registering plugin instance: SystemBars
+01-01 11:00:00.424 D/Capacitor( 4588): Registering plugin instance: Embellie
+01-01 11:00:00.660 D/Capacitor( 4588): Registering plugin instance: AdMob
+01-01 11:00:00.714 D/Capacitor( 4588): Registering plugin instance: InAppReview
+01-01 11:00:00.716 D/Capacitor( 4588): Registering plugin instance: App
+01-01 11:00:00.722 D/Capacitor( 4588): Registering plugin instance: Browser
+01-01 11:00:00.725 D/Capacitor( 4588): Registering plugin instance: Geolocation
+01-01 11:00:00.757 D/Capacitor( 4588): Registering plugin instance: Keyboard
+01-01 11:00:00.762 D/Capacitor( 4588): Registering plugin instance: PushNotifications
+01-01 11:00:00.769 D/Capacitor( 4588): Registering plugin instance: Share
+01-01 11:00:00.773 D/Capacitor( 4588): Registering plugin instance: SplashScreen
+01-01 11:00:00.782 D/Capacitor( 4588): Registering plugin instance: StatusBar
+01-01 11:00:00.791 D/Capacitor( 4588): Registering plugin instance: Purchases
+01-01 11:00:00.946 W/Capacitor( 4588): Unable to read file at path public/plugins
+01-01 11:00:00.952 D/Capacitor( 4588): Loading app at https://localhost
+01-01 11:00:01.062 D/EmbelliePub( 4588): pas de pub : pas d'accord publicitaire connu (3100 ms)
+01-01 11:00:01.071 I/UserMessagingPlatform( 4588): Use new ConsentDebugSettings.Builder().addTestDeviceHashedId("B3EEABB8EE11C2BE770B684D95219ECB") to set this as a debug device.
+01-01 11:00:01.095 D/Capacitor( 4588): App started
+01-01 11:00:01.103 D/Capacitor( 4588): App resumed
+01-01 11:00:01.158 D/Capacitor( 4588): Handling local request: https://localhost/
+01-01 11:00:01.911 D/UserMessagingPlatform( 4588): Action[clear]: {"keys":["UMP_eids"]}
+01-01 11:00:01.920 D/UserMessagingPlatform( 4588): Action[write]: {"UMP_consentModeValues":"4444","IABTCF_CmpSdkID":300,"IABTCF_gdprApplies":0}
+01-01 11:00:01.920 D/UserMessagingPlatform( 4588): Writing to storage: [UMP_consentModeValues] 4444
+01-01 11:00:01.921 D/UserMessagingPlatform( 4588): Writing to storage: [IABTCF_CmpSdkID] 300
+01-01 11:00:01.921 D/UserMessagingPlatform( 4588): Writing to storage: [IABTCF_gdprApplies] 0
+01-01 11:00:01.932 D/UserMessagingPlatform( 4588): Action[write]: {"UMP_cdd":"ChQtMTY3NzkyOTgzODkzNzYxNjU0MhIMCLGO3tkGEPDjscID"}
+01-01 11:00:01.932 D/UserMessagingPlatform( 4588): Writing to storage: [UMP_cdd] ChQtMTY3NzkyOTgzODkzNzYxNjU0MhIMCLGO3tkGEPDjscID
+01-01 11:00:02.058 D/Capacitor( 4588): Handling local request: https://localhost/favicon.ico
+01-01 11:00:05.361 I/Ads     ( 1575): Initialized AdMob in container 23.18.18 (190800-535401451)
+01-01 11:00:27.897 D/Capacitor( 5614): Starting BridgeActivity
+01-01 11:00:27.941 D/Capacitor( 5614): Registering plugin instance: CapacitorCookies
+01-01 11:00:27.949 D/Capacitor( 5614): Registering plugin instance: WebView
+01-01 11:00:27.953 D/Capacitor( 5614): Registering plugin instance: CapacitorHttp
+01-01 11:00:27.957 D/Capacitor( 5614): Registering plugin instance: SystemBars
+01-01 11:00:27.960 D/Capacitor( 5614): Registering plugin instance: Embellie
+01-01 11:00:28.008 D/Capacitor( 5614): Registering plugin instance: AdMob
+01-01 11:00:28.039 D/Capacitor( 5614): Registering plugin instance: InAppReview
+01-01 11:00:28.042 D/Capacitor( 5614): Registering plugin instance: App
+01-01 11:00:28.048 D/Capacitor( 5614): Registering plugin instance: Browser
+01-01 11:00:28.052 D/Capacitor( 5614): Registering plugin instance: Geolocation
+01-01 11:00:28.140 D/Capacitor( 5614): Registering plugin instance: Keyboard
+01-01 11:00:28.143 D/Capacitor( 5614): Registering plugin instance: PushNotifications
+01-01 11:00:28.149 D/Capacitor( 5614): Registering plugin instance: Share
+01-01 11:00:28.160 D/Capacitor( 5614): Registering plugin instance: SplashScreen
+01-01 11:00:28.166 D/Capacitor( 5614): Registering plugin instance: StatusBar
+01-01 11:00:28.201 D/Capacitor( 5614): Registering plugin instance: Purchases
+01-01 11:00:28.371 W/Capacitor( 5614): Unable to read file at path public/plugins
+01-01 11:00:28.387 D/Capacitor( 5614): Loading app at https://localhost
+01-01 11:00:28.484 D/EmbelliePub( 5614): demandée, logo gardé 3500 ms au plus (2495 ms)
+01-01 11:00:28.509 I/UserMessagingPlatform( 5614): Use new ConsentDebugSettings.Builder().addTestDeviceHashedId("B3EEABB8EE11C2BE770B684D95219ECB") to set this as a debug device.
+01-01 11:00:28.533 D/EmbelliePub( 5614): logo posé (2544 ms)
+01-01 11:00:28.541 D/Capacitor( 5614): App started
+01-01 11:00:28.551 D/Capacitor( 5614): App resumed
+01-01 11:00:28.648 D/Capacitor( 5614): Handling local request: https://localhost/
+01-01 11:00:29.202 D/Capacitor( 5614): Handling local request: https://localhost/favicon.ico
+01-01 11:00:29.455 D/UserMessagingPlatform( 5614): Action[clear]: {"keys":["UMP_eids"]}
+01-01 11:00:29.456 D/UserMessagingPlatform( 5614): Action[write]: {"UMP_consentModeValues":"4444","IABTCF_CmpSdkID":300,"IABTCF_gdprApplies":0}
+01-01 11:00:29.456 D/UserMessagingPlatform( 5614): Writing to storage: [UMP_consentModeValues] 4444
+01-01 11:00:29.456 D/UserMessagingPlatform( 5614): Writing to storage: [IABTCF_CmpSdkID] 300
+01-01 11:00:29.457 D/UserMessagingPlatform( 5614): Writing to storage: [IABTCF_gdprApplies] 0
+01-01 11:00:29.491 D/EmbelliePub( 5614): logo retiré (3503 ms)
+01-01 11:00:29.491 D/EmbelliePub( 5614): trop_lente (3503 ms)
+01-01 11:00:30.658 I/Ads     ( 5614): JS: The jsLoaded GMSG has been sent (https://googleads.g.doubleclick.net/mads/static/sdk/native/sdk-core-v40.html:1123)
+01-01 11:00:40.407 I/EmbelliePub( 6295): ===== D. relancement, même réglage
+01-01 11:00:42.037 D/Capacitor( 6306): Starting BridgeActivity
+01-01 11:00:42.061 D/Capacitor( 6306): Registering plugin instance: CapacitorCookies
+01-01 11:00:42.066 D/Capacitor( 6306): Registering plugin instance: WebView
+01-01 11:00:42.069 D/Capacitor( 6306): Registering plugin instance: CapacitorHttp
+01-01 11:00:42.072 D/Capacitor( 6306): Registering plugin instance: SystemBars
+01-01 11:00:42.076 D/Capacitor( 6306): Registering plugin instance: Embellie
+01-01 11:00:42.086 D/Capacitor( 6306): Registering plugin instance: AdMob
+01-01 11:00:42.108 D/Capacitor( 6306): Registering plugin instance: InAppReview
+01-01 11:00:42.110 D/Capacitor( 6306): Registering plugin instance: App
+01-01 11:00:42.114 D/Capacitor( 6306): Registering plugin instance: Browser
+01-01 11:00:42.117 D/Capacitor( 6306): Registering plugin instance: Geolocation
+01-01 11:00:42.143 D/Capacitor( 6306): Registering plugin instance: Keyboard
+01-01 11:00:42.146 D/Capacitor( 6306): Registering plugin instance: PushNotifications
+01-01 11:00:42.151 D/Capacitor( 6306): Registering plugin instance: Share
+01-01 11:00:42.155 D/Capacitor( 6306): Registering plugin instance: SplashScreen
+01-01 11:00:42.162 D/Capacitor( 6306): Registering plugin instance: StatusBar
+01-01 11:00:42.172 D/Capacitor( 6306): Registering plugin instance: Purchases
+01-01 11:00:42.280 W/Capacitor( 6306): Unable to read file at path public/plugins
+01-01 11:00:42.288 D/Capacitor( 6306): Loading app at https://localhost
+01-01 11:00:42.434 D/EmbelliePub( 6306): demandée, logo gardé 3500 ms au plus (1599 ms)
+01-01 11:00:42.468 I/UserMessagingPlatform( 6306): Use new ConsentDebugSettings.Builder().addTestDeviceHashedId("B3EEABB8EE11C2BE770B684D95219ECB") to set this as a debug device.
+01-01 11:00:42.525 D/EmbelliePub( 6306): logo posé (1691 ms)
+01-01 11:00:42.540 D/Capacitor( 6306): App started
+01-01 11:00:42.555 D/Capacitor( 6306): App resumed
+01-01 11:00:42.579 D/Capacitor( 6306): Handling local request: https://localhost/
+01-01 11:00:43.016 D/Capacitor( 6306): Handling local request: https://localhost/favicon.ico
+01-01 11:00:43.380 I/Ads     ( 6306): This request is sent from a test device.
+01-01 11:00:43.632 D/UserMessagingPlatform( 6306): Action[clear]: {"keys":["UMP_eids"]}
+01-01 11:00:43.641 D/UserMessagingPlatform( 6306): Action[write]: {"UMP_consentModeValues":"4444","IABTCF_CmpSdkID":300,"IABTCF_gdprApplies":0}
+01-01 11:00:43.641 D/UserMessagingPlatform( 6306): Writing to storage: [UMP_consentModeValues] 4444
+01-01 11:00:43.641 D/UserMessagingPlatform( 6306): Writing to storage: [IABTCF_CmpSdkID] 300
+01-01 11:00:43.642 D/UserMessagingPlatform( 6306): Writing to storage: [IABTCF_gdprApplies] 0
+01-01 11:00:44.163 W/Ads     ( 6306): Invoke Firebase method getInstance error.
+01-01 11:00:44.163 W/Ads     ( 6306): The Google Mobile Ads SDK will not integrate with Firebase. Admob/Firebase integration requires the latest Firebase SDK jar, but Firebase SDK is either missing or out of date
+01-01 11:00:44.235 I/Ads     ( 6306): JS: The jsLoaded GMSG has been sent (https://googleads.g.doubleclick.net/mads/static/sdk/native/sdk-core-v40.html:1123)
+01-01 11:00:44.287 W/Ads     ( 6306): Not retrying to fetch app settings
+01-01 11:00:44.307 I/Ads     ( 6002): Parental control value is stale. Refreshing.
+01-01 11:00:44.310 W/Ads     ( 6002): Play store is not installed or the service for parental controls is not available.
+01-01 11:00:44.310 I/Ads     ( 6002): Initialized AdMob in container 23.18.18 (190800-535401451)
+01-01 11:00:44.343 D/EmbelliePub( 6306): logo retiré (3508 ms)
+01-01 11:00:44.343 D/EmbelliePub( 6306): trop_lente (3508 ms)
+01-01 11:00:44.768 I/Ads     ( 6306): JS: The jsLoaded GMSG has been sent (https://googleads.g.doubleclick.net/mads/static/mad/sdk/native/production/sdk-core-v40-impl.js?n=true&lv=sdk_20190107_RC02:1116)
+01-01 11:00:44.795 I/Ads     ( 6306): Received log message: <Google:HTML> You are currently using version 262180000.262180000.0 of the SDK, which is out of date. Please consider updating your SDK to the most recent SDK version to get the latest features and bug fixes. The latest SDK can be installed from https://goo.gle/android-install-instructions. More information about the SDK deprecation schedule is available at https://developers.google.com/admob/android/deprecation.
+01-01 11:00:44.892 I/Ads     ( 6306): SDK version: afma-sdk-a-v262180000.262180000.0
+01-01 11:00:44.893 I/Ads     ( 6306): HTTP timeout: 60000 milliseconds.
+01-01 11:00:49.566 I/Ads     ( 6306): JS: The jsLoaded GMSG has been sent (https://googleads.g.doubleclick.net/mads/static/sdk/native/sdk-core-v40.html:1123)
+01-01 11:00:50.068 D/EmbelliePub( 6306): reçue (9234 ms)
+01-01 11:00:55.303 I/EmbelliePub( 6741): ===== E. ouverture par le widget
+01-01 11:00:56.374 D/Capacitor( 6752): Starting BridgeActivity
+01-01 11:00:56.400 D/Capacitor( 6752): Registering plugin instance: CapacitorCookies
+01-01 11:00:56.405 D/Capacitor( 6752): Registering plugin instance: WebView
+01-01 11:00:56.408 D/Capacitor( 6752): Registering plugin instance: CapacitorHttp
+01-01 11:00:56.411 D/Capacitor( 6752): Registering plugin instance: SystemBars
+01-01 11:00:56.415 D/Capacitor( 6752): Registering plugin instance: Embellie
+01-01 11:00:56.427 D/Capacitor( 6752): Registering plugin instance: AdMob
+01-01 11:00:56.449 D/Capacitor( 6752): Registering plugin instance: InAppReview
+01-01 11:00:56.451 D/Capacitor( 6752): Registering plugin instance: App
+01-01 11:00:56.453 D/Capacitor( 6752): Registering plugin instance: Browser
+01-01 11:00:56.455 D/Capacitor( 6752): Registering plugin instance: Geolocation
+01-01 11:00:56.468 D/Capacitor( 6752): Registering plugin instance: Keyboard
+01-01 11:00:56.470 D/Capacitor( 6752): Registering plugin instance: PushNotifications
+01-01 11:00:56.475 D/Capacitor( 6752): Registering plugin instance: Share
+01-01 11:00:56.478 D/Capacitor( 6752): Registering plugin instance: SplashScreen
+01-01 11:00:56.483 D/Capacitor( 6752): Registering plugin instance: StatusBar
+01-01 11:00:56.491 D/Capacitor( 6752): Registering plugin instance: Purchases
+01-01 11:00:56.589 W/Capacitor( 6752): Unable to read file at path public/plugins
+01-01 11:00:56.595 D/Capacitor( 6752): Loading app at https://localhost
+01-01 11:00:56.609 D/EmbelliePub( 6752): pas de pub : ouverture par le widget ou une notification (904 ms)
+01-01 11:00:56.618 D/Capacitor( 6752): App started
+01-01 11:00:56.628 D/Capacitor( 6752): App resumed
+01-01 11:00:56.670 D/Capacitor( 6752): Handling local request: https://localhost/
+01-01 11:00:56.949 D/Capacitor( 6752): Handling local request: https://localhost/favicon.ico
+01-01 11:01:03.314 I/EmbelliePub( 6898): ===== F. attente très courte (1,5 s)
+01-01 11:01:04.789 D/Capacitor( 6909): Starting BridgeActivity
+01-01 11:01:04.825 D/Capacitor( 6909): Registering plugin instance: CapacitorCookies
+01-01 11:01:04.835 D/Capacitor( 6909): Registering plugin instance: WebView
+01-01 11:01:04.839 D/Capacitor( 6909): Registering plugin instance: CapacitorHttp
+01-01 11:01:04.843 D/Capacitor( 6909): Registering plugin instance: SystemBars
+01-01 11:01:04.850 D/Capacitor( 6909): Registering plugin instance: Embellie
+01-01 11:01:04.871 D/Capacitor( 6909): Registering plugin instance: AdMob
+01-01 11:01:04.897 D/Capacitor( 6909): Registering plugin instance: InAppReview
+01-01 11:01:04.900 D/Capacitor( 6909): Registering plugin instance: App
+01-01 11:01:04.904 D/Capacitor( 6909): Registering plugin instance: Browser
+01-01 11:01:04.910 D/Capacitor( 6909): Registering plugin instance: Geolocation
+01-01 11:01:04.935 D/Capacitor( 6909): Registering plugin instance: Keyboard
+01-01 11:01:04.939 D/Capacitor( 6909): Registering plugin instance: PushNotifications
+01-01 11:01:04.945 D/Capacitor( 6909): Registering plugin instance: Share
+01-01 11:01:04.949 D/Capacitor( 6909): Registering plugin instance: SplashScreen
+01-01 11:01:04.956 D/Capacitor( 6909): Registering plugin instance: StatusBar
+01-01 11:01:04.967 D/Capacitor( 6909): Registering plugin instance: Purchases
+01-01 11:01:05.110 W/Capacitor( 6909): Unable to read file at path public/plugins
+01-01 11:01:05.117 D/Capacitor( 6909): Loading app at https://localhost
+01-01 11:01:05.191 D/EmbelliePub( 6909): demandée, logo gardé 1500 ms au plus (1413 ms)
+01-01 11:01:05.207 I/UserMessagingPlatform( 6909): Use new ConsentDebugSettings.Builder().addTestDeviceHashedId("B3EEABB8EE11C2BE770B684D95219ECB") to set this as a debug device.
+01-01 11:01:05.265 D/EmbelliePub( 6909): logo posé (1487 ms)
+01-01 11:01:05.289 D/Capacitor( 6909): App started
+01-01 11:01:05.328 D/Capacitor( 6909): App resumed
+01-01 11:01:05.408 D/Capacitor( 6909): Handling local request: https://localhost/
+01-01 11:01:05.695 D/Capacitor( 6909): Handling local request: https://localhost/favicon.ico
+01-01 11:01:05.894 D/UserMessagingPlatform( 6909): Action[clear]: {"keys":["UMP_eids"]}
+01-01 11:01:05.896 D/UserMessagingPlatform( 6909): Action[write]: {"UMP_consentModeValues":"4444","IABTCF_CmpSdkID":300,"IABTCF_gdprApplies":0}
+01-01 11:01:05.897 D/UserMessagingPlatform( 6909): Writing to storage: [UMP_consentModeValues] 4444
+01-01 11:01:05.897 D/UserMessagingPlatform( 6909): Writing to storage: [IABTCF_CmpSdkID] 300
+01-01 11:01:05.897 D/UserMessagingPlatform( 6909): Writing to storage: [IABTCF_gdprApplies] 0
+01-01 11:01:05.947 I/Ads     ( 6909): This request is sent from a test device.
+01-01 11:01:06.000 D/EmbelliePub( 6909): logo retiré (2221 ms)
+01-01 11:01:06.000 D/EmbelliePub( 6909): trop_lente (2221 ms)
+01-01 11:01:06.372 I/Ads     ( 6909): JS: The jsLoaded GMSG has been sent (https://googleads.g.doubleclick.net/mads/static/sdk/native/sdk-core-v40.html:1123)
+01-01 11:01:06.717 W/Ads     ( 6909): Invoke Firebase method getInstance error.
+01-01 11:01:06.745 W/Ads     ( 6909): The Google Mobile Ads SDK will not integrate with Firebase. Admob/Firebase integration requires the latest Firebase SDK jar, but Firebase SDK is either missing or out of date
+01-01 11:01:06.814 W/Ads     ( 6909): Not retrying to fetch app settings
+01-01 11:01:07.309 I/Ads     ( 6909): JS: The jsLoaded GMSG has been sent (https://googleads.g.doubleclick.net/mads/static/mad/sdk/native/production/sdk-core-v40-impl.js?n=true&lv=sdk_20190107_RC02:1116)
+01-01 11:01:07.362 I/Ads     ( 6909): Received log message: <Google:HTML> You are currently using version 262180000.262180000.0 of the SDK, which is out of date. Please consider updating your SDK to the most recent SDK version to get the latest features and bug fixes. The latest SDK can be installed from https://goo.gle/android-install-instructions. More information about the SDK deprecation schedule is available at https://developers.google.com/admob/android/deprecation.
+01-01 11:01:07.443 I/Ads     ( 6909): SDK version: afma-sdk-a-v262180000.262180000.0
+01-01 11:01:07.444 I/Ads     ( 6909): HTTP timeout: 60000 milliseconds.
+01-01 11:01:12.582 I/AdservicesStatusTask( 6002): scheduling task by handle intent
+01-01 11:01:15.473 D/Capacitor( 7186): Starting BridgeActivity
+01-01 11:01:15.491 D/Capacitor( 7186): Registering plugin instance: CapacitorCookies
+01-01 11:01:15.494 D/Capacitor( 7186): Registering plugin instance: WebView
+01-01 11:01:15.497 D/Capacitor( 7186): Registering plugin instance: CapacitorHttp
+01-01 11:01:15.500 D/Capacitor( 7186): Registering plugin instance: SystemBars
+01-01 11:01:15.504 D/Capacitor( 7186): Registering plugin instance: Embellie
+01-01 11:01:15.512 D/Capacitor( 7186): Registering plugin instance: AdMob
+01-01 11:01:15.526 D/Capacitor( 7186): Registering plugin instance: InAppReview
+01-01 11:01:15.527 D/Capacitor( 7186): Registering plugin instance: App
+01-01 11:01:15.529 D/Capacitor( 7186): Registering plugin instance: Browser
+01-01 11:01:15.531 D/Capacitor( 7186): Registering plugin instance: Geolocation
+01-01 11:01:15.545 D/Capacitor( 7186): Registering plugin instance: Keyboard
+01-01 11:01:15.547 D/Capacitor( 7186): Registering plugin instance: PushNotifications
+01-01 11:01:15.550 D/Capacitor( 7186): Registering plugin instance: Share
+01-01 11:01:15.552 D/Capacitor( 7186): Registering plugin instance: SplashScreen
+01-01 11:01:15.557 D/Capacitor( 7186): Registering plugin instance: StatusBar
+01-01 11:01:15.565 D/Capacitor( 7186): Registering plugin instance: Purchases
+01-01 11:01:15.622 W/Capacitor( 7186): Unable to read file at path public/plugins
+01-01 11:01:15.626 D/Capacitor( 7186): Loading app at https://localhost
+01-01 11:01:15.673 D/EmbelliePub( 7186): demandée, logo gardé 8000 ms au plus (1260 ms)
+01-01 11:01:15.679 I/UserMessagingPlatform( 7186): Use new ConsentDebugSettings.Builder().addTestDeviceHashedId("B3EEABB8EE11C2BE770B684D95219ECB") to set this as a debug device.
+01-01 11:01:15.720 D/EmbelliePub( 7186): logo posé (1307 ms)
+01-01 11:01:15.728 D/Capacitor( 7186): App started
+01-01 11:01:15.736 D/Capacitor( 7186): App resumed
+01-01 11:01:15.763 D/Capacitor( 7186): Handling local request: https://localhost/
+01-01 11:01:16.005 D/Capacitor( 7186): Handling local request: https://localhost/favicon.ico
+01-01 11:01:16.086 I/Ads     ( 7186): This request is sent from a test device.
+01-01 11:01:16.377 W/Ads     ( 7186): Invoke Firebase method getInstance error.
+01-01 11:01:16.377 W/Ads     ( 7186): The Google Mobile Ads SDK will not integrate with Firebase. Admob/Firebase integration requires the latest Firebase SDK jar, but Firebase SDK is either missing or out of date
+01-01 11:01:16.437 W/Ads     ( 7186): Not retrying to fetch app settings
+01-01 11:01:16.482 D/UserMessagingPlatform( 7186): Action[clear]: {"keys":["UMP_eids"]}
+01-01 11:01:16.483 D/UserMessagingPlatform( 7186): Action[write]: {"UMP_consentModeValues":"4444","IABTCF_CmpSdkID":300,"IABTCF_gdprApplies":0}
+01-01 11:01:16.483 D/UserMessagingPlatform( 7186): Writing to storage: [UMP_consentModeValues] 4444
+01-01 11:01:16.483 D/UserMessagingPlatform( 7186): Writing to storage: [IABTCF_CmpSdkID] 300
+01-01 11:01:16.483 D/UserMessagingPlatform( 7186): Writing to storage: [IABTCF_gdprApplies] 0
+01-01 11:01:16.512 I/Ads     ( 7186): JS: The jsLoaded GMSG has been sent (https://googleads.g.doubleclick.net/mads/static/sdk/native/sdk-core-v40.html:1123)
+01-01 11:01:16.745 I/Ads     ( 7186): JS: The jsLoaded GMSG has been sent (https://googleads.g.doubleclick.net/mads/static/mad/sdk/native/production/sdk-core-v40-impl.js?n=true&lv=sdk_20190107_RC02:1116)
+01-01 11:01:16.761 I/Ads     ( 7186): Received log message: <Google:HTML> You are currently using version 262180000.262180000.0 of the SDK, which is out of date. Please consider updating your SDK to the most recent SDK version to get the latest features and bug fixes. The latest SDK can be installed from https://goo.gle/android-install-instructions. More information about the SDK deprecation schedule is available at https://developers.google.com/admob/android/deprecation.
+01-01 11:01:16.822 I/Ads     ( 7186): SDK version: afma-sdk-a-v262180000.262180000.0
+01-01 11:01:16.823 I/Ads     ( 7186): HTTP timeout: 60000 milliseconds.
+01-01 11:01:21.072 I/Ads     ( 7186): JS: The jsLoaded GMSG has been sent (https://googleads.g.doubleclick.net/mads/static/sdk/native/sdk-core-v40.html:1123)
+01-01 11:01:21.280 D/EmbelliePub( 7186): reçue (6868 ms)
+01-01 11:01:21.284 D/EmbelliePub( 7186): montrée (6872 ms)
+01-01 11:01:21.323 D/Capacitor( 7186): App paused
+01-01 11:01:21.375 D/EmbelliePub( 7186): affichee (6962 ms)
+01-01 11:01:22.044 D/EmbelliePub( 7186): logo retiré (7631 ms)
+01-01 11:01:35.162 I/EmbelliePub( 7467): ===== H. relancement aussitôt après une pub vue : pas de pub
+01-01 11:01:36.006 D/Capacitor( 7473): Starting BridgeActivity
+01-01 11:01:36.021 D/Capacitor( 7473): Registering plugin instance: CapacitorCookies
+01-01 11:01:36.024 D/Capacitor( 7473): Registering plugin instance: WebView
+01-01 11:01:36.025 D/Capacitor( 7473): Registering plugin instance: CapacitorHttp
+01-01 11:01:36.027 D/Capacitor( 7473): Registering plugin instance: SystemBars
+01-01 11:01:36.029 D/Capacitor( 7473): Registering plugin instance: Embellie
+01-01 11:01:36.035 D/Capacitor( 7473): Registering plugin instance: AdMob
+01-01 11:01:36.051 D/Capacitor( 7473): Registering plugin instance: InAppReview
+01-01 11:01:36.053 D/Capacitor( 7473): Registering plugin instance: App
+01-01 11:01:36.055 D/Capacitor( 7473): Registering plugin instance: Browser
+01-01 11:01:36.057 D/Capacitor( 7473): Registering plugin instance: Geolocation
+01-01 11:01:36.072 D/Capacitor( 7473): Registering plugin instance: Keyboard
+01-01 11:01:36.074 D/Capacitor( 7473): Registering plugin instance: PushNotifications
+01-01 11:01:36.077 D/Capacitor( 7473): Registering plugin instance: Share
+01-01 11:01:36.079 D/Capacitor( 7473): Registering plugin instance: SplashScreen
+01-01 11:01:36.083 D/Capacitor( 7473): Registering plugin instance: StatusBar
+01-01 11:01:36.089 D/Capacitor( 7473): Registering plugin instance: Purchases
+01-01 11:01:36.138 W/Capacitor( 7473): Unable to read file at path public/plugins
+01-01 11:01:36.142 D/Capacitor( 7473): Loading app at https://localhost
+01-01 11:01:36.160 D/EmbelliePub( 7473): pas de pub : une pub vient d'être vue (692 ms)
+01-01 11:01:36.167 D/Capacitor( 7473): App started
+01-01 11:01:36.173 D/Capacitor( 7473): App resumed
+01-01 11:01:36.186 D/Capacitor( 7473): Handling local request: https://localhost/
+01-01 11:01:36.396 D/Capacitor( 7473): Handling local request: https://localhost/favicon.ico
