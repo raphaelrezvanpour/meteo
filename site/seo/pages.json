@@ -7,7 +7,7 @@
   "locale": "fr_FR",
   "longueur_max_titre": 60,
   "regle_titres": "Pour un modèle qui a « titres_repli », prendre « titre » s'il fait au plus longueur_max_titre caractères une fois rempli, sinon le premier de « titres_repli » qui tient. Même règle pour « description » / « description_repli » avec 160 caractères. Champs vides ({altitude} absent) : utiliser les variantes « _sans_altitude ».",
-  "maj": "2026-12-30",
+  "maj": "2027-01-01",
   "note_maj": "Date (AAAA-MM-JJ) de la dernière modification réelle des textes de ce fichier : à changer avec les textes. Le serveur s'en sert pour les <lastmod> des plans du site (jamais l'heure de la prévision)."
  },
  "pages": {
@@ -69,6 +69,14 @@
    "h1": "Montagne et ski : où est la neige ?",
    "intro": "Cette page est faite pour choisir où skier. La carte des massifs français montre l’épaisseur de neige estimée par les modèles sur le relief, et chaque station avec ses hauteurs de neige et ses pistes ouvertes, telles que les stations les déclarent (relevées par skiradar.fr). Tu y vois où il reste le plus de neige, où il va en tomber, où la pluie se change en neige, et où trouver le soleil quand une mer de nuages couvre les vallées. Le risque d’avalanche vient des bulletins de Météo-France, massif par massif : lis toujours le bulletin officiel avant une sortie hors piste. Une quarantaine de stations ont leur propre page, avec la météo en haut, au milieu et en bas des pistes. Quand une station n’a rien publié récemment, la page le dit au lieu d’inventer.",
    "image": "/og/montagne.png"
+  },
+  "explorer": {
+   "chemin": "/explorer",
+   "titre": "Explorer : cyclones, mer, neige, ciel | Embellie",
+   "description": "Tous les suivis d’Embellie : cyclones, séismes, feux, volcans, crues, vagues, marées, neige, banquise, aurores, pollens, sable du Sahara et climat.",
+   "h1": "Explorer",
+   "intro": "Cette page réunit les suivis d’Embellie. Phénomènes naturels : cyclones, séismes, feux de forêt, éruptions volcaniques, crues et rivières. Mer et littoral : vagues, houle et marées. Neige et glace : enneigement et banquise. Ciel et atmosphère : aurores boréales, ciel de nuit, pollens et sable du Sahara. Climat : température de la planète et des océans. On y trouve aussi les outils météo et des articles pour comprendre la météo.",
+   "image": "/og/accueil.png"
   },
   "tempete": {
    "chemin": "/tempete",
