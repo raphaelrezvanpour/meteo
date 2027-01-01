@@ -66,7 +66,7 @@ jobs:
           python outils/obs_frais.py
         env:
           METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
-      # stations officielles des pays voisins (outils/obs_voisins.py, sans clé) : Suisse (MétéoSuisse), Belgique (IRM), Luxembourg (MeteoLux, aéroport de Findel),
+      # stations Infoclimat (France, clé INFOCLIMAT_CLE) et stations officielles des pays voisins (outils/obs_voisins.py, sans clé) : Suisse (MétéoSuisse), Belgique (IRM), Luxembourg (MeteoLux, aéroport de Findel),
       # ajoutées en fin de radar/obs.json (clé « voisins ») ; séries du jour gardées dans radar/obs_voisins_etat.json.gz, diagnostic dans radar/obs_voisins_diag.json.
       # Jamais bloquant : en cas de souci, les stations Météo-France restent seules.
       - name: Relevés des stations voisines (Suisse, Belgique, Luxembourg)
@@ -75,6 +75,7 @@ jobs:
         run: '[ -f outils/obs_voisins.py ] && python outils/obs_voisins.py || echo "stations voisines : script absent de la branche essai"'
         env:
           RADAR_DIR: radar
+          INFOCLIMAT_CLE: ${{ secrets.INFOCLIMAT_CLE }}   # réseau Infoclimat (température, humidité), par le relais releves.embelliemeteo.com ; sans clé : ces stations manquent, le reste ne change pas
       # cartes « Observé » d'En direct (outils/obs_carte.py) : étiquettes des stations, mini, maxi, vent, rafales et pluie depuis minuit, aplats, fiche station ;
       # relevés horaires des dernières heures : obs/dernieres.json.gz de la branche historique (lu sans télécharger le reste de la branche) ; sorties dans radar/
       - name: Cartes des stations (mode Observé)
