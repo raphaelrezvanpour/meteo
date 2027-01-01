@@ -1,0 +1,20 @@
+[   0.3 s] Kp 1 min : tranche commencée, on garde 2.67 (fin de la tranche précédente) au lieu de 2.33
+[   0.3 s] Kp : maintenant 2.67 | observés 57 | prévus 17
+[   0.4 s] plasma : https://services.swpc.noaa.gov/products/solar-wind/plasma-1-day.json : HTTP 404
+[   0.4 s] mag : https://services.swpc.noaa.gov/products/solar-wind/mag-1-day.json : HTTP 404
+[   0.6 s] vent solaire : 579.0 km/s, Bz 0.8
+[   0.7 s] éruptions M/X sur 7 jours : 0
+[  18.7 s] CME : https://kauai.ccmc.gsfc.nasa.gov/DONKI/WS/get/CME?startDate=2026-12-25&endDate=2027-01-01 : ConnectionError(MaxRetryError('HTTPSConnectionPool(host=\'kauai.ccmc
+[  19.7 s] CME sur 7 jours : 33 | vers la Terre : 3
+[  21.7 s]   carte nord.webp 760×760 34 Ko
+[  24.8 s]   carte nord_hd.webp 2800×2800 166 Ko
+[  25.0 s]   carte nord_2027010105.webp 760×760 28 Ko
+[  25.2 s]   carte sud.webp 760×760 17 Ko
+[  28.3 s]   carte sud_hd.webp 2800×2800 82 Ko
+[  28.5 s]   carte sud_2027010105.webp 760×760 14 Ko
+[  28.5 s] bord de l’ovale au-dessus de l’Europe : 64.0
+[  28.7 s] ce soir : [('nord', 'nulle', 99.0), ('bretagne', 'nulle', 100.0), ('centre', 'nulle', 89.0), ('sud', 'nulle', 58.0)]
+[  28.7 s] historique Kp : cache du 2026-12-31T11:22Z
+[  28.7 s] historique : 0 jours de tempête en 2027 | rang 12
+[  28.8 s] une : Tempête magnétique faible attendue vendredi 1er janvier | Kp 24 h 5.0 | Amérique Montréal | Europe None
+[  28.8 s] jour.json écrit : « Tempête magnétique faible attendue vendredi 1er janvier » ; dossier 636 Ko ; sources : {'kp': 'ok', 'kp_1min': 'ok', 'vent_solaire': 'ok', 'echelles': 'ok', 'alertes': 'ok', 'eruptions': 'ok', 'cme': 'ok', 'ovation': 'ok', 'nuages': 'ok', 'historique_kp': 'ok', 'cycle_solaire': 'ok'}
