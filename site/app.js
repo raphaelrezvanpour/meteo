@@ -1320,10 +1320,10 @@ function useFilm(t, setT) { const [on, set] = useState(false); TM.t = on ? TM.t 
 // la carte se lance toute seule : en Observé les 2 dernières heures, en Prévision toute la prévision (accélérée après 24 h, ACC) ; LA_BOUCLES passages, puis elle se pose sur maintenant.
 // Jamais si le téléphone demande de réduire les animations ou d'économiser les données, ni en rendu logiciel (sauf ?lecture=1, pour les essais) ;
 // dès qu'on touche le bouton lecture/pause ou le curseur du temps, on garde la main et elle ne repart plus d'elle-même (choix de Raph)
-const LA_BOUCLES = 3, LA_FORCE = /[?&]lecture=1(&|$)/.test(location.search), LA_U = { user: false }, finLA = () => { TM.auto = false; TM.lo = TM.hi = null; TM.fini = null; MOTEUR.boucleRadar(null); };
+const RPAUSE = 45e3, LA_BOUCLES = 3, LA_FORCE = /[?&]lecture=1(&|$)/.test(location.search), LA_U = { user: false }, finLA = () => { TM.auto = false; TM.lo = TM.hi = null; TM.fini = null; MOTEUR.boucleRadar(null); };
 const laPret = x => RM.on && RM.k === 'radar' ? MOTEUR.radarPret(ms(x)) : RM.on ? 2 : Math.min(piPret(x), MOTEUR.prevPret(RM.L, OFF + x));
 const Lecteur = ({ t, setT, au, stopAu, plein, la, mode, act }) => { const [on, setOn] = useFilm(t, setT), [v, setV] = useState(TM.v), ck = clock(t), pasC = RM.on ? .0125 : .05, bout = x => x > TMAX() - pasC ? TMAX() : x < TMIN() + pasC ? TMIN() : x;
-  const main = () => { LA_U.user = true; if (TM.auto) finLA(); };   // geste sur le lecteur : la lecture automatique s'efface pour de bon
+  const main = () => { LA_U.user = true; LA_U.q = Date.now(); if (TM.auto) finLA(); };   // geste sur le lecteur : la lecture automatique s'efface pour de bon
   useEffect(() => { LA_U.user = false; return () => finLA(); }, []);   // à chaque ouverture de la page Carte, la lecture automatique a de nouveau sa chance
   useEffect(() => { if (!la || LA_U.user) return; if (TM.auto) { finLA(); setOn(false); }
     if (matchMedia('(prefers-reduced-motion: reduce)').matches || (navigator.connection && navigator.connection.saveData) || (CARTE_LENTE.v && !LA_FORCE)) return;
@@ -1666,13 +1666,14 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
   if (vSt) { const V = MOTEUR.obv; V.k = op === 't' || op === 'tn' || op === 'tx' ? op : op === 'v' ? 'v' : ''; V.ap = apl && OBK[op][5] ? 1 : 0; V.h = -1; }
   useEffect(() => { if (rad && !obs && !(rad === 'st' && stOk) && !(rok && rok[1] === 'ch')) { setRad(false); setT(TNOW()); } }, [L]);   // (passage radar ↔ stations en cours : la couche change avant la fin du chargement)
   useEffect(() => () => { RM.on = false; RM.k = 'radar'; RM.pl = false; }, []); useEffect(() => { if (radOk && !vign) MOTEUR.chargePi().then(p => p && rel(x => x + 1)); }, [radOk]);
-  // radar rechargé en arrière-plan (nouvelle image) : si on regardait la dernière image, on suit la nouvelle
+  // radar rechargé en arrière-plan (nouvelle image) : en pause, la carte va toute seule sur la nouvelle image, même si on était resté sur une plus ancienne (1/1/2027, Raph) ;
+  // seulement si on vient de toucher le curseur ou la pause (moins de RPAUSE), on laisse regarder, puis on y va
   useEffect(() => MOTEUR.surRadar(() => rel(x => x + 1)), []);
   // nuages observés : comme le radar, on suit les nouvelles images satellite sans recharger la page (sat.json vérifié toutes les minutes)
   useEffect(() => { const id = setInterval(() => { if (document.visibilityState !== 'visible') return; fetch('d/sat.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => {
     if (!j || !j.t || (SATJ && SATJ.t === j.t && SATJ.t_estime === j.t_estime && SATJ.doute === j.doute && JSON.stringify(SATJ.nuages) === JSON.stringify(j.nuages))) return; SATJ = j; satCharge(j);
     if (nobsOk()) MOTEUR.chargeNuagesObs(SATJ.nuages, SATJ.nuages_fl).then(() => rel(x => x + 1)); else rel(x => x + 1); }).catch(() => {}); }, 6e4); return () => clearInterval(id); }, []);
-  const rg = (MOTEUR.radar() || {}).g, rgR = useRef({ g: rg, fin: 0 }); useEffect(() => { const R0 = rgR.current; if (rg !== R0.g) { const auBout = Math.abs(t - R0.fin) < .02; R0.g = rg; if (RM.on && RM.k === 'radar' && auBout && !TM.on) setT(RT(-1)); } R0.fin = RM.on ? RT(-1) : 0; });
+  const rg = (MOTEUR.radar() || {}).g, rgR = useRef({ g: rg, fin: 0 }); useEffect(() => { const R0 = rgR.current; if (rg !== R0.g) { const auBout = Math.abs(t - R0.fin) < .02; R0.g = rg; R0.va = !auBout; if (RM.on && RM.k === 'radar' && auBout && !TM.on) setT(RT(-1)); } if (R0.va && RM.on && RM.k === 'radar') { const reste = (LA_U.q || 0) + RPAUSE - Date.now(); if (TM.on) R0.va = false; else if (reste <= 0) { R0.va = false; setT(RT(-1)); } else { clearTimeout(R0.tm); R0.tm = setTimeout(() => rel(x => x + 1), reste + 50); } } R0.fin = RM.on ? RT(-1) : 0; });
   // chaque demande est numérotée : si on rebascule entre-temps, l'ancien chargement n'écrase plus le choix ; au bout de 40 s ou en cas d'échec, message (nouvel essai au clic)
   // radar d'abord, seul ; les nuages observés et leurs fonds de carte ensuite : attendus 1,2 s au plus (bonne connexion : tout arrive ensemble), sinon ils s'ajoutent derrière
   const radarPuisNuages = id => MOTEUR.chargeRadar().then(r => { if (!r) return r; const lent = MOTEUR.radarLent && MOTEUR.radarLent(), N = new Promise(ok => { const t1 = performance.now(), g = () => (SATJ && (!lent || MOTEUR.radarComplet())) || performance.now() - t1 > (lent ? 6e4 : 8e3) ? ok() : setTimeout(g, 100); g(); }).then(() => MOTEUR.chargeNuagesObs(nobsOk() ? SATJ.nuages : null, nobsOk() ? SATJ.nuages_fl : null)).then(n => { rel(x => x + 1); return n; }), t0 = performance.now();

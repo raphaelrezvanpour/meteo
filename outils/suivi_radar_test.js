@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path'); let ok = 0, ko = 0; const t = (c, m) => { c ? ok++ : ko++; console.log((c ? 'ok   ' : 'ÉCHEC ') + m); };
 const C = fs.readFileSync(path.join(__dirname, '../site/carte.js'), 'utf8');
 const bloc = C.slice(C.indexOf('const plusNeuf ='), C.indexOf('// radar image par image'));
-t(/6e4\); };\s*$/.test(bloc), 'carte.js : intervalle de 60 s');
+t(/setInterval\(voit, 6e4\);/.test(bloc), 'carte.js : intervalle de 60 s');
 // bac à sable : setInterval manuel, fetch simulé
 const H = { lm: 'Fri, 18 Dec 2026 15:30:40 GMT' }; let tick = null, heads = 0, charges = 0, evts = 0, vis = 'visible';
 const sb = { DB: { radarLM: 'Fri, 18 Dec 2026 15:30:40 GMT' }, RAD: {}, VER: '?v=1', document: { get visibilityState() { return vis; } },
