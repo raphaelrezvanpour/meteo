@@ -87,8 +87,8 @@ dependencies {
     /* météo du widget relue toutes les 15 min (WidgetTravail) */
     implementation "androidx.work:work-runtime:2.10.1"
     /* seulement pour compiler : le type ListenableFuture de WorkManager est dans guava, déjà fourni à l'appli par les pubs de Google */
-    compileOnly "com.google.guava:guava:33.3.1-android"
-    androidTestCompileOnly "com.google.guava:guava:33.3.1-android"
+    compileOnly "com.google.guava:guava:31.1-android"
+    androidTestCompileOnly "com.google.guava:guava:31.1-android"
     testImplementation "junit:junit:$junitVersion"
     /* essais sur émulateur (WidgetRenduTest) : mêmes versions de Kotlin partout, sinon des classes en double arrêtent la fabrication des essais */
     androidTestImplementation platform("org.jetbrains.kotlin:kotlin-bom:2.2.20")
