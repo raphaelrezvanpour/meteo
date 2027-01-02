@@ -1,0 +1,68 @@
+crues : début 2027-01-02T16:33:52.365162+00:00 
+  sonde be_wal_ts : 200 118454 o en 50.1 s ; application/json;charset=UTF-8 ; https://hydrometrie.wallonie.be/services/KiWIS/KiWIS?request=getTimeseriesValues&format=json&datasource=0&timeseriesgroup_id=7255522&period=PT6H&metadata=true&md_returnfields=station_no%2Cstation_name
+  sonde be_vl_ts : 200 268745 o en 11.1 s ; application/json;charset=UTF-8 ; https://download.waterinfo.be/tsmdownload/KiWIS/KiWIS?request=getTimeseriesValues&format=json&datasource=1&timeseriesgroup_id=192785&period=PT6H&metadata=true&md_returnfields=station_no%2Cstation_name
+  sonde qc_geomet : 200 2514 o en 0.2 s ; application/json ; https://api.weather.gc.ca/collections/hydrometric-realtime/items?f=json&PROV_TERR_STATE_LOC=QC&limit=3
+sondes : ok (61 s)
+départements : ok (61 s)
+  vigicrues : https://www.vigicrues.gouv.fr/services/1/InfoVigiCru.geojson 348 objets ; propriétés : [('gid', 0), ('CdEntCru', 'CO3'), ('TypEntCru', '8'), ('LbEntCru', 'Tavignano aval'), ('AcroEntCru', 'CO3'), ('CdDiEnt_1', 'FRL'), ('DhCEntCru', '2020/09/15 09:00:00.000'), ('DhMEntCru', '2020/09/15 09:00:00.000'), ('StEntCru', 'Validé'), ('CdTCC', 'TCC22'), ('CdEntSup_1', '26'), ('TypEnSup_1', '5')] ; géométrie : MultiLineString
+  vigicrues : premier tronçon en couleur : {'gid': 0, 'CdEntCru': 'CO3', 'TypEntCru': '8', 'LbEntCru': 'Tavignano aval', 'AcroEntCru': 'CO3', 'CdDiEnt_1': 'FRL', 'DhCEntCru': '2020/09/15 09:00:00.000', 'DhMEntCru': '2020/09/15 09:00:00.000', 'StEntCru': 'Validé', 'CdTCC': 'TCC22', 'CdEntSup_1': '26', 'TypEnSup_1': '5', 'CdInt': '1522', 'NivInfViCr': 2}
+vigilance crues : ok (64 s)
+réseau : stations : ok (64 s)
+  échec http://hubeau.eaufrance.fr/api/v2/hydrometrie/observations_tr?grandeur_hydro=Q&date_debut_obs=2027-01-02T02:00:00Z&date_ : HTTPSConnectionPool(host='hubeau.eaufrance.fr', port=443): Read timed out. (read timeout=120)
+  échec http://hubeau.eaufrance.fr/api/v2/hydrometrie/observations_tr?grandeur_hydro=Q&date_debut_obs=2027-01-02T14:00:00Z&date_ : HTTPSConnectionPool(host='hubeau.eaufrance.fr', port=443): Read timed out. (read timeout=120)
+  échec https://hubeau.eaufrance.fr/api/v2/hydrometrie/observations_tr : HTTPSConnectionPool(host='hubeau.eaufrance.fr', port=443): Read timed out. (read timeout=120)
+  observations : 7 fenêtres de 3 h lues sur 14 (0 en échec), 53528 hauteurs, 400000 débits, 55 fenêtres complètes en cache
+réseau : mesures : ok (457 s)
+  seine-paris : h 1.03 m (-0.19 en 24 h), q 272.2 m³/s, habituel 543.3 → moins d’eau que d’habitude
+  marne-gournay : h 1.58 m (0.11 en 24 h), q 69.5 m³/s, habituel 181.3 → moins d’eau que d’habitude
+  oise-compiegne : h 4.12 m (-0.02 en 24 h), q None m³/s, habituel 204.8 → None
+  somme-abbeville : h -0.31 m (-0.03 en 24 h), q 37.4 m³/s, habituel None → None
+  meuse-charleville : h 2.56 m (-0.03 en 24 h), q None m³/s, habituel None → None
+  moselle-metz : h 2.45 m (-0.01 en 24 h), q None m³/s, habituel None → None
+  rhin-strasbourg : h 2.0 m (0.12 en 24 h), q 1130.0 m³/s, habituel 1002.8 → comme d’habitude
+  doubs-besancon : h 3.12 m (0.21 en 24 h), q 185.3 m³/s, habituel 146.4 → comme d’habitude
+  saone-macon : h 2.02 m (0.29 en 24 h), q 431.6 m³/s, habituel 621.6 → moins d’eau que d’habitude
+  rhone-lyon : h 0.6 m (0.04 en 24 h), q None m³/s, habituel 663.7 → None
+  isere-grenoble : h -0.54 m (0.3 en 24 h), q 101.4 m³/s, habituel 141.3 → moins d’eau que d’habitude
+  rhone-beaucaire : h 1.47 m (-0.04 en 24 h), q None m³/s, habituel 2152.4 → None
+  aude-carcassonne : h 0.11 m (-0.01 en 24 h), q 3.8 m³/s, habituel 15.6 → très peu d’eau pour la saison
+  garonne-toulouse : h 0.53 m (0.01 en 24 h), q None m³/s, habituel None → None
+  tarn-albi : h 1.07 m (1.33 en 24 h), q 229.9 m³/s, habituel 102.7 → plus d’eau que d’habitude
+  lot-cahors : h 3.89 m (2.05 en 24 h), q 494.2 m³/s, habituel 203.7 → plus d’eau que d’habitude
+  garonne-marmande : h 2.58 m (2.12 en 24 h), q 763.5 m³/s, habituel 762.9 → comme d’habitude
+  dordogne-bergerac : h 3.48 m (1.59 en 24 h), q 911.1 m³/s, habituel 427.6 → plus d’eau que d’habitude
+  adour-dax : h 0.88 m (1.2 en 24 h), q 112.1 m³/s, habituel 150.4 → moins d’eau que d’habitude
+  rivières : temps écoulé, on s’arrête là
+rivières : ok (699 s)
+  rattachement : 1429 stations sur un tronçon Vigicrues
+rattachement aux tronçons : ok (700 s)
+  vigicrues : 0 fiches de stations lues (0 échecs réseau) ; en cache : 418 stations Vigicrues, 87 stations de prévision, 3225 stations vues
+vigicrues : fiches des stations : ok (700 s)
+  prévisions : exemple O509252002 H {'CdStationHydro': 'O509252002', 'LbStationHydro': 'Onet-le-Château', 'Link': 'services/station.json?CdStationHydro=O509252002', 'GrdSimul': 'H', 'DtProdSimul': '2027-01-02T14:51:36+00:00', 'CommentSimul': '', 'Prevs': [{'DtPrev': '2027-01-02T20:00:00+00:00', 'ResMinPrev': 2.65, 'ResMoyPrev': 2.8, 'ResMaxPrev': 2.95}, {'DtPrev': '2027-01-03T00:00:00+00:00', 'ResMinPrev': 2.6, 'ResMoyPrev': 2.8, 'ResMaxPrev': 3}]}
+  prévisions : temps écoulé
+  prévisions : 136 demandes, 13 stations avec une prévision publiée
+vigicrues : prévisions : ok (790 s)
+  suisse : 232 stations OFEV avec une mesure (0 en danger 2 ou plus) — OFEV (LINDAS)
+suisse : ok (791 s)
+suisse : séries : ok (791 s)
+nappes : ok (867 s)
+  vigieau (data.gouv) : Carte des zones et arrêtés en vigueur - GeoJSON https://regleau.s3.gra.perf.cloud.ovh.net/geojson/zones_arretes_en_vigueur_7317b4f35f89f4e0560f84418d39a5b2327bb88dbda63d5e9a386bc9d432951d.geojson modifié 2027-01-01T01:10:31+00:00
+  vigieau : exemple de zone : {'id': 9664556, 'idSandre': None, 'nom': 'UDI_vigilance', 'code': None, 'type': 'AEP', 'niveauGravite': 'vigilance', 'departement': {'code': '09', 'nom': 'Ariège'}, 'arreteRestriction': {'id': 38662, 'numero': '20261224', 'dateDebut': '2026-12-28', 'dateFin': '2027-01-31', 'dateSignature': '2026-12-24', 'fichier': 'https://regleau.s3.gra.perf.cloud.ovh.net/arrete-restriction/38662/5255e8a6-1447-4893-a58a-dc4203e4428b/20261224_AP_secheresse_DDT-SER-2026-094.pdf'}, 'restrictions': [{'nom': 'Nettoyage des façades, toitures, trottoirs, voiries et autres surfaces imperméabilisées', 'thematique': 'N
+  restrictions : comptes {'zones': 544, 'expirees': 0, 'a_venir': 0, 'sans_date': 0, 'hors_categorie': 6, 'retenues': 538} ; départements, toutes catégories : 26 ; particuliers / eau potable : 26
+restrictions : ok (872 s)
+  tuiles : 117 carrés, 3382 stations
+tuiles : ok (875 s)
+carte vigilance.webp : ok (876 s)
+carte vigilance_hd.webp : ok (877 s)
+carte vigilance_nu.webp : ok (877 s)
+carte vigilance_nu_hd.webp : ok (878 s)
+carte nappes.webp : ok (878 s)
+carte nappes_hd.webp : ok (879 s)
+carte restrictions.webp : ok (879 s)
+carte restrictions_hd.webp : ok (880 s)
+  contrôle 09 : restriction crise, nappe tres_haut {'zones': 6, 'types': {'AEP:vigilance': 1, 'AEP:crise': 1, 'SUP:crise': 1, 'SOU:vigilance': 1, 'SUP:vigilance': 2}, 'fin': '2027-01-31', 'debut': '2026-12-28'}
+  contrôle 49 : restriction crise, nappe haut {'zones': 6, 'types': {'SOU:alerte renforcée': 2, 'SOU:vigilance': 2, 'SOU:alerte': 1, 'SOU:crise': 1}, 'fin': None, 'debut': '2026-12-11'}
+  contrôle 35 : restriction crise, nappe normal {'zones': 16, 'types': {'AEP:crise': 1, 'SUP:crise': 1, 'SOU:alerte': 6, 'SUP:alerte': 6, 'SOU:crise': 1, 'AEP:alerte': 1}, 'fin': '2027-02-15', 'debut': '2026-12-31'}
+  contrôle 75 : restriction aucune, nappe non suivie None
+titre du jour : Vigilance orange crues : Isle amont, Vézère aval et Aveyron aval
+crues : fini en 880 s
