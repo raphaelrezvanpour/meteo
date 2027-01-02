@@ -3,12 +3,13 @@
 const fs = require('fs'), path = require('path'), R = path.join(__dirname, '..', 'site');
 let n = 0, ko = 0; const eq = (a, b, t) => { n++; if (JSON.stringify(a) !== JSON.stringify(b)) { ko++; console.log('KO', t, '\n  attendu', JSON.stringify(b), '\n  obtenu ', JSON.stringify(a)); } }, vrai = (c, t) => eq(!!c, true, t);
 global.window = {}; const C = require(path.join(R, 'pages', 'carte2.js')), z = s => Date.parse(s), M = 6e4, H = 36e5;
-// jauge : radar sur le premier quart, puis 6 h au quart d'heure, puis jusqu'à +36 h
-const qR = z('2027-01-02T10:55Z'), qP = z('2027-01-02T11:00Z'), g = C.jauge(qR, qP, qP + 36 * H);
-eq([g.u(qR - 2 * H), g.u(qR - H), g.u(qR), g.u(qP), g.u(qP + 6 * H), g.fin], [0, 6, 12, 13, 37, 52], 'repères de la jauge'); vrai(g.u(qR) / g.fin > .2 && g.u(qR) / g.fin < .27, 'radar sur un quart environ');
-for (const q of [qR - 2 * H, qR - 35 * M, qR, qP, qP + 15 * M, qP + 5 * H, qP + 7 * H, qP + 36 * H]) eq(Math.abs(g.q(g.u(q)) - q) < M, true, 'aller-retour ' + new Date(q).toISOString());
-let av = -1; for (let q = qR - 2 * H; q <= qP + 36 * H; q += 5 * M) { const u = g.u(q); n++; if (u < av) { ko++; console.log('KO jauge décroissante', new Date(q).toISOString()); break; } av = u; }
-const gc = C.jauge(qR, qP, qP + 4 * H); eq(gc.fin, 29, 'prévision courte : la jauge s’arrête à la dernière échéance'); eq(gc.q(60), qP + 4 * H, 'jamais au-delà de la dernière échéance');
+// une barre par source : 2 h de radar (une unité par image) ; prévision au quart d'heure sur 6 h, puis jusqu'à +36 h
+const qR = z('2027-01-02T10:55Z'), qP = z('2027-01-02T11:00Z'), r = C.jaugeR(qR), g = C.jauge(qP, qP + 36 * H), l = C.lin(qP, qP + 36 * H);
+eq([r.u(qR - 2 * H), r.u(qR - H), r.u(qR - 5 * M), r.u(qR), r.fin], [0, 12, 23, 24, 24], 'repères du radar'); eq([r.u(qP + 5 * H), r.q(99), r.q(-5)], [24, qR, qR - 2 * H], 'le radar ne va jamais dans la prévision');
+eq([g.u(qP), g.u(qP + 6 * H), g.fin], [0, 24, 39], 'repères de la prévision'); eq([g.u(qR - H), g.q(-9), g.q(99)], [0, qP, qP + 36 * H], 'la prévision ne va jamais dans le radar'); eq([l.u(qP), l.fin, l.q(99)], [0, 36, qP + 36 * H], 'autres couches');
+for (const m of [0, 35, 60, 120]) eq(Math.abs(r.q(r.u(qR - m * M)) - qR + m * M) < M, true, 'radar, aller-retour ' + m); for (const q of [qP, qP + 15 * M, qP + 5 * H, qP + 7 * H, qP + 36 * H]) for (const x of [g, l]) eq(Math.abs(x.q(x.u(q)) - q) < M, true, 'prévision, aller-retour ' + new Date(q).toISOString());
+let av = -1; for (let q = qP; q <= qP + 36 * H; q += 5 * M) { const u = g.u(q); n++; if (u < av) { ko++; console.log('KO jauge décroissante', new Date(q).toISOString()); break; } av = u; }
+const gc = C.jauge(qP, qP + 4 * H); eq(gc.fin, 16, 'prévision courte : la jauge s’arrête à la dernière échéance'); eq(gc.q(60), qP + 4 * H, 'jamais au-delà de la dernière échéance');
 // échéances
 const qPi = qP + 3 * H, qF = qP + 36 * H; eq(C.caleP(qP + 22 * M, qP, qPi, qF), qP + 15 * M, 'quart d’heure tant qu’AROME-PI couvre'); eq(C.caleP(qP + 4 * H + 20 * M, qP, qPi, qF), qP + 4 * H, 'heure ronde ensuite'); eq(C.caleP(qF + 9 * H, qP, qPi, qF), qF, 'pas d’extrapolation'); eq(C.caleP(qP - 3 * H, qP, qPi, qF), qP, 'jamais avant maintenant');
 const T = [0, 5, 10, 20].map(m => qR - 20 * M + m * M); eq(C.caleR(qR - 6 * M, T), T[2], 'image radar la plus proche (trou de 10 min)'); eq(C.caleR(qR + 9 * H, T), T[3], 'après la dernière image : la dernière');
