@@ -38,6 +38,8 @@ haut = lambda a: np.maximum(cv2.resize(a.astype('f4'), (W, H), interpolation=cv2
 lit = lambda n: np.asarray(Image.open(os.path.join(IMG, n)).convert('RGB'))
 t0 = time.time(); dit = lambda *a: print(f'[{time.time() - t0:5.0f} s]', *a, flush=True)
 M = mosaique('https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png', lambda a: a[..., 0].astype('f4') * 256 + a[..., 1] + a[..., 2].astype('f4') / 256 - 32768, (), 'f4', 16)
+# altitudes aberrantes (pics isolés de la source) : remplacées par la médiane voisine
+md = cv2.medianBlur(M, 5); ab = np.abs(M - md) > 400; print('altitudes aberrantes :', int(ab.sum()), 'max', float(M.max()), flush=True); ab |= M > 4812; M[ab] = np.minimum(md, 4812)[ab]; del md, ab
 alt = np.maximum(pose(M), 0); terre_s = {(x, y): bool((M[(y - TY[0]) * 256:(y - TY[0] + 1) * 256, (x - TX[0]) * 256:(x - TX[0] + 1) * 256] > .5).any()) for x in TX for y in TY}; del M; dit('altitude', alt.max())
 c = lit('terrain-24.webp'); assert c.shape[:2] == (2560, 4096)
 # ombrage : lumière du nord-ouest à 50°, pente x 3,2 (calé sur terrain.webp : pente x 4 à 450 m, r = 110 + 41 x ombrage)
@@ -46,10 +48,14 @@ def ombre(a, m, k):
     gx = cv2.Sobel(a, cv2.CV_32F, 1, 0, ksize=3, scale=.125) / m; gy = cv2.Sobel(a, cv2.CV_32F, 0, 1, ksize=3, scale=.125) / m; al = math.radians(50); r2 = math.sqrt(.5)
     return (math.sin(al) + math.cos(al) * k * r2 * (gx + gy)) / np.sqrt(1 + k * k * (gx * gx + gy * gy))
 o4 = ombre(bas(alt, 4), bas(np.repeat(mpp, W, 1), 4), 4.); m4 = c[..., 2] > 120
-for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)): print('calage relief', dx, dy, round(float(np.corrcoef(np.roll(o4, (dy, dx), (0, 1))[m4], c[..., 0][m4])[0, 1]), 4), flush=True)
-a_, b_ = np.polyfit(o4[m4], c[..., 0][m4].astype('f4'), 1); print('ombrage : r =', round(b_, 1), '+', round(a_, 1), 'x ombrage', flush=True)
-of = ombre(alt, mpp, 3.2); R = haut(c[..., 0]) + a_ * (of - haut(bas(of, 4))); del of; R = np.clip(R, 0, 255).astype('u1'); dit('ombrage')
-G = np.clip(haut(c[..., 1]) + (alt - haut(bas(alt, 4))) / 6, 0, 255).astype('u1'); HY = np.clip(alt / 4700 * 255, 0, 255).astype('u1'); dit('altitudes')
+# terrain.webp est décalé d'environ une demi-maille (recadrage arrondi à l'époque) : décalage mesuré (parabole sur les corrélations), puis retiré du fond agrandi
+K = {(dx, dy): float(np.corrcoef(np.roll(o4, (dy, dx), (0, 1))[m4], c[..., 0][m4])[0, 1]) for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))}
+pic = lambda a, b, d: max(-1., min(1., (a - d) / (2 * (a - 2 * b + d)))); DX, DY = pic(K[-1, 0], K[0, 0], K[1, 0]), pic(K[0, -1], K[0, 0], K[0, 1]); print('décalage du relief :', round(DX, 2), round(DY, 2), K, flush=True)
+cale = lambda a: cv2.warpAffine(a.astype('f4'), np.float64([[1, 0, DX], [0, 1, DY]]), (4096, 2560), flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
+c0, c1 = cale(c[..., 0]), cale(c[..., 1]); print('après :', round(float(np.corrcoef(o4[m4], c0[m4])[0, 1]), 4), flush=True)
+a_, b_ = np.polyfit(o4[m4], c0[m4], 1); print('ombrage : r =', round(b_, 1), '+', round(a_, 1), 'x ombrage', flush=True)
+of = ombre(alt, mpp, 3.2); R = haut(c0) + a_ * (of - haut(bas(of, 4))); del of; R = np.clip(R, 0, 255).astype('u1'); dit('ombrage')
+G = np.clip(haut(c1) + (alt - haut(bas(alt, 4))) / 6, 0, 255).astype('u1'); HY = np.clip(alt / 4700 * 255, 0, 255).astype('u1'); dit('altitudes')
 T4 = cv2.dilate((c[..., 2] > 40).astype('u1'), np.ones((5, 5), 'u1'))                          # terre, avec une petite marge
 terre = T4.reshape(H // T, T // 4, W // T, T // 4).max((1, 3)).astype(bool); del alt
 SAT = mosaique('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg', lambda a: a, (3,), 'u1', 6, lambda x, y: any(terre_s.get((x + i, y + j)) for i in (-1, 0, 1) for j in (-1, 0, 1))); dit('satellite')
