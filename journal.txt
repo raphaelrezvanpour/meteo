@@ -1,0 +1,8 @@
+[ciel] VizieR https://vizier.cds.unistra.fr/viz-bin/asu-tsv 404 Client Error: Not Found for url: https://vizier.cds.unistra.fr/viz-bin/asu-tsv?-source=I/239/hip
+[ciel] VizieR https://vizier.cfa.harvard.edu/viz-bin/asu-tsv Exceeded 30 redirects.
+[ciel] VizieR https://vizier.u-strasbg.fr/viz-bin/asu-tsv 404 Client Error: Not Found for url: https://vizier.u-strasbg.fr/viz-bin/asu-tsv?-source=I/239/hip_m
+[ciel] étoiles indisponibles : [Errno 2] No such file or directory: 'donnees_ciel/hip_brillantes.tsv'
+[ciel] nuit.json : 17 heures, 49 villes
+[ciel] astres : Station spatiale, 37 survols, 1107 positions
+[ciel] astres : 8 éclipses de Soleil possibles en 3 ans
+[ciel] jour.json écrit : Étoiles filantes : les Quadrantides culminent demain | Jusqu’à 80 par heure sous un ciel parfait, venant de la constellation du Bouvier. Lune absente ou fine : bonnes conditions. | Lune éclairée à 21 % (dernier croissant), à voir : Vénus, Mars, Jupiter, Saturne, nuit noire dès 19 h 00.
