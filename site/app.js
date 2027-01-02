@@ -4101,10 +4101,10 @@ window.PHRASE_TEST = () => V.map(c => { try { const S = serie(c), k0 = KN(); ret
 
 // traîneau du père Noël dans le ciel de la ville, du 23 au 25 décembre inclus, heure de Paris (CIELV.traineau) ; ?traineau=1 pour le voir un autre jour
 const noelCiel = () => { if (!window.CIELV || !CIELV.traineau) return false; if (QS.get('traineau') === '1') return true; const d = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', month: '2-digit', day: '2-digit' }).format(Date.now()); return d >= '12-23' && d <= '12-25'; };
-// Nouvel An (31/12, Raph) : feu d'artifice au-dessus du décor et vœux dans le ciel de la ville, du 31 décembre 18 h au 2 janvier midi, heure de Paris, partout,
+// Nouvel An (31/12, Raph) : feu d'artifice au-dessus du décor et vœux dans le ciel de la ville, du 31 décembre 18 h au 1er janvier minuit (arrêté le 2/1 au matin, demande de Raph), heure de Paris, partout,
 // vigilance ou non (choix de Raph) ; sans texte, juste le feu d'artifice (retour de Raph du 31/12) ; rien si l'appareil demande moins d'animations. Script à part (nouvelan.js), chargé seulement ces heures-là ;
 // ?nouvelan=1 pour le voir un autre jour, ?nouvelan=0 pour le couper
-const anFete = () => { const q = QS.get('nouvelan'), t = Date.now(), d = isoP(t).slice(5), h = paris(t).h; if (q === '0' || matchMedia('(prefers-reduced-motion:reduce)').matches) return false; return q === '1' || (d === '12-31' && h >= 18) || d === '01-01' || (d === '01-02' && h < 12); };
+const anFete = () => { const q = QS.get('nouvelan'), t = Date.now(), d = isoP(t).slice(5), h = paris(t).h; if (q === '0' || matchMedia('(prefers-reduced-motion:reduce)').matches) return false; return q === '1' || (d === '12-31' && h >= 18) || d === '01-01'; };
 const Feux = ({ nuit }) => { const b = useRef(); useEffect(() => { let f = null, fin = false; window.EMB_JS('nouvelan.js').then(() => { if (!fin && b.current && window.NOUVELAN) f = NOUVELAN.pose(b.current, { nuit }); }).catch(() => {}); return () => { fin = true; if (f) f(); }; }, [nuit]); return html`<div ref=${b} class="an-h" aria-hidden="true"/>`; };
 // ---------- résumé du haut et repères (27/12, cahier des charges de Raph) ----------
 // UNE détection des épisodes de pluie et de neige pour le résumé (resume), la colonne « Pluie » (Reperes) et la frise (calée dessus au toucher, emb-heure).
