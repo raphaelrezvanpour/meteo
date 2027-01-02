@@ -1,0 +1,13 @@
+[   1.9 s] Climate Pulse : colonnes ['date', '2t', 'clim_91-20', 'ano_91-20', 'status'] ; 31777 jours, du 1940-01-01 au 2026-12-31
+[   1.9 s] température mondiale : https://sites.ecmwf.int/data/climatepulse/data/series/era5_daily_series_2t_global.csv
+[   2.3 s] monde : 2026-12-31 13.63 °C, écart +1.14 (préindustriel +2.02), rang 1/87, année +1.59 rang 2
+[   4.4 s] GFS NCEP_Global_Best (coastwatch.pfeg.noaa.gov) 2027-01-01 : 7 échéances, grille (181, 360), moyenne 5.0 °C
+[   4.7 s] WeatherBench 2, normales disponibles : ['1990-2017_6h_128x64_equiangular_with_poles_conservative.zarr', '1990-2017_6h_1440x721.zarr', '1990-2017_6h_240x121_equiangular_with_poles_conservative.zarr', '1990-2017_6h_512x256_equiangular_conservative.zarr', '1990-2017_6h_64x32_equiangular_conservative.zarr', '1990-2017_6h_64x32_equiangular_with_poles_conservative.zarr', '1990-2019_6h_128x64_equiangular_with_poles_conservative.zarr', '1990-2019_6h_1440x721.zarr', '1990-2019_6h_240x121_equiangular_with_poles_conservative.zarr', '1990-2019_6h_512x256_equiangular_conservative.zarr', '1990-2019_6h_64x32_equiangular_conservative.zarr', '1990-2019_6h_64x32_equiangular_with_poles_conservative.zarr']
+[   4.9 s] normale : https://storage.googleapis.com/weatherbench2/datasets/era5-hourly-climatology/1990-2019_6h_240x121_equiangular_with_poles_conservative.zarr ['10m_u_component_of_wind', '10m_v_component_of_wind', '10m_wind_speed', '2m_dewpoint_temperature', '2m_temperature', 'above_ground', 'ageostrophic_wind_speed', 'boundary_layer_height', 'dayofyear', 'divergence', 'eddy_kinetic_energy', 'geopotential', 'geostrophic_wind_speed', 'hour', 'integrated_vapor_transport', 'lapse_rate', 'latitude', 'leaf_area_index_high_vegetation', 'leaf_area_index_low_vegetation', 'level']
+[   5.2 s] normale du jour 1 : grille (121, 240), moyenne 3.8 °C
+[   5.2 s] écart du 2027-01-01 : moyenne +1.00 °C
+[  11.9 s] carte WebGL : 240×121, terre_monde.webp 233 Ko
+[  11.9 s] carte : 2027-01-01, extrêmes [('la Sibérie', 22.5), ('la baie d’Hudson', 15.3), ('l’Alaska', -11.9), ('l’Extrême-Orient russe', -11.8)], France {'date': '2027-01-01', 'a': 0.3, 'd': -0.8, 'a7': 2.5, 'approche': True}
+[  12.4 s] CO₂ : {'nom': 'novembre 2026', 'ppm': 429.18, 'il_y_a_un_an': 426.46, 'hausse': 2.72}, jour {'date': '2026-12-28', 'ppm': 431.96}, hausse/an 2.634000000000003
+[  36.7 s] villes ERA5 : 49/49 prêtes ; ≈ 74 appels Open-Meteo
+[  36.7 s] jour.json écrit : titre = La planète bat un record de chaleur pour un 31 décembre
