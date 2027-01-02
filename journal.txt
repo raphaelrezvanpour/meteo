@@ -1,0 +1,30 @@
+[    0 s] contours : 96 départements, 75 pays (Europe), 177 pays (monde)
+[    0 s] geo_fr.json : 96 contours, 139 Ko
+[    0 s] geo_europe.json : 69 contours, 132 Ko
+[    0 s] geo_monde.json : 177 contours, 141 Ko
+[    1 s] grille France, Belgique, Luxembourg, Suisse : 463 points
+[    1 s] état FWI au 2027-01-01 ; Open-Meteo : 2 jours passés + 8 à venir
+[    1 s] Open-Meteo : lot 1/11 (45 points)
+[    7 s] Open-Meteo : lot 2/11 (45 points)
+[   58 s] réseau 1 https://api.open-meteo.com/v1/forecast?latitude=44.6,44.6,44.6,44.6,44.6,44.6,44.6,44.6,44.6,44.6,44 HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=45)
+[   68 s] Open-Meteo : lot 3/11 (45 points)
+[  119 s] réseau 1 https://api.open-meteo.com/v1/forecast?latitude=45.4,45.4,45.4,45.4,45.4,45.4,45.4,45.8,45.8,45.8,45 HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=45)
+[  130 s] Open-Meteo : lot 4/11 (45 points)
+[  136 s] Open-Meteo : lot 5/11 (45 points)
+[  142 s] Open-Meteo : lot 6/11 (45 points)
+[  148 s] Open-Meteo : lot 7/11 (45 points)
+[  199 s] réseau 1 https://api.open-meteo.com/v1/forecast?latitude=48.2,48.2,48.2,48.2,48.2,48.2,48.2,48.2,48.2,48.2,48 HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=45)
+[  254 s] réseau 2 https://api.open-meteo.com/v1/forecast?latitude=48.2,48.2,48.2,48.2,48.2,48.2,48.2,48.2,48.2,48.2,48 HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=45)
+[  274 s] Open-Meteo : lot 8/11 (45 points)
+[  281 s] Open-Meteo : lot 9/11 (45 points)
+[  287 s] Open-Meteo : lot 10/11 (45 points)
+[  293 s] Open-Meteo : lot 11/11 (13 points)
+[  295 s] danger : aujourd’hui modéré au plus fort ( Pyrénées-Orientales ) ; dans 3 jours : faible
+[  297 s] FIRMS : 129653 détections (110783 de confiance nominale ou haute) — J1_VIIRS_C2_Global_24h.csv, J2_VIIRS_C2_Global_24h.csv
+[  298 s] volcans : 277 détections écartées
+[  301 s] cases de 5° : 483 fichiers, 59379 points chauds (réunis au km), 695 sources fixes
+[  302 s] points_monde.json : 23800 cases de 0,1°, 595 Ko
+[  302 s] feux : 110783 détections, 12 grands feux, France 3 (+40 sources fixes écartées)
+[  335 s] réseau 1 https://api.effis.emergency.copernicus.eu/rest/2/burntareas/current/?country=FR&ordering=-firedate&l HTTP 503
+[  355 s] EFFIS, champs : ['agriareas', 'area_ha', 'artifsurf', 'broadlea', 'centroid', 'commune', 'conifer', 'country', 'countryful', 'firedate', 'id', 'lastfiredate', 'lastupdate', 'mixed', 'noneu', 'otherlc', 'othernatlc', 'percna2k', 'province', 'scleroph', 'transit']
+[  355 s] jour.json écrit : 37 Ko
