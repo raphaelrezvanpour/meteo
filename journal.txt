@@ -1,0 +1,36 @@
+[   0.3 s] USGS 30 jours (M4,5+) : 426
+[   1.9 s] RéNaSS 30 jours : 463
+[   3.2 s] EMSC 30 jours (France et voisins, M2+) : 93
+[   3.4 s] EMSC 30 jours (Antilles) : 3
+[   3.6 s] EMSC 30 jours (La Réunion) : 1
+[   5.7 s] habitude : {'fait': '2026-12-11T23:33+00:00', 'm45_jour': 19.3, 'm6_an': 148.6, 'm7_an': 14.9, 'fr_m2_semaine': 4.6, 'fr_m3_an': 22.3, 'fr_src': 'RéNaSS'}
+[   6.5 s]   RéNaSS : rien à https://api.franceseisme.fr
+[   7.8 s]   RéNaSS : rien à https://renass.unistra.fr
+[   8.1 s] année : {'jour': '2027-01-02', 'm6': 0, 'm7': 0, 'fr3': None}
+[   9.0 s]   GVP champs des éruptions : ['Activity_ID', 'ContinuingEruption', 'EndDate', 'EndDateDay', 'EndDateMonth', 'EndDateYear', 'ExplosivityIndexMax', 'LatitudeDecimal', 'LongitudeDecimal', 'StartDate', 'StartDateDay', 'StartDateMonth', 'StartDateYear', 'VolcanoName', 'VolcanoNumber']
+[   9.1 s]   GVP éruptions : 2249 ; ContinuingEruption : {'True': 37, 'False': 2212}
+[   9.4 s]   GVP RSS : 15 éléments, 15 volcans reconnus, 0 nouveaux
+[   9.4 s] volcans (GVP) : 8
+[  10.4 s]   carte monde.webp 1860×765
+[  11.3 s]   carte monde_hd.webp 2800×1151
+[  12.2 s]   carte france.webp 1200×1151
+[  15.1 s]   carte france_hd.webp 2200×2110
+[  15.7 s]   carte antilles.webp 900×1348
+[  15.9 s]   carte reunion.webp 800×858
+[  16.1 s] EMSC 30 jours (Europe francophone, M2+) : 99
+[  16.3 s] EMSC 30 jours (Maroc, Algérie, Tunisie, M2.0+) : 102
+[  16.4 s] EMSC 30 jours (Antilles et Haïti, M2.0+) : 176
+[  16.6 s] EMSC 30 jours (La Réunion, Maurice, Mayotte, Comores, Madagascar, M2.0+) : 3
+[  16.8 s] EMSC 30 jours (Québec et est du Canada, M2.0+) : 3
+[  17.0 s] EMSC 30 jours (Afrique de l’Ouest et centrale, M3.0+) : 1
+[  17.1 s] EMSC 30 jours (Nouvelle-Calédonie, Vanuatu, Wallis-et-Futuna, M3.5+) : 38
+[  17.5 s] EMSC 30 jours (Polynésie française, M3.0+) : 0
+[  17.9 s] liste de la carte : 845 séismes (monde M4,5+ : 425 )
+[  18.2 s]   USGS (text) : réponse sans séisme lisible, début : '#EventID|Time|Latitude|Longitude|Depth/km|Author|Catalog|Contributor|ContributorID|MagType|Magnitude|MagAuthor|EventLocationName\n'
+[  18.3 s]   USGS (json) : https://earthquake.usgs.gov/fdsnws/event/1/query?starttime=2027-01-01T00%3A00%3A00&orderby=time&limit=20000&endtime=2027-01-02T18%3A56%3A27&minmagnitude=6&format=json : HTTP 400 'Error 400: Bad Request\n\nBad format value "json". Valid values are: "quakeml", "geojson", "csv", "kml", "kmlraw", "xml",
+[  18.3 s] USGS séismes M6+ de l’année : 0
+[  18.3 s] année : 0 séismes M6+ ; 1.1 d’habitude à cette date ; rang [16, 27]
+[  19.0 s] notables : 1698 cases
+[  19.1 s] volcans.json : 1209 volcans au catalogue, 42 historiques, 99 ko
+[  19.1 s] detail.json : 95 ko ; état des sources : {'usgs': 'ok', 'renass': 'ok', 'emsc': 'ok', 'gvp': 'ok'}
+[  19.1 s] jour.json écrit ; titre : Un séisme de magnitude 4,1 en Dominique ; avertissements : []
