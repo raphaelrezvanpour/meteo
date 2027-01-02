@@ -1,0 +1,33 @@
+[   0.0 s] maintenant (UTC) : 2027-01-02T19:00:00+00:00
+[   0.0 s] grille 43×84 = 3612 points au pas de 1.5° ; 49 villes de France, 31 villes repères ; pluie : 210 points au pas de 3.0°
+[   0.0 s] CAMS (Open-Meteo) : villes de France et villes repères
+[   0.8 s]   air-quality-api.open-meteo.com : 80/80 points
+[   0.8 s] CAMS (Open-Meteo) : grille
+[   1.0 s]   air-quality-api.open-meteo.com : 12/12 points
+[   1.0 s] grille : prévision CAMS inchangée (12 points témoins), reprise de la grille lue il y a 3.0 h
+[   1.0 s] pluie : prévisions Embellie (AROME 2027-01-02T15:00:00Z, IFS 2027-01-02T00:00:00Z), 83 % des heures couvertes
+[   1.0 s] pluie prévue (Open-Meteo Forecast) : grille de pluie et villes repères
+[   1.1 s]   api.open-meteo.com : 100/241 points
+[  12.3 s]   api.open-meteo.com : 200/241 points
+[  23.4 s]   api.open-meteo.com : 241/241 points
+[  23.4 s] cases sans valeur sur la grille (maintenant) : 0.0 %
+[  23.4 s] 144 heures, maintenant = 02/01 19 h UTC (indice 43), prévision utile jusqu’au 06/01 23 h (grille : 06/01 23 h)
+[  23.4 s] France maintenant : moyenne 0, max 0 µg/m³ (Nantes), 0 villes ≥ 50 ; 0 épisode(s)
+[  23.5 s]   France : maintenant 0 µg/m³ (Nantes), pic à venir 0 (Nantes, en ce moment), calme
+[  23.5 s]   Belgique, Luxembourg, Suisse : maintenant 0 µg/m³ (Bruxelles), pic à venir 0 (Bruxelles, en ce moment), calme
+[  23.5 s]   Maghreb : maintenant 34 µg/m³ (Oran), pic à venir 59 (Marrakech, mercredi après-midi), calme
+[  23.5 s]   Sahel : maintenant 757 µg/m³ (Nouakchott), pic à venir 937 (Nouakchott, demain après-midi), calme
+[  23.5 s]   Golfe de Guinée et Afrique centrale : maintenant 82 µg/m³ (Bangui), pic à venir 136 (Cotonou, mardi après-midi), calme
+[  23.5 s]   Antilles, Guyane, Haïti : maintenant 1 µg/m³ (Cayenne), pic à venir 1 (Cayenne, en ce moment), calme
+[  23.5 s]   Égypte et Liban : maintenant 5 µg/m³ (Le Caire), pic à venir 408 (Le Caire, mercredi après-midi), à venir
+[  23.6 s]   Belgique, Luxembourg, Suisse 2027 : 0 jours de sable sur 2 connus (seuil 40) ; jours au-dessus de 50 / 100 / 200 / 300 µg/m³ : 0 / 0 / 0 / 0
+[  23.6 s]   Maghreb 2027 : 0 jours de sable sur 2 connus (seuil 300) ; jours au-dessus de 50 / 100 / 200 / 300 µg/m³ : 0 / 0 / 0 / 0
+[  23.6 s]   Sahel 2027 : 0 jours de sable sur 2 connus (seuil 1000) ; jours au-dessus de 50 / 100 / 200 / 300 µg/m³ : 2 / 2 / 2 / 2
+[  23.6 s]   Golfe de Guinée et Afrique centrale 2027 : 0 jours de sable sur 2 connus (seuil 200) ; jours au-dessus de 50 / 100 / 200 / 300 µg/m³ : 2 / 0 / 0 / 0
+[  23.6 s]   Antilles, Guyane, Haïti 2027 : 0 jours de sable sur 2 connus (seuil 70) ; jours au-dessus de 50 / 100 / 200 / 300 µg/m³ : 0 / 0 / 0 / 0
+[  23.6 s]   Égypte et Liban 2027 : 0 jours de sable sur 2 connus (seuil 300) ; jours au-dessus de 50 / 100 / 200 / 300 µg/m³ : 0 / 0 / 0 / 0
+[  27.0 s] cartes « maintenant » et fond : {'maintenant': (1000, 591), 'hd': (2000, 1182)} (3000, 1774)
+[  31.4 s] calques : 34 images, 0.87 Mo
+[  34.2 s] grille.png : 34 × 3612, 123 ko
+[  34.2 s] jour.json écrit : « Poussières du Sahara attendues en Égypte et au Liban lundi après-midi » — état calme, 34 calques, 31 villes repères, erreurs [], appels Open-Meteo ≈ 333, 49 villes, 0 épisode(s), jours de sable 2027 : 0
+[  34.2 s] fini en 34 s
