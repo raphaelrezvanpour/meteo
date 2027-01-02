@@ -1,0 +1,6 @@
+[   0.0 s] 34746 communes, 85 villes voisines, 43 stations ; carte 1620 x 1516
+[   0.1 s] maintenant : 2027-01-02T16:36:26.724232+00:00 — décalage 0
+[  44.8 s] une : Neige à Nouvel An : où a-t-on le plus de chances ? La carte des 30 derniers hivers
+[  44.8 s] noel clim top villes [('Bulle', 57), ('Saint-Gall', 50), ('Coire', 30), ('Botrange', 27), ('Oyonnax', 23)] grandes [('Paris', 3, 3), ('Marseille', 0, 0), ('Lyon', 7, 7), ('Toulouse', 0, 0), ('Nice', 0, 0), ('Nantes', 3, 3), ('Montpellier', 0, 0), ('Strasbourg', 10, 10)]
+[  44.8 s] nouvelan clim top villes [('Bulle', 63), ('Saint-Gall', 47), ('Botrange', 43), ('Coire', 43), ('Bastogne', 27)] grandes [('Paris', 7, 7), ('Marseille', 0, 0), ('Lyon', 7, 7), ('Toulouse', 0, 0), ('Nice', 3, 3), ('Nantes', 3, 3), ('Montpellier', 3, 3), ('Strasbourg', 10, 10)]
+[  44.8 s] fini
