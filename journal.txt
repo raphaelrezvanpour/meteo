@@ -1,0 +1,37 @@
+[   1.5 s]   brut gdacs_liste.json : HTTP 200, 2866 o
+[   1.9 s]   brut gdacs_geo_1001358_1.json : HTTP 200, 295078 o
+[   3.1 s]   brut gdacs_trk_1001358_1.geojson : HTTP 200, 422926 o
+[   3.2 s]   brut gdacs_geo_1001357_7.json : HTTP 200, 116125 o
+[   3.8 s]   brut gdacs_trk_1001357_7.geojson : HTTP 200, 136918 o
+[   4.1 s]   brut jtwc_rss.xml : HTTP 200, 4323 o
+[   4.2 s]   brut jtwc_abioweb.txt : HTTP 200, 558 o
+[   4.3 s]   brut jtwc_abpwweb.txt : HTTP 200, 2354 o
+[   4.3 s]   brut jtwc_sh0927web.txt : HTTP 200, 6759 o
+[   4.6 s]   brut nhc_CurrentStorms.json : HTTP 200, 24 o
+[   5.4 s]   brut ibtracs_ACTIVE.csv : HTTP 200, 15424 o
+[   5.5 s] historique IBTrACS : cache du 2027-01-02 (4171 tempêtes)
+[   7.7 s] IBTrACS ibtracs.last3years.list.v04r01.csv : 25602 lignes en 2 s, dernière date 2026-12-25 12:00:00
+[   8.1 s] IBTrACS ibtracs.ACTIVE.list.v04r01.csv : 27 lignes en 0 s, dernière date 2026-12-25 12:00:00
+[   8.3 s] NHC : 0 systèmes actifs
+[   8.9 s] GDACS : 2 événements cyclones sur 12 jours
+[  10.1 s]   n° 9 : 1 points passés, 8 prévus (8 avec vent), cône oui, vent actuel 65 km/h (Tropical storm), à jour du 2027-01-02 12:00:00+00:00
+[  10.1 s] JTWC : 1 avis lus, dernier avis pour : aucun
+[  10.1 s] systèmes actifs : 1 — n° 9 (australie, 35 kt)
+[  10.1 s] récemment terminés : 0 — 
+[  10.1 s] saison complétée par nos relevés : 1 points synoptiques après IBTrACS (2026-12-25 12:00:00+00:00)
+[  12.4 s]   carte monde.webp 1860×542
+[  12.8 s]   carte monde_hd.webp 2800×817
+[  13.0 s]   carte atl_nord.webp 1200×676
+[  13.1 s]   carte pac_ne.webp 1200×518
+[  13.3 s]   carte pac_no.webp 1200×731
+[  13.4 s]   carte indien_nord.webp 1200×621
+[  13.5 s]   carte indien_so.webp 1200×730
+[  13.7 s]   carte australie.webp 1200×681
+[  13.8 s]   carte pac_sud.webp 1200×601
+[  14.0 s]   carte monde_nu.webp 2800×817
+[  15.0 s]   carte monde_nu_z.webp 5600×1633
+[  15.7 s]   carte zoomée z_gdacs1001358.webp 3600×2407
+[  15.7 s] une : Une nouvelle tempête tropicale est née : n° 9 — Tempête tropicale n° 9 souffle à 65 km/h et se déplace vers le sud-sud-ouest à 14 km/h. Elle devrait se renforcer : 95 km/h dans 24 h, 140 km/h dans 48 h. Terres concernées selon GDACS : Nouvelle-Calédonie.
+[  15.8 s] NHC : 1 zones de formation possible
+[  15.8 s] JTWC : 1 perturbations suivies
+[  15.8 s] jour.json : 243 Ko — erreurs : aucune
