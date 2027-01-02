@@ -34,7 +34,7 @@ CACHE_PROTEGES = 'public, max-age=0, s-maxage=10, stale-if-error=3600'
 RAPIDE = re.compile(r'^d/(radar\.json|pluie1h\.json|obs\.json|evt/obs\.json|obsc\.json|obsc_\w+\.webp|obsc_ne\.json|obsh\.json|skiradar\.json|sat\.json|sat\.webp|bra\.json|pearome\.json|pi\.json|(?:sat|satn|pi|suite)/.+)$')
 FIXE = re.compile(r'^(img|st)/|^(communes|decors|sommets|littoral|fetes)\.json$|^favicon')
 def cache(p):
-    if p.startswith('fonts/'): return 'public, max-age=31536000, immutable'
+    if p.startswith(('fonts/', 'fond/')): return 'public, max-age=31536000, immutable'
     if p in PROTEGES: return CACHE_PROTEGES
     if RAPIDE.match(p): return 'public, max-age=30, s-maxage=60, stale-if-error=3600'
     if p.endswith('.html') or p in ('sw.js', 'manifest.webmanifest'): return 'public, max-age=60, stale-if-error=86400'
@@ -209,7 +209,7 @@ def main(racine):
         else: print(f'R2 : {p} pas envoyé, en ligne aussi récent ou plus ({tl} ≥ {t})')
     # 4. fichiers disparus du site : effacés après R2_GARDE_H heures, jamais plus de 30 % d'un coup
     lim = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=garde)
-    vieux = [k for k, v in R.items() if k not in L and k not in refus and not k.startswith('_r2/') and v[2] < lim]
+    vieux = [k for k, v in R.items() if k not in L and k not in refus and not k.startswith(('_r2/', 'fond/')) and v[2] < lim]   # fond/ : fonds de carte fins, envoyés une fois (outils/relief_fin.py)
     eff = 0
     if vieux and len(vieux) > 0.3 * max(1, len(R)):
         print(f'::warning::R2 : {len(vieux)} fichiers à effacer sur {len(R)} : trop d’un coup (assemblage incomplet ?), rien n’est effacé')
