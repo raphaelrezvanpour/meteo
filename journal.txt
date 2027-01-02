@@ -1,0 +1,13 @@
+[   1.9 s] 82 villes, grille fine 740 points (pas 0.45°), grille Europe 1285 points (pas 0.75°)
+[   2.4 s] villes reçues
+[  80.5 s] grille fine reçue
+[  81.4 s] grille Europe reprise du cache (3.5 h)
+[  81.4 s] heures 2027-01-01T00:00 → 2027-01-05T23:00 ; valeurs présentes : villes 100% , grille 100% , Europe 100%
+[  81.4 s] jours prévus : ['2027-01-02', '2027-01-03', '2027-01-04', '2027-01-05']
+[ 129.3 s] cartes : 28 images 1400×1373, 2.48 Mo ; niveaux 700×687 sans perte, 0.09 Mo
+[ 129.3 s] historique : 367 jours ; cette année : 2 jours connus, dont 0 avec une ville francophone à « élevé »
+[ 129.3 s] jour.json écrit (55 ko) ; grille.json (124 ko)
+[ 129.3 s] une : Pas de pollens dans l’air : le cyprès arrive dans 8 jours
+[ 129.3 s] phrase : C’est la pause de l’hiver pour les allergiques. Les premiers pollens de l’année, ceux du cyprès (surtout autour de la Méditerranée), arrivent en général mi-janvier.
+[ 129.3 s] neuf : Rien de neuf : saison au repos — Prochaine plante : le cyprès, dans 8 jours
+[ 129.3 s] terminé en 129 s
