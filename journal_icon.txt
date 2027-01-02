@@ -1,0 +1,91 @@
+ICON RUN 2027-01-02T12:00:00Z
+[icon] grille native : 210949 cellules dans la fenêtre, interpolation prête en 4 s
+[icon] +0 h : 35/36 champs en 2 s
++0 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 7 s
+[icon] +3 h : 38/39 champs en 1 s
++3 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 9 s
+[icon] +6 h : 38/39 champs en 1 s
++6 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 10 s
+[icon] +9 h : 38/39 champs en 1 s
++9 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 12 s
+[icon] +12 h : 38/39 champs en 1 s
++12 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 13 s
+[icon] +15 h : 38/39 champs en 1 s
++15 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 14 s
+[icon] +18 h : 38/39 champs en 1 s
++18 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 16 s
+[icon] +21 h : 38/39 champs en 1 s
++21 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 17 s
+[icon] +24 h : 38/39 champs en 1 s
++24 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 19 s
+[icon] +27 h : 38/39 champs en 1 s
++27 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 20 s
+[icon] +30 h : 38/39 champs en 1 s
++30 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 21 s
+[icon] +33 h : 38/39 champs en 1 s
++33 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 23 s
+[icon] +36 h : 38/39 champs en 2 s
++36 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 26 s
+[icon] +39 h : 38/39 champs en 2 s
++39 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 28 s
+[icon] +42 h : 38/39 champs en 2 s
++42 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 31 s
+[icon] +45 h : 38/39 champs en 1 s
++45 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 33 s
+[icon] +48 h : 38/39 champs en 1 s
++48 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 35 s
+[icon] +54 h : 41/42 champs en 1 s
++54 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 36 s
+[icon] +60 h : 41/42 champs en 1 s
++60 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 38 s
+[icon] +66 h : 41/42 champs en 1 s
++66 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 40 s
+[icon] +72 h : 41/42 champs en 1 s
++72 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 41 s
+[icon] +78 h : 41/42 champs en 1 s
++78 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 43 s
+[icon] +84 h : 37/38 champs en 1 s
++84 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 45 s
+[icon] +90 h : 37/38 champs en 1 s
++90 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 46 s
+[icon] +96 h : 37/38 champs en 1 s
++96 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 48 s
+[icon] +102 h : 37/38 champs en 1 s
++102 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 49 s
+[icon] +108 h : 37/38 champs en 1 s
++108 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 51 s
+[icon] +114 h : 37/38 champs en 1 s
++114 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 52 s
+[icon] +120 h : 37/38 champs en 1 s
++120 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 54 s
+FINI icon 29 échéances en 54 s
+h 0 3.3 s
+h 3 8.0 s
+h 6 12.7 s
+h 9 17.5 s
+h 12 22.1 s
+h 15 26.8 s
+h 18 31.5 s
+h 21 36.2 s
+h 24 40.8 s
+h 27 45.4 s
+h 30 50.0 s
+h 33 54.6 s
+h 36 59.2 s
+h 39 63.8 s
+h 42 68.3 s
+h 45 72.9 s
+h 48 77.4 s
+h 54 81.9 s
+h 60 86.5 s
+h 66 91.0 s
+h 72 95.4 s
+h 78 99.8 s
+h 84 104.4 s
+h 90 108.9 s
+h 96 113.4 s
+h 102 117.9 s
+h 108 122.3 s
+h 114 126.8 s
+h 120 131.3 s
+rendu 29 échéances en 132.2 s ; poids (Mo) : {'ciel': 1.14, 'cumul': 1.59, 'fin_neigefr': 0.56, 'fin_neigesol': 0.73, 'fin_orages': 0.23, 'fin_rafales': 1.66, 'fin_t2m': 2.17, 'flux_nuages.webp': 0.23, 'flux_precip.webp': 0.19, 'flux_rafales.webp': 0.18, 'fond_base.webp': 0.01, 'iso0': 0.94, 'iso_iso0': 0.49, 'iso_lpn': 0.49, 'iso_pmer': 0.49, 'iso_t2m': 0.49, 'iso_t850': 0.49, 'iso_u10': 0.47, 'iso_u300': 0.49, 'iso_v10': 0.47, 'iso_v300': 0.49, 'iso_vj': 0.49, 'iso_z300': 0.49, 'iso_z500': 0.49, 'lignes': 0.0, 'neige': 0.78, 'nuages': 1.18, 'pcum': 1.92, 'pmer': 0.62, 'precip': 0.63, 'rafales': 1.93, 't2m': 2.22, 't850': 0.9, 'val_cumul': 1.55, 'val_iso0': 0.31, 'val_jet': 0.93, 'val_neige': 0.93, 'val_neigefr': 0.62, 'val_neigesol': 0.62, 'val_nuages': 0.93, 'val_orages': 0.31, 'val_pmer': 0.62, 'val_precip': 1.2, 'val_rafales': 0.9, 'val_t2m': 0.31, 'val_t850': 0.62, 'val_z500': 0.62, 'vent': 0.83} total 36.9
