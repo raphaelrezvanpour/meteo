@@ -572,7 +572,7 @@ class Carte {
     this.limite(); if (!now) return null; this.finit(x); return x.t; }
   // au plus TXMAX textures de données : on retire d'abord celles hors des heures utiles (fenêtre de lecture, cible), les moins récemment vues
   limite() { const L = Object.keys(this.tx).filter(k => this.tx[k].hr != null); if (L.length <= TXMAX) return; const W = this.win || {}, C = DB.cible && performance.now() - DB.cible.n < 3e3 ? DB.cible : null,
-      utile = o => (W[o.d] != null && o.hr >= W[o.d] && o.hr <= W[o.d] + TAV) || (C && C.D.includes(o.d) && (o.hr === C.a || o.hr === C.a + 1));
+      utile = o => (o.gd != null && o.gd >= (this.nd || 0) - 1) || (W[o.d] != null && o.hr >= W[o.d] && o.hr <= W[o.d] + TAV) || (C && C.D.includes(o.d) && (o.hr === C.a || o.hr === C.a + 1));
     L.sort((a, b) => (utile(this.tx[a]) - utile(this.tx[b])) || this.tx[a].vu - this.tx[b].vu).slice(0, L.length - TXMAX).forEach(k => { this.g.deleteTexture(this.tx[k].t); delete this.tx[k]; }); }
   // texture vide w x h (c = 1 : un canal, 4 : RGBA), remplie ensuite par bande()
   texB(w, h, c) { const g = this.g, t = g.createTexture(); if (t) t._g = this.gen; g.activeTexture(g.TEXTURE15); g.bindTexture(g.TEXTURE_2D, t); g.texStorage2D(g.TEXTURE_2D, 1, c === 4 ? g.RGBA8 : g.R8, w, h);
@@ -601,7 +601,8 @@ class Carte {
     let A = this.donnee(dir, a), B = this.donnee(dir, a + 1); if (WK) (this.win = this.win || {})[dir] = a;   // avec worker : les heures suivantes sont décodées et envoyées par bandes d'avance (pompe)
     // sans worker : texture de l'heure suivante envoyée à la carte graphique d'avance, une seule par image dessinée (l'envoi coûte 15 à 20 ms sur une puce modeste)
     else { if (a + 2 <= DB.nh) image(dir, a + 2); if (a >= 1 && a + 2 <= DB.nh && !this.fige && this.upN !== this.nd && !this.tx[dir + (a + 2)] && image(dir, a + 2)) { this.upN = this.nd; this.donnee(dir, a + 2); } } if ((!A || !B) && (DB.mq[dir + a] || DB.mq[dir + (a + 1)])) this.manque = true;   /* heure manquante (après les essais) : on montre ce qu'on a */ this.der = this.der || {}; const D = this.der[dir]; if (D && !this.g.isTexture(D)) delete this.der[dir];
-    if (!A && !B) { A = B = this.der[dir] || null; a = -9; u = 0; } else if (!A) { A = B; u = 0; a = -9; } else if (!B) { B = A; u = 0; a = -9; } else this.der[dir] = A; const T = Object.values(this.tx).find(o => o.t === A); return [A, B, a, u, T ? T.n : PAN[dir]]; }
+    let pr = null; if (this.relief && !A && !B) { let e = 1e9, m = null; for (const k in this.tx) { const o = this.tx[k]; if (o.d === dir && o.hr != null && !o.px && Math.abs(o.hr - x) < e) { e = Math.abs(o.hr - x); pr = o.t; m = o; } } if (m) { m.gd = this.nd || 0; m.vu = performance.now(); } }   // curseur glissé plus vite que les images : l'heure la plus proche déjà prête
+    if (!A && !B) { A = B = pr || this.der[dir] || null; a = -9; u = 0; } else if (!A) { A = B; u = 0; a = -9; } else if (!B) { B = A; u = 0; a = -9; } else this.der[dir] = A; const T = Object.values(this.tx).find(o => o.t === A); return [A, B, a, u, T ? T.n : PAN[dir]]; }
   // radar : texture de l'image k (1 = la plus ancienne) ; vient : la téléverser maintenant si elle est décodée
   // now : on en a besoin pour cette image (sinon, image décodée en octets : texture remplie par bandes au fil des images, voir pompe)
   rTex(k, vient, now = true) { const o = this.rT[k]; if (o) { o.vu = performance.now(); if (o.px) { if (!now) return null; this.finit(o); } return o.t; } const d = RDEC[k]; if (d && RAD && d.g !== RAD.g) { if (d.b) d.b.close(); delete RDEC[k]; } if (!RDEC[k] || !d.b) { rDec(k); return null; } if (!vient) return null;
@@ -612,12 +613,16 @@ class Carte {
     let k = 0; while (k < n - 1 && T[k + 1] <= q) k++; const u = k < n - 1 ? Math.max(0, Math.min(1, (q - T[k]) / (T[k + 1] - T[k]))) : 0, A = this.rTex(k + 1, true), B = k < n - 1 ? this.rTex(k + 2, true) : A;
     let k0 = 0; if (RBOU != null) while (k0 < n - 1 && T[k0 + 1] <= RBOU) k0++; if (k < k0) k0 = 0;   // la boucle reprend à k0 + 1 : c'est elle qu'on décode d'avance en fin de film
     const fen = []; for (let i = 1; i <= RAV + 2; i++) { const j = k0 + (k - k0 + i - 1) % (n - k0) + 1; if (!fen.includes(j)) fen.push(j); } if (k > 0 && !fen.includes(k)) fen.push(k);
+    // nouvelle page Cartes : on fait glisser le radar au doigt, dans les deux sens et vite (Raph, 2/1, 15 h 30 : « tout disparaît ») : les 2 h d'images sont préparées, les plus proches d'abord
+    // (téléphone à petite mémoire, iPhone : les voisines et une image sur quatre)
+    if (this.relief) { const peu = IOS || navigator.deviceMemory < 4; fen.length = 0; for (let j = Math.max(k0 + 1, n - 24); j <= n; j++) if (!peu || Math.abs(j - k - 1) <= 4 || j % 4 === 0 || j === n) fen.push(j); if (!fen.includes(k + 1)) fen.push(k + 1); fen.sort((a, b) => Math.abs(a - k - 1) - Math.abs(b - k - 1)); }
     this.rK = k; let up = this.fige ? 0 : 1; for (const j of fen) if (!this.rT[j]) { if (RDEC[j] && RDEC[j].b) { if (RDEC[j].b.px) this.rTex(j, true, false); else if (up-- > 0) this.rTex(j, true); } else rDec(j); }   // sans worker : au plus une texture d'avance téléversée par image ; avec : par bandes (pompe)
     for (const j in this.rT) if (!fen.includes(+j)) { g.deleteTexture(this.rT[j].t); delete this.rT[j]; }
     for (const j in RDEC) if (!fen.includes(+j) && RDEC[j].b && RCARTES.size < 2) { RDEC[j].b.close(); delete RDEC[j]; }
     const ok = t => t && g.isTexture(t);
     if (A && B) { this.derR = [A, B, u]; return [A, B, -9, u, 1, k]; }
     if (A) return [A, A, -9, 0, 1, -1];   // la suivante n'est pas prête : on reste sur l'image en cours plutôt que d'en sauter une (la lecture attend, voir radarPret)
+    if (this.relief) { let m = null, e = 1e9; for (const j in this.rT) { const o = this.rT[j], d = Math.abs(j - k - 1); if (!o.px && d < e && ok(o.t)) { e = d; m = o.t; } } if (m) return [m, m, -9, 0, 1, -1]; }   // en attendant la bonne image : la plus proche déjà prête, jamais une carte vide
     if (this.derR && ok(this.derR[0]) && ok(this.derR[1])) return [this.derR[0], this.derR[1], -9, this.derR[2], 1, -1];
     return [this.vide, this.vide, -9, 0, 1, -1]; }
   // radar fin : texture prête (ou null : en route) ; envoyée par bandes comme les autres (pompe)
@@ -646,9 +651,11 @@ class Carte {
     const A = w > 0 ? this.pTex(k + 1, true) : null, B = w > 0 && k < n - 1 ? this.pTex(k + 2, true) : A;
     const fen = [], pav = WK && this.pret ? 12 : PAV; for (let i = 0; i <= pav + 1; i++) if (k + i < n) fen.push(k + i + 1);   // avec worker : toute la période AROME-PI (3 h) préparée d'avance, l'envoi par bandes ne coûte presque rien
     if (k > 0) fen.push(k); if (PVEUT.g === P.g) for (const j of PVEUT.L) if (j >= 1 && j <= n && !fen.includes(j)) fen.push(j);   // images attendues par la lecture
+    if (this.relief && WK && this.pret && n <= 16) for (let j = k - 1; j >= 1; j--) if (!fen.includes(j)) fen.push(j);
     this.pK = k; let up = this.fige ? 0 : 1; for (const j of fen) if (!this.pT[j]) { if (PDEC[j] && PDEC[j].b) { if (PDEC[j].b.px) this.pTex(j, true, false); else if (up-- > 0) this.pTex(j, true); } else pDec(j); }   // au plus une texture d'avance téléversée par image
     for (const j in this.pT) if (!fen.includes(+j)) { g.deleteTexture(this.pT[j].t); delete this.pT[j]; }
     for (const j in PDEC) if (!fen.includes(+j) && PDEC[j].b && PCARTES.size < 2) { PDEC[j].b.close(); delete PDEC[j]; }
+    if (this.relief && w > 0 && !A) { let m = null, e = 1e9; for (const j in this.pT) { const o = this.pT[j], d = Math.abs(j - k - 1); if (!o.px && d < e && g.isTexture(o.t)) { e = d; m = o.t; } } if (m) return [m, m, 0, -1, w]; }
     if (!(w > 0) || !A) return null; return B ? [A, B, u, P.fl && k < n - 1 ? k : -1, w] : [A, A, 0, -1, w]; }
   // AROME-PI : tuile de mouvement k (de l'image k + 1 à k + 2) en texture 224 x 70
   fpTex(k) { const id = 'fp' + PI.g + ':' + k, o = this.tx[id]; if (o) { o.fo = performance.now(); return o.t; } const g = this.g, t = g.createTexture(); if (t) t._g = this.gen; g.activeTexture(g.TEXTURE15); g.bindTexture(g.TEXTURE_2D, t);
